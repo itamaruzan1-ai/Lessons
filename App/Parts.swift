@@ -244,6 +244,15 @@ struct Rise: ViewModifier {
             .onAppear { withAnimation(.spring(duration: 0.45, bounce: 0.18).delay(Double(min(order, 9)) * 0.035)) { shown = true } }
     }
 }
+/// The plus of the bar, small, for text that speaks about it
+struct PlusSign: View {
+    let size: CGFloat
+    var body: some View {
+        Image(systemName: "plus").font(.system(size: size * 0.5, weight: .bold)).foregroundStyle(.white).frame(width: size, height: size)
+            .background(Ink.plus, in: Circle()).overlay(Circle().strokeBorder(.white.opacity(0.35)))
+    }
+}
+
 /// The secondary action: clear glass-like teal, quieter than the plus
 struct TealPill: ViewModifier {
     var radius: CGFloat = 22

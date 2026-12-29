@@ -21,7 +21,7 @@ struct StudentsView: View {
                 }
                 if all.count > 6 { SearchBox(text: $name) }
                 if a.isEmpty && old.isEmpty && !q.isEmpty { Big("הוסף את \(q)", icon: "plus", tint: Ink.accent.opacity(0.16), on: Ink.accent) { ui.sheet = .newStudent(q); name = "" } }
-                if all.isEmpty && gone.isEmpty { Empty(art: "empty-students", title: "עוד אין תלמידים", text: "לחץ על + למטה, או טען גיבוי מהאתר דרך ההגדרות") }
+                if all.isEmpty && gone.isEmpty { Empty(art: "empty-students", title: "עוד אין תלמידים", text: "לחץ על כפתור הפלוס למטה, או טען גיבוי מהאתר דרך ההגדרות") }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: wide ? 2 : 1), spacing: 10) {
                     ForEach(Array(a.enumerated()), id: \.element.id) { i, s in row(s).rise(i) }
                 }
