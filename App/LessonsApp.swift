@@ -57,7 +57,7 @@ final class Delegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterD
         Reminders.register()
         #if canImport(ActivityKit) && !targetEnvironment(macCatalyst)
         LivePaidIntent.run = { id in await Delegate.paid(id, "") }
-        LiveTimeIntent.run = { id, act in await Delegate.time(id, act == "start" ? .started : .more(15)) }
+        LiveTimeIntent.run = { id, act in await Delegate.time(id, act == "end" ? .ended : .more(15)) }
         #endif
         return true
     }

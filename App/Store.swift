@@ -74,12 +74,51 @@ final class Store: ObservableObject {
     /// Updates all that follows from the data: widgets, reminders, live countdown
     func settle() async {
         guard !Store.demo else { return }
-        Backup.auto(doc)
+        if Backup.needed(doc) { runBackup() }
         glance().save()
         WidgetCenter.shared.reloadAllTimelines()
         await Reminders.shared.update(doc)
         await LiveLessons.update(doc)
     }
+
+    enum Job: Equatable { case idle, working, done }
+    /// Shown on the settings button. Silent when there is no place outside the app to copy to.
+    @Published private(set) var backup = Job.idle
+    private var showing: Task<Void, Never>?
+    private func runBackup() {
+        guard Backup.hasFolder else { Backup.auto(doc); return }
+        showing?.cancel()
+        withAnimation(.snappy) { backup = .working }
+        Backup.auto(doc)
+        let ok = !UserDefaults.standard.bool(forKey: "backupFailed")
+        showing = Task {
+            // The writing itself takes a moment, too short to be seen
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            guard !Task.isCancelled else { return }
+            finishBackup(ok)
+        }
+    }
+    private func finishBackup(_ ok: Bool) {
+        withAnimation(.snappy) { backup = ok ? .done : .idle }
+        guard ok else { return }
+        showing = Task {
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            guard !Task.isCancelled else { return }
+            withAnimation(.snappy) { backup = .idle }
+        }
+    }
+    /// By hand: into the chosen folder, or anywhere he picks when there is none
+    func backupNow() {
+        if Backup.hasFolder {
+            runBackup()
+            say(UserDefaults.standard.bool(forKey: "backupFailed") ? "הגיבוי נכשל. בחר תיקייה מחדש" : "הגיבוי נשמר")
+            return
+        }
+        let d = doc
+        guard let u = Backup.export(d) else { say("יצירת הקובץ נכשלה"); return }
+        FilePicker.save(u) { _ in Backup.mark("savedMark", d); self.say("הגיבוי נשמר"); self.finishBackup(true) }
+    }
+    func demo(_ j: Job) { backup = j }
 
     func put(_ s: Student) {
         var d = doc, s = s
@@ -173,6 +212,8 @@ final class Store: ObservableObject {
             l.ts = Day.time(now); l.te = ""; l.ba = false
         case .ended:
             guard l.start < now else { return }
+            // Pressed after the end: it already ended, and the time stays as it was
+            guard now < l.finish else { return }
             l.te = Day.time(max(now, l.start.addingTimeInterval(60)))
             if l.taught <= l.length { l.ba = false }
         case .more(let n):

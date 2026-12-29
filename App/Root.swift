@@ -222,9 +222,8 @@ struct Rail: View {
             Spacer()
             Big(ui.addTitle, icon: "plus") { ui.add(store) }.padding(.horizontal, 4).padding(.bottom, 8)
             if peer.state != .off { PeerLine().padding(.horizontal, 14) }
-            BackupSign(wide: true)
             Button { ui.sheet = .settings } label: {
-                HStack(spacing: 12) { Image(systemName: "gearshape.fill").frame(width: 28); He("הגדרות"); Spacer() }.font(.he(17, .medium)).foregroundStyle(Ink.mute).padding(.horizontal, 14).frame(height: 50).contentShape(Rectangle())
+                HStack(spacing: 12) { GearSign(size: 32); He("הגדרות"); Spacer() }.font(.he(17, .medium)).foregroundStyle(Ink.mute).padding(.horizontal, 14).frame(height: 50).contentShape(Rectangle())
             }.buttonStyle(PressStyle()).padding(.bottom, 12)
         }
         .padding(.horizontal, 10).frame(width: 214 * max(1, Face.scale * 0.95))
@@ -258,8 +257,7 @@ struct Head: View {
             if let hour { HourSign(hour: hour) }
             Spacer(minLength: 0)
             if !wide {
-                BackupSign()
-                Button { ui.sheet = .settings } label: { Image(systemName: "gearshape.fill").font(.system(size: 18)).foregroundStyle(Ink.mute).frame(width: 46, height: 46).panel(radius: 23) }.buttonStyle(PressStyle()).accessibilityLabel("הגדרות")
+                Button { ui.sheet = .settings } label: { GearSign().panel(radius: 23) }.buttonStyle(PressStyle())
             }
         }.padding(.top, 16).overlay(alignment: .topLeading) { He("בס״ד").font(.he(12)).foregroundStyle(Ink.mute) }
     }
@@ -286,7 +284,7 @@ struct SheetHost: View {
             case .newStudent(let n): StudentEditor(Student(name: n), isNew: true)
             case .stats(let id): if let s = store.doc.student(id) { StudentPage(s: s) } else { Gone() }
             case .settings: SettingsView()
-            case .backup: SettingsView(.backup)
+            case .backup: SettingsView()
             }
         }.foregroundStyle(Ink.text).tint(Ink.accent).overlay(alignment: .bottom) { ToastLine(bottom: 26) }
     }

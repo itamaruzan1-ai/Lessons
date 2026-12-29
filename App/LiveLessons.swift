@@ -32,7 +32,7 @@ enum LiveLessons {
         let book = doc.book(now)
         /// The whole truth about one lesson, as the island needs it
         func state(_ l: Lesson) -> LessonAttributes.ContentState {
-            .init(began: l.start <= now, start: l.start, end: l.finish, marked: !l.ts.isEmpty, paid: doc.covered(l, book))
+            .init(began: l.start <= now, start: l.start, end: l.finish, paid: doc.covered(l, book))
         }
         let on = d.object(forKey: "liveOn") as? Bool ?? true
         let lead = Double(d.object(forKey: "liveLead") as? Int ?? 30) * 60

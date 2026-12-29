@@ -305,6 +305,9 @@ struct LessonEditor: View {
                 }.padding(14).panel(radius: 20).contentShape(Rectangle())
             }.buttonStyle(PressStyle())
         }
+        if first.start <= store.now && store.now < first.finish && first.ts.isEmpty && !l.cx {
+            Button { store.change(l.id, .started); dismiss(); store.say("הספירה התחילה מעכשיו") } label: { He("התחלתם באיחור? התחל מעכשיו").font(.he(16, .bold)).frame(maxWidth: .infinity, minHeight: 46).modifier(TealPill(radius: 15)) }.buttonStyle(PressStyle())
+        }
         if let p = store.doc.lastNote(l.sid, before: l.startKey) { LastNote(p: p) }
         NoteCard(l: $l)
     }

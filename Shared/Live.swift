@@ -10,8 +10,7 @@ struct LessonAttributes: ActivityAttributes {
         var began = false
         /// The times as they are now, when they differ from the plan
         var start: Date?, end: Date?
-        /// A real start was marked, and the lesson was paid
-        var marked: Bool?, paid: Bool?
+        var paid: Bool?
     }
     var lesson: String
     var name: String
@@ -42,7 +41,7 @@ struct LivePaidIntent: LiveActivityIntent {
     }
 }
 
-/// "התחיל עכשיו" and "עוד 15 דק׳"
+/// "סיים שיעור" and "עוד 15 דק׳"
 struct LiveTimeIntent: LiveActivityIntent {
     static var title: LocalizedStringResource = "עדכון זמן השיעור"
     static var isDiscoverable = false
@@ -83,13 +82,15 @@ struct LiveCard<Buttons: View>: View {
                 }
             } else {
                 VStack(spacing: 8) {
-                    HStack(spacing: 14) {
-                        VStack(alignment: .leading, spacing: 0) {
-                            He(phase == .over ? "השיעור הסתיים" : "נותרו לסיום").font(.he(13, .medium)).foregroundStyle(liveOrange)
-                            title
+                    // The number stands beside the stopwatch, where it can be large
+                    HStack(spacing: 10) {
+                        LiveStopwatch(start: start, end: end, phase: phase, size: 70, time: phase == .over)
+                        title
+                        Spacer(minLength: 4)
+                        VStack(alignment: .trailing, spacing: -2) {
+                            He(phase == .over ? "השיעור הסתיים" : "נותרו לסיום").font(.he(13, .medium)).foregroundStyle(.white.opacity(0.85))
+                            if phase == .running { LiveTimer(start: start, end: end, phase: phase).font(.he(38, .black)).foregroundStyle(liveOrange).multilineTextAlignment(.trailing).lineLimit(1).minimumScaleFactor(0.5).frame(maxWidth: 124, alignment: .trailing) }
                         }
-                        Spacer(minLength: 0)
-                        LiveStopwatch(start: start, end: end, phase: phase, size: 88, time: true)
                     }
                     buttons
                 }

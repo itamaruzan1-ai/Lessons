@@ -104,10 +104,10 @@ struct LessonLive: Widget {
                     }.padding(.leading, 4)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    VStack(spacing: 0) {
+                    VStack(spacing: -1) {
                         He(p == .soon ? "מתחיל בעוד" : p == .running ? "נותרו לסיום" : "השיעור").font(.he(12, .medium)).foregroundStyle(.white.opacity(0.88)).lineLimit(1).minimumScaleFactor(0.8)
-                        LiveTimer(start: from, end: to, phase: p).font(.he(23, .black)).multilineTextAlignment(.center).foregroundStyle(p == .soon ? liveTeal : liveOrange).lineLimit(1).minimumScaleFactor(0.6)
-                    }.frame(width: 86, height: 52)
+                        LiveTimer(start: from, end: to, phase: p).font(.he(27, .black)).multilineTextAlignment(.center).foregroundStyle(p == .soon ? liveTeal : liveOrange).lineLimit(1).minimumScaleFactor(0.6)
+                    }.frame(width: 94, height: 56)
                 }
                 DynamicIslandExpandedRegion(.center) {
                     VStack(spacing: 0) {
@@ -138,10 +138,9 @@ struct LessonLive: Widget {
                         .font(.he(15, .bold)).frame(minHeight: 36).background(.white.opacity(0.16), in: Capsule())
                 }.accessibilityLabel("פתח זום")
             }
-            if p != .soon && s.paid != true {
-                Button(intent: LivePaidIntent(a.lesson)) { face("שולם", Color(rgb: 0x0B1220), Color(rgb: 0x1FDCC4)) }.buttonStyle(.plain)
-            }
-            if p == .running && s.marked != true { Button(intent: LiveTimeIntent(a.lesson, "start")) { face("התחיל עכשיו", .white, .white.opacity(0.16)) }.buttonStyle(.plain) }
+            // Money is asked about only after the end
+            if p == .running { Button(intent: LiveTimeIntent(a.lesson, "end")) { face("סיים שיעור", .white, .white.opacity(0.16)) }.buttonStyle(.plain) }
+            if p == .over && s.paid != true { Button(intent: LivePaidIntent(a.lesson)) { face("שולם", Color(rgb: 0x0B1220), Color(rgb: 0x1FDCC4)) }.buttonStyle(.plain) }
             if p != .soon { Button(intent: LiveTimeIntent(a.lesson, "more")) { face("עוד 15 דק׳", .white, .white.opacity(0.16)) }.buttonStyle(.plain) }
         }
     }

@@ -32,13 +32,14 @@ enum Backup {
         UserDefaults.standard.set(String(doc.latest), forKey: key)
         UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "savedAt")
     }
-    /// After every change. Nothing is written when nothing changed today.
-    static func auto(_ doc: Doc) {
-        let d = UserDefaults.standard, now = "\(Day.today()) \(doc.latest)"
-        guard d.string(forKey: "autoMark") != now || d.bool(forKey: "backupFailed") else { return }
-        daily(doc)
-        d.set(now, forKey: "autoMark")
+    /// Is there anything new since the last automatic copy?
+    static func needed(_ doc: Doc) -> Bool {
+        let d = UserDefaults.standard
+        return !(doc.students.isEmpty && doc.lessons.isEmpty) && (d.string(forKey: "autoMark") != stamp(doc) || d.bool(forKey: "backupFailed"))
     }
+    static var hasFolder: Bool { UserDefaults.standard.data(forKey: key) != nil }
+    private static func stamp(_ doc: Doc) -> String { "\(Day.today()) \(doc.latest)" }
+    static func auto(_ doc: Doc) { daily(doc); UserDefaults.standard.set(stamp(doc), forKey: "autoMark") }
 
     private static let key = "backupFolder"
     private static var inside: URL {
@@ -126,26 +127,77 @@ enum Backup {
     }
 }
 
-/// Beside the settings button: green tick when everything is safe outside the app
-struct BackupSign: View {
+/// The settings button carries the backup: a turning ring while it works, a tick for two seconds after it,
+/// a small orange dot when something needs him, and nothing at all when everything is safe.
+struct GearSign: View {
     @EnvironmentObject var store: Store
-    @EnvironmentObject var ui: UI
     @AppStorage("savedMark") private var saved = ""
     @AppStorage("peerMark") private var peer = ""
+    @AppStorage("savedAt") private var savedAt = 0.0
     @AppStorage("backupFailed") private var failed = false
-    var wide = false
-    var body: some View {
-        let st = Backup.state(store.doc, saved: saved, peer: peer, failed: failed)
-        if st != .none {
-            Button { ui.sheet = .backup } label: {
-                if wide { HStack(spacing: 12) { icon(st).frame(width: 28); He(st.title).font(.he(14)).multilineTextAlignment(.leading); Spacer(minLength: 0) }.padding(.horizontal, 14).frame(minHeight: 44).contentShape(Rectangle()) }
-                else { icon(st).frame(width: 46, height: 46).panel(radius: 23) }
-            }.buttonStyle(PressStyle()).foregroundStyle(Ink.mute).accessibilityLabel("גיבוי: \(st.title)")
+    @Environment(\.accessibilityReduceMotion) private var still
+    @State private var turn = false
+    var size: CGFloat = 46
+
+    /// A few unsaved changes are normal until the next copy. Three days are not.
+    private var alert: Bool {
+        switch Backup.state(store.doc, saved: saved, peer: peer, failed: failed) {
+        case .none, .done: false
+        case .failed, .inside: true
+        case .behind: store.now.timeIntervalSince1970 - savedAt > 3 * 86400
         }
     }
-    private func icon(_ st: BackupState) -> some View {
-        Image(systemName: "externaldrive.fill").font(.system(size: 17)).overlay(alignment: .bottomTrailing) {
-            Image(systemName: st.sign).font(.system(size: 8, weight: .black)).foregroundStyle(Ink.onAccent).frame(width: 15, height: 15).background(st.color, in: Circle()).overlay(Circle().strokeBorder(Ink.card, lineWidth: 1.5)).offset(x: 6, y: 5)
-        }.contentTransition(.symbolEffect(.replace)).animation(.snappy, value: st)
+    var body: some View {
+        let job = store.backup
+        ZStack {
+            Image(systemName: "gearshape.fill").font(.system(size: size * 0.4)).foregroundStyle(Ink.mute).opacity(job == .done ? 0 : 1)
+            if job == .done { Image(systemName: "checkmark").font(.system(size: size * 0.38, weight: .bold)).foregroundStyle(Ink.green).transition(.scale(scale: 0.5).combined(with: .opacity)) }
+            if job == .working {
+                Circle().trim(from: 0, to: 0.7).stroke(Ink.green, style: StrokeStyle(lineWidth: 2, lineCap: .round)).padding(1)
+                    .rotationEffect(.degrees(turn && !still ? 360 : 0)).transition(.opacity)
+                    .onAppear { turn = false; withAnimation(.linear(duration: 0.8).repeatForever(autoreverses: false)) { turn = true } }
+            }
+        }
+        .frame(width: size, height: size)
+        .overlay(alignment: .topTrailing) { if job == .idle && alert { Circle().fill(Ink.orange).frame(width: 11, height: 11).overlay(Circle().strokeBorder(Ink.bg, lineWidth: 2)).offset(x: -3, y: 3) } }
+        .accessibilityElement(children: .ignore).accessibilityLabel(job == .idle && alert ? "הגדרות, צריך לבדוק את הגיבוי" : "הגדרות")
+    }
+}
+
+/// The first thing in the settings
+struct BackupCard: View {
+    @EnvironmentObject var store: Store
+    @AppStorage("savedMark") private var saved = ""
+    @AppStorage("peerMark") private var peer = ""
+    @AppStorage("savedAt") private var savedAt = 0.0
+    @AppStorage("backupFailed") private var failed = false
+    var body: some View {
+        let st = Backup.state(store.doc, saved: saved, peer: peer, failed: failed)
+        VStack(spacing: 14) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 1) {
+                    He("גיבוי").font(.he(15, .medium)).foregroundStyle(.white.opacity(0.88))
+                    He(st.title).font(.he(22, .black)).fixedSize(horizontal: false, vertical: true)
+                    if savedAt > 0 { He(last).font(.he(14)).foregroundStyle(.white.opacity(0.88)) }
+                }
+                Spacer(minLength: 0)
+                Image("cloud-1").resizable().scaledToFit().frame(width: 122).shadow(color: .black.opacity(0.35), radius: 9, y: 6)
+                    .overlay(alignment: .bottomTrailing) { Image(systemName: st.sign).font(.system(size: 14, weight: .black)).foregroundStyle(Ink.onAccent).frame(width: 30, height: 30).background(st.color, in: Circle()).overlay(Circle().strokeBorder(.white.opacity(0.7), lineWidth: 2)).offset(x: -8, y: -4) }
+                    .accessibilityHidden(true)
+            }
+            HStack(spacing: 9) {
+                Button { store.backupNow() } label: { face("גיבוי עכשיו", "arrow.down.doc.fill") }.buttonStyle(PressStyle()).disabled(store.backup == .working)
+                ImportButton { face("שחזור", "arrow.counterclockwise") }.buttonStyle(PressStyle())
+            }
+        }
+        .foregroundStyle(.white).padding(16).background(Ink.night, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(LinearGradient(colors: [.white.opacity(0.35), .white.opacity(0.04)], startPoint: .top, endPoint: .bottom)))
+    }
+    private var last: String {
+        let t = Date(timeIntervalSince1970: savedAt), d = Day.key(t)
+        return "לאחרונה: \(Day.near(d, now: store.now)) \(abs(Day.gap(d, store.today)) < 2 ? "" : Day.short(d) + " ")ב-\(Day.time(t))"
+    }
+    private func face(_ t: String, _ icon: String) -> some View {
+        HStack(spacing: 7) { Image(systemName: icon).font(.system(size: 14, weight: .bold)); He(t) }.font(.he(16, .bold)).foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 46).background(.white.opacity(0.15), in: RoundedRectangle(cornerRadius: 15, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(.white.opacity(0.2)))
     }
 }
