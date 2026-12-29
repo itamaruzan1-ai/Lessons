@@ -1,0 +1,25 @@
+name: Retry when no Mac was free
+on:
+  workflow_run:
+    workflows: [Build Lessons IPA]
+    types: [completed]
+permissions:
+  actions: write
+  checks: read
+jobs:
+  retry:
+    # Only builds that GitHub never started, and not for ever
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt < 12
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+          REPO: ${{ github.repository }}
+        run: |
+          jobs=$(gh api "repos/$REPO/actions/runs/$RUN/jobs?filter=latest" --jq '[.jobs[] | select(.name | startswith("build"))]')
+          ok=$(echo "$jobs" | jq '[.[] | select(.conclusion == "success")] | length')
+          ran=$(echo "$jobs" | jq '[.[] | select((.steps | length) > 0)] | length')
+          newest=$(gh api "repos/$REPO/actions/runs?branch=${{ github.event.workflow_run.head_branch }}&per_page=10" --jq '[.workflow_runs[] | select(.name == "Build Lessons IPA")][0].id')
+          echo "succeeded: $ok, started: $ran, newest run: $newest"
+          if [ "$ok" = 0 ] && [ "$ran" = 0 ] && [ "$newest" = "$RUN" ]; then gh run rerun "$RUN" --failed --repo "$REPO"; fi
