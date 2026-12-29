@@ -15,7 +15,7 @@ struct StudentsView: View {
                 Head(title: "תלמידים", wide: wide)
                 if all.count > 6 { SearchBox(text: $name) }
                 if a.isEmpty && !q.isEmpty { Big("הוסף את \(q)", icon: "plus", tint: Ink.accent.opacity(0.16), on: Ink.accent) { ui.sheet = .newStudent(q); name = "" } }
-                if all.isEmpty { Empty(icon: "person.badge.plus", title: "עוד אין תלמידים", text: "לחץ על + למטה, או טען גיבוי מהאתר דרך ההגדרות") }
+                if all.isEmpty { Empty(art: "empty-students", title: "עוד אין תלמידים", text: "לחץ על + למטה, או טען גיבוי מהאתר דרך ההגדרות") }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: wide ? 2 : 1), spacing: 10) {
                     ForEach(Array(a.enumerated()), id: \.element.id) { i, s in row(s).rise(i) }
                 }
@@ -145,7 +145,7 @@ struct StudentEditor: View {
                     He("מחירון לשיעור").font(.he(17, .bold)).frame(maxWidth: .infinity, alignment: .leading)
                     HStack(spacing: 10) { Field(title: "בבית (₪)", text: $s.ph, keys: .decimalPad); Field(title: "זום (₪)", text: $s.pz, keys: .decimalPad) }
                     if (s.ph.isEmpty && s.pz.isEmpty), let u = usual { Button { withAnimation(.snappy) { s.ph = u.0; s.pz = u.1 } } label: { He("כמו אצל רוב התלמידים: ₪\(u.0) בבית, ₪\(u.1) זום").font(.he(15, .bold)).foregroundStyle(Ink.accent).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading) }.buttonStyle(PressStyle()) }
-                    Label2("מיקום רגיל"); Choice(value: $s.dm, options: [("home", "פרונטלי בבית"), ("zoom", "זום")])
+                    Label2("מיקום רגיל"); Choice(value: $s.dm, options: [("home", "פרונטלי בבית"), ("zoom", "זום")], art: ["home": "HomeS", "zoom": "ZoomS"])
                 } }
                 Field(title: "כיתה", text: $s.grade)
                 Field(title: "טלפון תלמיד", text: $s.phone, keys: .phonePad, ltr: true)

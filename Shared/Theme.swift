@@ -63,3 +63,24 @@ func rtl(_ s: String) -> String {
     s.split(separator: "\n", omittingEmptySubsequences: false).map { "\u{2067}\($0)\u{2069}" }.joined(separator: "\n")
 }
 func He(_ s: String) -> Text { Text(verbatim: rtl(s)) }
+
+/// The illustrator's pictures
+enum Art { static func place(_ zoom: Bool) -> String { zoom ? "ZoomS" : "HomeS" } }
+
+struct PlaceArt: View {
+    let zoom: Bool, size: CGFloat
+    var body: some View { Image(Art.place(zoom)).resizable().scaledToFit().frame(width: size, height: size).accessibilityHidden(true) }
+}
+
+/// The illustrated stopwatch. The dial is empty in the picture, its centre is at 0.4985, 0.585.
+struct Stopwatch<Ring: View, Label: View>: View {
+    let size: CGFloat
+    @ViewBuilder var ring: Ring
+    @ViewBuilder var label: Label
+    var body: some View {
+        Image("StopwatchS").resizable().frame(width: size, height: size)
+            .overlay { ZStack { ring.frame(width: size * 0.53, height: size * 0.53); label.frame(width: size * 0.43) }.offset(x: -0.0015 * size, y: 0.085 * size) }
+            .environment(\.layoutDirection, .leftToRight)
+    }
+}
+let watchOrange = Color(rgb: 0xFF5A2B), watchPurple = Color(rgb: 0x2E10A8)

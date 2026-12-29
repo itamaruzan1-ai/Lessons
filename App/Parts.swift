@@ -33,12 +33,16 @@ struct Chip: View {
 struct Choice<T: Hashable>: View {
     @Binding var value: T
     let options: [(T, String)]
+    var art: [T: String] = [:]
     @Namespace private var space
     var body: some View {
         HStack(spacing: 0) {
             ForEach(options, id: \.0) { v, title in
                 Button { withAnimation(.snappy(duration: 0.28)) { value = v } } label: {
-                    He(title).font(.he(16, value == v ? .bold : .regular)).lineLimit(1).minimumScaleFactor(0.75)
+                    HStack(spacing: 7) {
+                        if let a = art[v] { Image(a).resizable().scaledToFit().frame(width: 26, height: 26) }
+                        He(title).font(.he(16, value == v ? .bold : .regular)).lineLimit(1).minimumScaleFactor(0.75)
+                    }
                         .foregroundStyle(value == v ? Ink.text : Ink.mute)
                         .frame(maxWidth: .infinity, minHeight: 42).contentShape(Rectangle())
                         .background { if value == v { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Ink.card).shadow(color: .black.opacity(0.18), radius: 4, y: 1).matchedGeometryEffect(id: "thumb", in: space) } }
@@ -138,7 +142,7 @@ struct LessonRow: View {
                     VStack(alignment: .leading, spacing: 1) {
                         if named { He(store.name(l)).font(.he(18, .bold)).foregroundStyle(Ink.text).strikethrough(l.cx).lineLimit(1) }
                         HStack(spacing: 5) {
-                            Image(systemName: l.isZoom ? "video.fill" : "house.fill").font(.system(size: 11))
+                            PlaceArt(zoom: l.isZoom, size: 20)
                             He(detail).font(.he(14)).lineLimit(1).minimumScaleFactor(0.8)
                         }.foregroundStyle(Ink.mute)
                     }
@@ -180,12 +184,16 @@ struct IconLink: View {
 }
 
 struct Empty: View {
-    let icon: String, title: String, text: String
+    var icon = "", art = ""
+    let title: String, text: String
     @State private var up = false
     @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
         VStack(spacing: 8) {
-            Image(systemName: icon).font(.system(size: 42, weight: .medium)).foregroundStyle(Ink.accent).offset(y: up ? -5 : 3)
+            Group {
+                if art.isEmpty { Image(systemName: icon).font(.system(size: 42, weight: .medium)).foregroundStyle(Ink.accent) }
+                else { Image(art).resizable().scaledToFit().frame(width: 172, height: 172).shadow(color: .black.opacity(0.25), radius: 14, y: 10) }
+            }.offset(y: up ? -5 : 3).accessibilityHidden(true)
             He(title).font(.he(20, .bold))
             He(text).font(.he(15)).foregroundStyle(Ink.mute).multilineTextAlignment(.center)
         }.frame(maxWidth: .infinity).padding(.vertical, 34)
@@ -210,7 +218,6 @@ struct Celebration: View {
     let text: String, sub: String
     @State private var t0 = Date()
     @State private var ring: CGFloat = 0
-    @State private var tick: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
@@ -231,87 +238,84 @@ struct Celebration: View {
                             c.opacity = max(0, 1 - t / 1.6)
                             c.translateBy(x: x, y: y); c.rotate(by: .radians(t * (3 + Double(i % 5)) + a))
                             c.fill(Path(roundedRect: CGRect(x: -4, y: -6, width: 8, height: 12), cornerRadius: 2),
-                                   with: .color([Ink.green, Ink.accent, Ink.orange, Color(rgb: 0xE67C73), Color(rgb: 0xF6BF26)][i % 5]))
+                                   with: .color([Color(rgb: 0x00D9C0), watchOrange, Color(rgb: 0x5B3BE0), Color(rgb: 0xFBF0E3), Color(rgb: 0xFFC04D)][i % 5]))
                         }
                     }
                 }.ignoresSafeArea().allowsHitTesting(false)
             }
             VStack(spacing: 14) {
-                ZStack {
-                    Circle().trim(from: 0, to: ring).stroke(Ink.green, style: StrokeStyle(lineWidth: 7, lineCap: .round)).rotationEffect(.degrees(-90))
-                    Tick().trim(from: 0, to: tick).stroke(Ink.green, style: StrokeStyle(lineWidth: 9, lineCap: .round, lineJoin: .round)).padding(28)
-                }.frame(width: 108, height: 108).environment(\.layoutDirection, .leftToRight)
+                Image("paid").resizable().scaledToFit().frame(width: 150, height: 150)
+                    .rotation3DEffect(.degrees(still ? 0 : (1 - ring) * -540), axis: (0, 1, 0), perspective: 0.35)
+                    .scaleEffect(0.35 + 0.65 * ring).shadow(color: watchOrange.opacity(0.45 * ring), radius: 22, y: 8)
                 He(text).font(.he(26, .black))
                 He(sub).font(.he(16)).foregroundStyle(Ink.mute)
             }.padding(30).background(Ink.card, in: RoundedRectangle(cornerRadius: 30, style: .continuous)).shadow(color: .black.opacity(0.35), radius: 30, y: 12)
         }
         .onAppear {
-            withAnimation(.easeOut(duration: 0.45)) { ring = 1 }
-            withAnimation(.easeOut(duration: 0.3).delay(0.35)) { tick = 1 }
+            withAnimation(.spring(duration: 0.85, bounce: 0.28)) { ring = 1 }
         }
         .sensoryFeedback(.success, trigger: ring)
     }
-    struct Tick: Shape {
-        func path(in r: CGRect) -> Path {
-            var p = Path()
-            p.move(to: CGPoint(x: r.minX, y: r.midY + r.height * 0.06)); p.addLine(to: CGPoint(x: r.minX + r.width * 0.36, y: r.maxY - r.height * 0.14)); p.addLine(to: CGPoint(x: r.maxX, y: r.minY + r.height * 0.14))
-            return p
-        }
-    }
 }
 
-/// The sky of the current hour: sun, clouds, stars, moon
+/// The illustrator's sky of the current hour, in layers: the empty sky, sun or moon, and clouds that sail each at its own pace
 struct Sky: View {
     let hour: Double
     @Environment(\.accessibilityReduceMotion) private var still
-    private var colors: [Color] {
+
+    private struct Look { var sky: String, body: String, size: Double, tint: Color, glow: Color, night = false }
+    private var look: Look {
         switch hour {
-        case 5..<8: return [Color(rgb: 0x2F4F8F), Color(rgb: 0xA8587A), Color(rgb: 0xC97A4A)]
-        case 8..<16.5: return [Color(rgb: 0x1A5FB4), Color(rgb: 0x2F7CCB), Color(rgb: 0x3D8BC9)]
-        case 16.5..<19: return [Color(rgb: 0x3A3F86), Color(rgb: 0x97476F), Color(rgb: 0xBD6238)]
-        default: return [Color(rgb: 0x0D1533), Color(rgb: 0x1C2A5E), Color(rgb: 0x32407C)]
+        case 5..<8: return Look(sky: "sky-morning", body: "sun-low", size: 62, tint: Color(rgb: 0xFFDCE8), glow: Color(rgb: 0xFFC27A))
+        case 8..<16.5: return Look(sky: "sky-day", body: "sun", size: 82, tint: .white, glow: Color(rgb: 0xFFE27A))
+        case 16.5..<19: return Look(sky: "sky-evening", body: "sun-low", size: 62, tint: Color(rgb: 0xFFB0CC), glow: Color(rgb: 0xFF8A4D))
+        default: return Look(sky: "sky-night", body: "moon", size: 56, tint: Color(rgb: 0x9C92E0), glow: Color(rgb: 0xFFE9B0), night: true)
         }
     }
-    private var night: Bool { hour < 5 || hour >= 19 }
+    /// name, width, height on the card, seconds for one crossing, starting point
+    private static let clouds: [(String, Double, Double, Double, Double)] = [("cloud-3", 62, 16, 95, 0.62), ("cloud-2", 92, 58, 130, 0.93), ("cloud-1", 126, 34, 170, 0.36)]
+
     var body: some View {
-        LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom)
-            .overlay {
-                TimelineView(.animation(minimumInterval: 1 / 20, paused: still || Store.demo)) { tl in
-                    Canvas { g, s in draw(&g, s, still ? 0 : tl.date.timeIntervalSinceReferenceDate) }
-                }
-            }.environment(\.layoutDirection, .leftToRight).accessibilityHidden(true)
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: still || Store.demo)) { tl in
+            Canvas(rendersAsynchronously: true) { g, s in draw(&g, s, still || Store.demo ? 0 : tl.date.timeIntervalSinceReferenceDate) }
+        }.environment(\.layoutDirection, .leftToRight).accessibilityHidden(true)
     }
+
     private func draw(_ g: inout GraphicsContext, _ s: CGSize, _ t: Double) {
-        let c = CGPoint(x: s.width * 0.14, y: 44)
-        if night {
-            for i in 0..<38 {
+        let k = look
+        let sky = g.resolve(Image(k.sky)), fill = max(s.width / sky.size.width, s.height / sky.size.height)
+        g.draw(sky, in: CGRect(x: 0, y: 0, width: sky.size.width * fill, height: sky.size.height * fill))
+        if k.night {
+            for i in 0..<34 {
                 let x: CGFloat = CGFloat((i * 97) % 101) / 101 * s.width
-                let y: CGFloat = CGFloat((i * 61) % 89) / 89 * s.height * 0.8
-                let r: CGFloat = 0.7 + CGFloat(i % 3) * 0.5
-                let glow: Double = 0.35 + 0.35 * sin(t * 1.3 + Double(i))
+                let y: CGFloat = CGFloat((i * 61) % 89) / 89 * s.height * 0.75
+                let r: CGFloat = 0.7 + CGFloat(i % 3) * 0.45
+                let glow: Double = 0.4 + 0.35 * sin(t * (0.9 + Double(i % 4) * 0.3) + Double(i))
                 g.fill(Path(ellipseIn: CGRect(x: x, y: y, width: r * 2, height: r * 2)), with: .color(.white.opacity(glow)))
             }
-            g.fill(Path(ellipseIn: CGRect(x: c.x - 34, y: c.y - 34, width: 68, height: 68)), with: .color(.white.opacity(0.08)))
-            var moon = g
-            moon.clip(to: Path(ellipseIn: CGRect(x: c.x - 9, y: c.y - 29, width: 42, height: 42)), options: .inverse)
-            moon.fill(Path(ellipseIn: CGRect(x: c.x - 20, y: c.y - 20, width: 40, height: 40)), with: .color(Color(rgb: 0xFFF3CF)))
-        } else {
-            for i in 0..<3 {
-                let pulse: Double = sin(t * 0.8 + Double(i)) * 3
-                let r: CGFloat = CGFloat(26 + Double(i) * 15 + pulse)
-                g.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)), with: .color(Color(rgb: 0xFFE08A).opacity(0.16)))
-            }
-            g.fill(Path(ellipseIn: CGRect(x: c.x - 20, y: c.y - 20, width: 40, height: 40)), with: .color(Color(rgb: 0xFFD75E)))
-            for i in 0..<3 {
-                let w: Double = Double(s.width) + 160
-                let speed: Double = 5 + Double(i) * 3
-                let along: Double = t * speed + Double(i) * w / 2.6 + 60
-                let x: CGFloat = CGFloat(along.truncatingRemainder(dividingBy: w) - 100)
-                let y: CGFloat = 20 + CGFloat(i) * 32
-                var p = Path()
-                p.addEllipse(in: CGRect(x: x, y: y + 8, width: 40, height: 20)); p.addEllipse(in: CGRect(x: x + 18, y: y, width: 38, height: 28)); p.addEllipse(in: CGRect(x: x + 42, y: y + 9, width: 38, height: 19))
-                g.fill(p, with: .color(.white.opacity(0.17)))
-            }
         }
+        let float: Double = k.night ? sin(t * 0.5) * 3 : 0
+        let c = CGPoint(x: 58, y: 52 + float)
+        let halo: Double = k.size * (0.95 + 0.07 * sin(t * 0.8))
+        g.fill(Path(ellipseIn: CGRect(x: c.x - halo, y: c.y - halo, width: halo * 2, height: halo * 2)),
+               with: .radialGradient(Gradient(colors: [k.glow.opacity(0.5), k.glow.opacity(0)]), center: c, startRadius: 0, endRadius: halo))
+        var b = g
+        b.translateBy(x: c.x, y: c.y)
+        if k.body == "sun" { b.rotate(by: .degrees(t.truncatingRemainder(dividingBy: 120) * 3)) }
+        paint(&b, k.body, width: k.size, at: .zero)
+        // Clouds fade out before they reach the words on the right
+        let from: Double = -90, to: Double = Double(s.width) * 0.66
+        for (name, w, y, time, begin) in Sky.clouds {
+            let part: Double = (t / time + begin).truncatingRemainder(dividingBy: 1)
+            let x: Double = from + (to - from) * part
+            var one = g
+            one.opacity = min(1, max(0, (1 - part) / 0.3))
+            one.addFilter(.colorMultiply(k.tint))
+            paint(&one, name, width: w, at: CGPoint(x: x, y: y + sin(t * 0.35 + begin * 9) * 2))
+        }
+    }
+    private func paint(_ g: inout GraphicsContext, _ name: String, width: Double, at p: CGPoint) {
+        let i = g.resolve(Image(name)), h = width * i.size.height / i.size.width
+        g.draw(i, in: CGRect(x: p.x - width / 2, y: p.y - h / 2, width: width, height: h))
     }
 }

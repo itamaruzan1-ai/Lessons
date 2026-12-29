@@ -67,7 +67,7 @@ struct DayFace: View {
 struct Mark: View {
     let l: Glance.Item, size: CGFloat
     var body: some View {
-        Image(systemName: l.zoom ? "video.fill" : "house.fill").font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(.white)
-            .frame(width: size, height: size).background(Color(rgb: l.color).gradient, in: RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))
+        PlaceArt(zoom: l.zoom, size: size * 0.8).frame(width: size, height: size)
+            .background(Color(rgb: l.color).opacity(0.28), in: RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))
     }
 }

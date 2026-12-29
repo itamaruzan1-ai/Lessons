@@ -134,7 +134,11 @@ struct Hero: View {
         VStack(alignment: .leading, spacing: 14) {
             He("יום \(Day.names[Day.weekday(store.today)]), \(Day.short(store.today))").font(.he(15, .medium)).foregroundStyle(.white.opacity(0.92)).padding(.trailing, 70)
             if let l { lesson(l) } else {
-                VStack(alignment: .leading, spacing: 2) { He("אין שיעורים קרובים").font(.he(27, .black)); He("לחיצה על + קובעת שיעור חדש").font(.he(16)) }.padding(.vertical, 14)
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) { He("אין שיעורים קרובים").font(.he(26, .black)).fixedSize(horizontal: false, vertical: true); He("לחיצה על + קובעת שיעור חדש").font(.he(15)) }
+                    Spacer(minLength: 0)
+                    Image("empty-today").resizable().scaledToFit().frame(width: 128).accessibilityHidden(true)
+                }.padding(.top, 46)
             }
         }
         .foregroundStyle(.white).padding(18).frame(maxWidth: .infinity, alignment: .leading)
@@ -157,19 +161,35 @@ struct Hero: View {
                     He("\(today ? "" : Day.near(l.date, now: now) + " " + Day.short(l.date) + " · ")\(l.hours) · \(l.isZoom ? "זום" : "בבית")").font(.he(17, .medium)).lineLimit(1).minimumScaleFactor(0.75)
                 }
                 Spacer(minLength: 0)
-                ZStack {
-                    Circle().fill(.black.opacity(0.28))
-                    Circle().stroke(.white.opacity(0.25), lineWidth: 6).padding(3)
-                    Circle().trim(from: 0, to: max(0.02, part)).stroke(running ? Color(rgb: 0x7DF0B2) : Color(rgb: 0xFFD75E), style: StrokeStyle(lineWidth: 6, lineCap: .round)).padding(3)
-                        .rotationEffect(.degrees(-90)).animation(.easeInOut(duration: 0.8), value: part)
-                    VStack(spacing: -2) {
-                        He(running ? "נגמר בעוד" : "בעוד").font(.he(11 / Face.scale, .medium))
-                        He(short(l, toGo)).font(.he(20 / Face.scale, .black)).contentTransition(.numericText())
-                        if toGo < 60 { He("דק׳").font(.he(11 / Face.scale, .medium)) }
-                    }.lineLimit(1).minimumScaleFactor(0.6).padding(12)
-                }.frame(width: 88, height: 88).accessibilityElement(children: .ignore).accessibilityLabel("בעוד \(Day.span(toGo))")
+                Group {
+                    if running {
+                        Stopwatch(size: 112) {
+                            Circle().stroke(Color(rgb: 0xE9DCC9), lineWidth: 6)
+                            Circle().trim(from: 0, to: max(0.01, 1 - part)).stroke(watchOrange, style: StrokeStyle(lineWidth: 6, lineCap: .round)).rotationEffect(.degrees(-90)).animation(.easeInOut(duration: 0.8), value: part)
+                        } label: {
+                            VStack(spacing: -4) {
+                                He(short(l, toGo)).font(.he(23 / Face.scale, .black)).contentTransition(.numericText())
+                                if toGo < 60 { He("דק׳").font(.he(10 / Face.scale, .bold)) }
+                            }.foregroundStyle(watchPurple).lineLimit(1).minimumScaleFactor(0.6)
+                        }
+                    } else {
+                        ZStack {
+                            Circle().fill(.black.opacity(0.34))
+                            Circle().stroke(.white.opacity(0.25), lineWidth: 6).padding(3)
+                            if part > 0 {
+                                Circle().trim(from: 0, to: max(0.02, part)).stroke(Color(rgb: 0xFFC04D), style: StrokeStyle(lineWidth: 6, lineCap: .round)).padding(3)
+                                    .rotationEffect(.degrees(-90)).animation(.easeInOut(duration: 0.8), value: part)
+                            }
+                            VStack(spacing: -2) {
+                                He("בעוד").font(.he(11 / Face.scale, .medium))
+                                He(short(l, toGo)).font(.he(20 / Face.scale, .black)).contentTransition(.numericText())
+                                if toGo < 60 { He("דק׳").font(.he(11 / Face.scale, .medium)) }
+                            }.lineLimit(1).minimumScaleFactor(0.6).padding(12)
+                        }.frame(width: 88, height: 88).environment(\.layoutDirection, .leftToRight)
+                    }
+                }.accessibilityElement(children: .ignore).accessibilityLabel(running ? "נגמר בעוד \(Day.span(toGo))" : "בעוד \(Day.span(toGo))")
             }.contentShape(Rectangle())
-        }.buttonStyle(PressStyle()).padding(.top, 34)
+        }.buttonStyle(PressStyle()).padding(.top, running ? 14 : 34)
         HStack(spacing: 9) {
             if l.isZoom, let z = s?.zl, !z.isEmpty, let u = URL(string: z) { pill("פתח זום", "video.fill", u) }
             if let u = Phone.whatsapp(s?.anyPhone ?? "") { pill("וואטסאפ", "message.fill", u) }

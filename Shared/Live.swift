@@ -45,28 +45,62 @@ struct LiveCard<Buttons: View>: View {
     @ViewBuilder var buttons: Buttons
 
     var body: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 12) {
-                Image(systemName: zoom ? "video.fill" : "house.fill")
-                    .font(.system(size: 19, weight: .semibold)).foregroundStyle(.white)
-                    .frame(width: 44, height: 44).background(color.gradient, in: Circle())
-                VStack(alignment: .leading, spacing: 1) {
-                    He(name).font(.he(19, .bold)).lineLimit(1)
-                    He("\(Day.range(start, end)) · \(place)").font(.he(14)).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
+        Group {
+            if phase == .soon {
+                VStack(spacing: 12) {
+                    HStack(spacing: 12) {
+                        PlaceArt(zoom: zoom, size: 48)
+                        title
+                        Spacer(minLength: 4)
+                        VStack(alignment: .trailing, spacing: 0) {
+                            He("מתחיל בעוד").font(.he(12)).foregroundStyle(.white.opacity(0.75))
+                            LiveTimer(start: start, end: end, phase: phase).font(.he(26, .bold)).multilineTextAlignment(.trailing).frame(maxWidth: 104, alignment: .trailing)
+                        }
+                    }
+                    LiveBar(start: start, end: end, phase: phase, color: color)
+                    buttons
                 }
-                Spacer(minLength: 4)
-                VStack(alignment: .trailing, spacing: 0) {
-                    He(phase == .soon ? "מתחיל בעוד" : phase == .running ? "נגמר בעוד" : "השיעור")
-                        .font(.he(12)).foregroundStyle(.white.opacity(0.75))
-                    LiveTimer(start: start, end: end, phase: phase).font(.he(26, .bold))
-                        .multilineTextAlignment(.trailing).frame(maxWidth: 104, alignment: .trailing)
+            } else {
+                HStack(spacing: 14) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            He(phase == .over ? "השיעור הסתיים" : "שיעור עכשיו").font(.he(13, .medium)).foregroundStyle(Color(rgb: 0xFF8A62))
+                            title
+                        }
+                        buttons
+                    }
+                    Spacer(minLength: 0)
+                    LiveStopwatch(start: start, end: end, phase: phase, size: 108, time: true)
                 }
             }
-            LiveBar(start: start, end: end, phase: phase, color: color)
-            buttons
         }
-        .foregroundStyle(.white)
-        .padding(16)
+        .foregroundStyle(.white).padding(.horizontal, 16).padding(.vertical, phase == .soon ? 14 : 10)
+    }
+    private var title: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            He(name).font(.he(20, .bold)).lineLimit(1)
+            He("\(Day.range(start, end)) · \(place)").font(.he(14)).foregroundStyle(.white.opacity(0.75)).lineLimit(1).minimumScaleFactor(0.8)
+        }
+    }
+}
+
+/// During a lesson. The system itself advances the ring and the digits.
+struct LiveStopwatch: View {
+    let start: Date, end: Date, phase: LivePhase, size: CGFloat, time: Bool
+    var body: some View {
+        Stopwatch(size: size) {
+            if phase == .running {
+                ProgressView(timerInterval: start...max(end, start), countsDown: true, label: { EmptyView() }, currentValueLabel: { EmptyView() })
+                    .progressViewStyle(.circular).tint(watchOrange)
+            }
+        } label: {
+            if time {
+                if phase == .running {
+                    Text(timerInterval: start...max(end, start), countsDown: true).monospacedDigit().multilineTextAlignment(.center)
+                        .font(.he(size * 0.165, .black)).lineLimit(1).minimumScaleFactor(0.5).foregroundStyle(watchPurple)
+                } else { Image(systemName: "checkmark").font(.system(size: size * 0.2, weight: .black)).foregroundStyle(watchPurple) }
+            }
+        }
     }
 }
 

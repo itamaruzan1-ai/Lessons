@@ -229,7 +229,7 @@ struct Welcome: View {
             Ink.bg.ignoresSafeArea()
             ScrollView {
                 VStack(spacing: 20) {
-                    ZStack { Sky(hour: 10); Image("Logo").resizable().frame(width: 124, height: 124).clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous)).shadow(color: .black.opacity(0.3), radius: 16, y: 8) }.frame(height: 210).clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous)).rise(0)
+                    ZStack { Sky(hour: 10); Image("welcome").resizable().scaledToFit().frame(height: 176).shadow(color: .black.opacity(0.35), radius: 14, y: 10).offset(x: 34, y: 8) }.frame(height: 210).clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous)).rise(0)
                     He("השיעורים שלך, במכשיר שלך").font(.he(28, .black)).multilineTextAlignment(.center).rise(1)
                     He("הכל נשמר כאן, בלי שרת ובלי חשבון. אם יש לך גיבוי מהאתר, טען אותו עכשיו.").font(.he(17)).foregroundStyle(Ink.mute).multilineTextAlignment(.center).rise(2)
                     ImportButton(done: finish) { HStack(spacing: 8) { Image(systemName: "square.and.arrow.down"); He("טעינת גיבוי מהאתר") }.font(.he(18, .bold)).frame(maxWidth: .infinity, minHeight: 54).background(Ink.accent, in: RoundedRectangle(cornerRadius: 17, style: .continuous)).foregroundStyle(Ink.onAccent) }.buttonStyle(PressStyle()).rise(3)

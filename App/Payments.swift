@@ -23,7 +23,7 @@ struct PaymentsView: View {
     @ViewBuilder private func list(_ wait: [Lesson], _ paid: [Lesson]) -> some View {
         Choice(value: $done, options: [(false, "ממתינים"), (true, "שולמו")])
         if !done {
-            if wait.isEmpty { Empty(icon: "checkmark.seal.fill", title: "הכל שולם 🎉", text: "אין שיעורים שממתינים לתשלום") }
+            if wait.isEmpty { Empty(art: "empty-payments", title: "הכל שולם", text: "אין שיעורים שממתינים לתשלום") }
             else {
                 Card { HStack(alignment: .firstTextBaseline) {
                     He("סה״כ ממתין לתשלום").font(.he(15)).foregroundStyle(Ink.mute); Spacer()

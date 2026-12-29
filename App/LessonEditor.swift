@@ -41,7 +41,7 @@ struct LessonEditor: View {
                 SheetTitle(payment ? "הוספת תשלום" : isNew ? "שיעור חדש" : "עריכת שיעור") { leave() }
                 who
                 when
-                VStack(spacing: 8) { Label2("מיקום"); Choice(value: Binding(get: { l.mode }, set: { l.mode = $0; refresh() }), options: [("home", "🏠 פרונטלי בבית"), ("zoom", "💻 זום")]) }
+                VStack(spacing: 8) { Label2("מיקום"); Choice(value: Binding(get: { l.mode }, set: { l.mode = $0; refresh() }), options: [("home", "פרונטלי בבית"), ("zoom", "זום")], art: ["home": "HomeS", "zoom": "ZoomS"]) }
                 cost
                 if isNew && !payment { again }
                 if !isNew || payment { pay }
@@ -80,31 +80,22 @@ struct LessonEditor: View {
         }
     }
 
-    /// Whoever he teaches lately comes first
-    private var ranked: [Student] {
-        let from = Day.add(store.today, -45)
-        var n = [String: Int](), last = [String: String]()
-        for x in store.doc.lessons where !x.cx { if x.date >= from { n[x.sid, default: 0] += 1 }; last[x.sid] = max(last[x.sid] ?? "", x.date) }
-        return store.doc.students.sorted {
-            let a = (n[$0.id] ?? 0, last[$0.id] ?? ""), b = (n[$1.id] ?? 0, last[$1.id] ?? "")
-            return a == b ? $0.name.localizedCompare($1.name) == .orderedAscending : a > b
-        }
-    }
+    private var byName: [Student] { store.doc.students.sorted { $0.name.localizedCompare($1.name) == .orderedAscending } }
     @ViewBuilder private var picker: some View {
         let find = q.trimmingCharacters(in: .whitespaces)
-        let a = find.isEmpty ? ranked : ranked.filter { $0.name.localizedCaseInsensitiveContains(find) }
+        let a = find.isEmpty ? byName : byName.filter { $0.name.localizedCaseInsensitiveContains(find) }
         if store.doc.students.count > 12 { SearchBox(text: $q) }
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 74 * max(1, Face.scale)), spacing: 8)], spacing: 8) {
+            Button { addStudent = true } label: {
+                VStack(spacing: 5) { Image(systemName: "plus").font(.system(size: 21, weight: .bold)).foregroundStyle(Ink.accent).frame(width: 50, height: 50).background(Ink.accent.opacity(0.16), in: Circle()); He("חדש").font(.he(15, .medium)).foregroundStyle(Ink.accent) }
+                    .padding(.vertical, 9).frame(maxWidth: .infinity)
+            }.buttonStyle(PressStyle()).accessibilityLabel("תלמיד חדש")
             ForEach(a) { x in
                 Button { choose(x) } label: {
                     VStack(spacing: 5) { Avatar(name: x.name, size: 50); He(x.name).font(.he(15, x.id == l.sid ? .bold : .medium)).foregroundStyle(Ink.text).lineLimit(1).minimumScaleFactor(0.7) }
                         .padding(.vertical, 9).padding(.horizontal, 3).frame(maxWidth: .infinity).background(x.id == l.sid ? Ink.accent.opacity(0.2) : Ink.card, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
                 }.buttonStyle(PressStyle()).accessibilityAddTraits(x.id == l.sid ? .isSelected : [])
             }
-            Button { addStudent = true } label: {
-                VStack(spacing: 5) { Image(systemName: "plus").font(.system(size: 21, weight: .bold)).foregroundStyle(Ink.accent).frame(width: 50, height: 50).background(Ink.accent.opacity(0.16), in: Circle()); He("חדש").font(.he(15, .medium)).foregroundStyle(Ink.accent) }
-                    .padding(.vertical, 9).frame(maxWidth: .infinity)
-            }.buttonStyle(PressStyle()).accessibilityLabel("תלמיד חדש")
         }
     }
     /// Fills in what is usual for this student

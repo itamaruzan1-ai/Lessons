@@ -148,9 +148,9 @@ struct TabBar: View {
             })
             .overlay {
                 Button { ui.add(store) } label: {
-                    Image(systemName: "plus").font(.system(size: 26, weight: .bold)).foregroundStyle(Ink.onAccent).frame(width: 62, height: 62)
-                        .background(Ink.accent.gradient, in: Circle()).overlay(Circle().strokeBorder(Ink.bg, lineWidth: 4)).shadow(color: Ink.accent.opacity(0.35), radius: 10, y: 4)
-                }.buttonStyle(PressStyle()).offset(y: -12).accessibilityLabel(ui.addTitle)
+                    Image(systemName: "plus").font(.system(size: 23, weight: .bold)).foregroundStyle(Ink.onAccent).frame(width: 50, height: 50)
+                        .background(Ink.accent.gradient, in: Circle()).frame(width: 60, height: 62).contentShape(Rectangle())
+                }.buttonStyle(PressStyle()).accessibilityLabel(ui.addTitle)
             }
         }
         .environment(\.layoutDirection, .leftToRight)

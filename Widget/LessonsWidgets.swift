@@ -96,13 +96,15 @@ struct LessonLive: Widget {
                 .modifier(Hebrew()).activityBackgroundTint(Color(rgb: 0x12151A).opacity(0.82)).activitySystemActionForegroundColor(.white)
                 .widgetURL(URL(string: "uzanlessons://lesson/" + a.lesson))
         } dynamicIsland: { c in
-            let a = c.attributes, p = a.phase(c.state, stale: c.isStale), tint = Color(rgb: a.color), icon = a.place == "זום" ? "video.fill" : "house.fill"
+            let a = c.attributes, p = a.phase(c.state, stale: c.isStale), tint = Color(rgb: a.color)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Image(systemName: icon).font(.system(size: 20, weight: .semibold)).foregroundStyle(.white).frame(width: 46, height: 46).background(tint.gradient, in: Circle()).padding(.leading, 4)
+                    Group {
+                        if p == .soon { PlaceArt(zoom: a.place == "זום", size: 46) } else { LiveStopwatch(start: a.start, end: a.end, phase: p, size: 58, time: false) }
+                    }.padding(.leading, 4)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    LiveTimer(start: a.start, end: a.end, phase: p).font(.he(22, .bold)).multilineTextAlignment(.trailing).foregroundStyle(p == .soon ? Ink.orange : Ink.green).frame(width: 78, height: 46, alignment: .trailing).padding(.trailing, 4)
+                    LiveTimer(start: a.start, end: a.end, phase: p).font(.he(22, .bold)).multilineTextAlignment(.trailing).foregroundStyle(p == .soon ? Color(rgb: 0xFFC04D) : Color(rgb: 0xFF8A62)).frame(width: 78, height: 46, alignment: .trailing).padding(.trailing, 4)
                 }
                 DynamicIslandExpandedRegion(.center) {
                     VStack(spacing: 0) {
@@ -111,14 +113,14 @@ struct LessonLive: Widget {
                     }.modifier(Hebrew())
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(spacing: 9) { LiveBar(start: a.start, end: a.end, phase: p, color: tint); buttons(a, p) }.padding(.top, 4).modifier(Hebrew())
+                    VStack(spacing: 9) { if p == .soon { LiveBar(start: a.start, end: a.end, phase: p, color: tint) }; buttons(a, p) }.padding(.top, 4).modifier(Hebrew())
                 }
             } compactLeading: {
-                Image(systemName: icon).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white).frame(width: 24, height: 24).background(tint.gradient, in: Circle())
+                if p == .soon { PlaceArt(zoom: a.place == "זום", size: 24) } else { LiveStopwatch(start: a.start, end: a.end, phase: p, size: 27, time: false) }
             } compactTrailing: {
-                LiveTimer(start: a.start, end: a.end, phase: p).font(.he(14, .bold)).multilineTextAlignment(.center).foregroundStyle(p == .soon ? Ink.orange : Ink.green).frame(width: 52)
+                LiveTimer(start: a.start, end: a.end, phase: p).font(.he(14, .bold)).multilineTextAlignment(.center).foregroundStyle(p == .soon ? Color(rgb: 0xFFC04D) : Color(rgb: 0xFF8A62)).frame(width: 52)
             } minimal: {
-                Image(systemName: icon).font(.system(size: 13, weight: .semibold)).foregroundStyle(p == .soon ? Ink.orange : Ink.green)
+                if p == .soon { PlaceArt(zoom: a.place == "זום", size: 22) } else { LiveStopwatch(start: a.start, end: a.end, phase: p, size: 25, time: false) }
             }.keylineTint(tint).widgetURL(URL(string: "uzanlessons://lesson/" + a.lesson))
         }
     }
