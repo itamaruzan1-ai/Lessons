@@ -22,7 +22,7 @@ struct Chip: View {
     let text: String, on: Bool, action: () -> Void
     var body: some View {
         Button(action: action) {
-            Text(text).font(.he(16, on ? .bold : .regular)).lineLimit(1)
+            He(text).font(.he(16, on ? .bold : .regular)).lineLimit(1)
                 .padding(.horizontal, 16).frame(minHeight: 42)
                 .background(on ? Ink.accent : Ink.card2, in: Capsule()).foregroundStyle(on ? Ink.onAccent : Ink.text)
         }.buttonStyle(PressStyle()).accessibilityAddTraits(on ? .isSelected : [])
@@ -38,7 +38,7 @@ struct Choice<T: Hashable>: View {
         HStack(spacing: 0) {
             ForEach(options, id: \.0) { v, title in
                 Button { withAnimation(.snappy(duration: 0.28)) { value = v } } label: {
-                    Text(title).font(.he(16, value == v ? .bold : .regular)).lineLimit(1).minimumScaleFactor(0.75)
+                    He(title).font(.he(16, value == v ? .bold : .regular)).lineLimit(1).minimumScaleFactor(0.75)
                         .foregroundStyle(value == v ? Ink.text : Ink.mute)
                         .frame(maxWidth: .infinity, minHeight: 42).contentShape(Rectangle())
                         .background { if value == v { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Ink.card).shadow(color: .black.opacity(0.18), radius: 4, y: 1).matchedGeometryEffect(id: "thumb", in: space) } }
@@ -57,7 +57,7 @@ struct Big: View {
     }
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 8) { if let icon { Image(systemName: icon) }; Text(title) }
+            HStack(spacing: 8) { if let icon { Image(systemName: icon) }; He(title) }
                 .font(.he(18, .bold)).frame(maxWidth: .infinity, minHeight: 54)
                 .background(tint, in: RoundedRectangle(cornerRadius: 17, style: .continuous)).foregroundStyle(on)
         }.buttonStyle(PressStyle())
@@ -71,7 +71,7 @@ struct Field: View {
     var ltr = false
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.he(14)).foregroundStyle(Ink.mute)
+            He(title).font(.he(14)).foregroundStyle(Ink.mute)
             TextField("", text: $text).font(.he(17)).keyboardType(keys).multilineTextAlignment(ltr ? .trailing : .leading)
                 .autocorrectionDisabled(ltr).textInputAutocapitalization(ltr ? .never : .sentences)
                 .padding(.horizontal, 14).frame(minHeight: 48)
@@ -84,7 +84,7 @@ struct Field: View {
 struct Label2: View {
     let t: String
     init(_ t: String) { self.t = t }
-    var body: some View { Text(t).font(.he(14)).foregroundStyle(Ink.mute).frame(maxWidth: .infinity, alignment: .leading) }
+    var body: some View { He(t).font(.he(14)).foregroundStyle(Ink.mute).frame(maxWidth: .infinity, alignment: .leading) }
 }
 
 struct Avatar: View {
@@ -93,7 +93,7 @@ struct Avatar: View {
     static let tones: [UInt32] = [0x3F6FD8, 0x8E4EC6, 0x0E8F8A, 0xC2571A, 0xB83A6B, 0x3B8745, 0x5B63C9, 0x9A6A00]
     var body: some View {
         let n = name.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xFFFF }
-        Text(String(name.prefix(1))).font(.he(size * 0.44 / Face.scale, .bold)).foregroundStyle(.white)
+        He(String(name.prefix(1))).font(.he(size * 0.44 / Face.scale, .bold)).foregroundStyle(.white)
             .frame(width: size, height: size).background(Color(rgb: Avatar.tones[n % Avatar.tones.count]).gradient, in: Circle())
             .accessibilityHidden(true)
     }
@@ -127,8 +127,8 @@ struct LessonRow: View {
                     Image(systemName: l.isZoom ? "video.fill" : "house.fill").font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
                         .frame(width: 40, height: 40).background(tint.gradient, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(store.name(l)).font(.he(18, .bold)).foregroundStyle(Ink.text).strikethrough(l.cx).lineLimit(1)
-                        Text(detail).font(.he(14)).foregroundStyle(Ink.mute).lineLimit(2).multilineTextAlignment(.leading)
+                        He(store.name(l)).font(.he(18, .bold)).foregroundStyle(Ink.text).strikethrough(l.cx).lineLimit(1)
+                        He(detail).font(.he(14)).foregroundStyle(Ink.mute).lineLimit(2).multilineTextAlignment(.leading)
                     }
                     Spacer(minLength: 0)
                 }.contentShape(Rectangle())
@@ -136,14 +136,14 @@ struct LessonRow: View {
             if st == .unpaid {
                 Button { ui.sheet = .pay(l.id) } label: {
                     VStack(spacing: 0) {
-                        Text("שולם?").font(.he(15, .bold))
-                        if store.doc.cost(l) > 0 { Text(Money.shekel(store.doc.cost(l))).font(.he(12, .medium)) }
+                        He("שולם?").font(.he(15, .bold))
+                        if store.doc.cost(l) > 0 { He(Money.shekel(store.doc.cost(l))).font(.he(12, .medium)) }
                     }.padding(.horizontal, 12).frame(minHeight: 44).background(Ink.accent, in: RoundedRectangle(cornerRadius: 13, style: .continuous)).foregroundStyle(Ink.onAccent)
                 }.buttonStyle(PressStyle())
             } else if st == .paid {
                 HStack(spacing: 4) {
                     Image(systemName: "checkmark.circle.fill")
-                    if let a = Money.value(l.amount) { Text(Money.shekel(a)) }
+                    if let a = Money.value(l.amount) { He(Money.shekel(a)) }
                 }.font(.he(15, .bold)).foregroundStyle(Ink.green).accessibilityLabel("שולם")
             }
             if st == .soon, let s = store.doc.student(l.sid) {
@@ -184,8 +184,8 @@ struct Empty: View {
     var body: some View {
         VStack(spacing: 8) {
             Image(systemName: icon).font(.system(size: 42, weight: .medium)).foregroundStyle(Ink.accent).offset(y: up ? -5 : 3)
-            Text(title).font(.he(20, .bold))
-            Text(text).font(.he(15)).foregroundStyle(Ink.mute).multilineTextAlignment(.center)
+            He(title).font(.he(20, .bold))
+            He(text).font(.he(15)).foregroundStyle(Ink.mute).multilineTextAlignment(.center)
         }.frame(maxWidth: .infinity).padding(.vertical, 34)
             .onAppear { guard !still else { return }; withAnimation(.easeInOut(duration: 1.8).repeatForever()) { up = true } }
     }
@@ -239,8 +239,8 @@ struct Celebration: View {
                     Circle().trim(from: 0, to: ring).stroke(Ink.green, style: StrokeStyle(lineWidth: 7, lineCap: .round)).rotationEffect(.degrees(-90))
                     Tick().trim(from: 0, to: tick).stroke(Ink.green, style: StrokeStyle(lineWidth: 9, lineCap: .round, lineJoin: .round)).padding(28)
                 }.frame(width: 108, height: 108).environment(\.layoutDirection, .leftToRight)
-                Text(text).font(.he(26, .black))
-                Text(sub).font(.he(16)).foregroundStyle(Ink.mute)
+                He(text).font(.he(26, .black))
+                He(sub).font(.he(16)).foregroundStyle(Ink.mute)
             }.padding(30).background(Ink.card, in: RoundedRectangle(cornerRadius: 30, style: .continuous)).shadow(color: .black.opacity(0.35), radius: 30, y: 12)
         }
         .onAppear {

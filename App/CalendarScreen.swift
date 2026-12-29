@@ -31,7 +31,7 @@ struct CalendarView: View {
             arrow("chevron.backward", "חודש קודם") { move(-1) }
             Spacer()
             VStack(spacing: 2) {
-                Text("\(Day.months[m]) \(y)").font(.he(24, .black)).id(first).transition(.push(from: forward ? .trailing : .leading))
+                He("\(Day.months[m]) \(y)").font(.he(24, .black)).id(first).transition(.push(from: forward ? .trailing : .leading))
                 if first.prefix(7) != store.today.prefix(7) || ui.day != store.today {
                     Button("בחזרה להיום") { forward = store.today > first; withAnimation(.snappy) { ui.month = store.today; ui.day = store.today } }.font(.he(14, .bold)).frame(minHeight: 30)
                 }
@@ -43,7 +43,7 @@ struct CalendarView: View {
         let by = Dictionary(grouping: store.ordered.filter { $0.date.hasPrefix(first.prefix(7)) }, by: \.date)
         Card(pad: 10) {
             VStack(spacing: 6) {
-                HStack(spacing: 0) { ForEach(Day.letters, id: \.self) { Text($0).font(.he(14)).foregroundStyle(Ink.mute).frame(maxWidth: .infinity) } }
+                HStack(spacing: 0) { ForEach(Day.letters, id: \.self) { He($0).font(.he(14)).foregroundStyle(Ink.mute).frame(maxWidth: .infinity) } }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 4) {
                     ForEach(0..<Day.weekday(first), id: \.self) { i in Color.clear.frame(height: 1).id("gap\(i)") }
                     ForEach(1...count, id: \.self) { n in cell(String(first.prefix(8)) + Day.pad(n), n, by) }
@@ -56,7 +56,7 @@ struct CalendarView: View {
                 move(v.translation.width > 0 ? 1 : -1)
             })
             .environment(\.layoutDirection, .leftToRight)     // plain screen directions for the swipe
-        HStack(spacing: 18) { ForEach([LessonStatus.paid, .unpaid, .soon], id: \.self) { s in HStack(spacing: 5) { Circle().fill(s.color).frame(width: 9, height: 9); Text(s.title) } } }.font(.he(14)).foregroundStyle(Ink.mute).frame(maxWidth: .infinity)
+        HStack(spacing: 18) { ForEach([LessonStatus.paid, .unpaid, .soon], id: \.self) { s in HStack(spacing: 5) { Circle().fill(s.color).frame(width: 9, height: 9); He(s.title) } } }.font(.he(14)).foregroundStyle(Ink.mute).frame(maxWidth: .infinity)
     }
 
     private func arrow(_ icon: String, _ label: String, _ go: @escaping () -> Void) -> some View {
@@ -67,7 +67,7 @@ struct CalendarView: View {
         let a = by[d] ?? [], on = d == ui.day, isToday = d == store.today
         return Button { withAnimation(.snappy(duration: 0.26)) { ui.day = d } } label: {
             VStack(spacing: 5) {
-                Text("\(n)").font(.he(wide ? 19 : 17, isToday || on ? .bold : .regular)).foregroundStyle(on ? Ink.onAccent : isToday ? Ink.accent : Ink.text)
+                He("\(n)").font(.he(wide ? 19 : 17, isToday || on ? .bold : .regular)).foregroundStyle(on ? Ink.onAccent : isToday ? Ink.accent : Ink.text)
                 HStack(spacing: 3) { ForEach(a.prefix(4)) { l in Circle().fill(on ? Ink.onAccent : store.status(l).color).frame(width: 6, height: 6) } }.frame(height: 6)
             }.frame(maxWidth: .infinity).frame(height: wide ? 70 : 54)
                 .background {
@@ -80,9 +80,9 @@ struct CalendarView: View {
 
     @ViewBuilder private var dayList: some View {
         let a = store.ordered.filter { $0.date == ui.day }
-        HStack { Text(Day.full(ui.day)).font(.he(19, .bold)).contentTransition(.numericText()); Spacer(); if !a.isEmpty { Text(a.count == 1 ? "שיעור אחד" : "\(a.count) שיעורים").font(.he(14)).foregroundStyle(Ink.mute) } }.padding(.top, wide ? 12 : 4)
+        HStack { He(Day.full(ui.day)).font(.he(19, .bold)).contentTransition(.numericText()); Spacer(); if !a.isEmpty { He(a.count == 1 ? "שיעור אחד" : "\(a.count) שיעורים").font(.he(14)).foregroundStyle(Ink.mute) } }.padding(.top, wide ? 12 : 4)
         VStack(spacing: 9) {
-            if a.isEmpty { Text("אין שיעורים ביום הזה").font(.he(15)).foregroundStyle(Ink.mute).frame(maxWidth: .infinity).padding(.vertical, 12) }
+            if a.isEmpty { He("אין שיעורים ביום הזה").font(.he(15)).foregroundStyle(Ink.mute).frame(maxWidth: .infinity).padding(.vertical, 12) }
             ForEach(Array(a.enumerated()), id: \.element.id) { i, l in LessonRow(l: l).rise(i) }
         }.id(ui.day)
         Big("הוסף שיעור ליום הזה", icon: "plus", tint: Ink.accent.opacity(0.16), on: Ink.accent) {

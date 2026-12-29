@@ -41,7 +41,7 @@ struct LessonEditor: View {
                 if isNew && !payment { again }
                 if !isNew || payment { pay }
                 if let c = store.clash(l), !l.cx, !l.sid.isEmpty {
-                    Label("באותו זמן יש שיעור עם \(store.name(c)) (\(c.hours))", systemImage: "exclamationmark.triangle.fill").font(.he(15, .medium)).foregroundStyle(Ink.orange).frame(maxWidth: .infinity, alignment: .leading).transition(.opacity)
+                    Label(rtl("באותו זמן יש שיעור עם \(store.name(c)) (\(c.hours))"), systemImage: "exclamationmark.triangle.fill").font(.he(15, .medium)).foregroundStyle(Ink.orange).frame(maxWidth: .infinity, alignment: .leading).transition(.opacity)
                 }
                 Big("שמור", icon: "checkmark") { save() }
                 if !isNew { Button("מחיקת השיעור", role: .destructive) { askDelete = true }.font(.he(16, .medium)).foregroundStyle(Ink.red).frame(minHeight: 44) }
@@ -59,7 +59,7 @@ struct LessonEditor: View {
         VStack(alignment: .leading, spacing: 10) {
             if !l.sid.isEmpty {
                 Button { pickStudent.toggle() } label: {
-                    HStack(spacing: 12) { Avatar(name: s?.name ?? "?", size: 50); Text(s?.name ?? "תלמיד נמחק").font(.he(23, .black)); Spacer(); Text(pickStudent ? "סגור" : "החלפה").font(.he(15, .medium)).foregroundStyle(Ink.accent) }.contentShape(Rectangle())
+                    HStack(spacing: 12) { Avatar(name: s?.name ?? "?", size: 50); He(s?.name ?? "תלמיד נמחק").font(.he(23, .black)); Spacer(); He(pickStudent ? "סגור" : "החלפה").font(.he(15, .medium)).foregroundStyle(Ink.accent) }.contentShape(Rectangle())
                 }.buttonStyle(PressStyle())
             } else { Label2("תלמיד") }
             if pickStudent {
@@ -77,11 +77,11 @@ struct LessonEditor: View {
 
     private var when: some View {
         Card { VStack(spacing: 12) {
-            HStack { Text(Day.near(l.date, now: store.now) == "יום " + Day.names[Day.weekday(l.date)] ? Day.near(l.date, now: store.now) : "\(Day.near(l.date, now: store.now)), יום \(Day.names[Day.weekday(l.date)])").font(.he(17, .bold)).foregroundStyle(Ink.accent); Spacer(); DatePicker("תאריך", selection: start, displayedComponents: .date).labelsHidden() }
+            HStack { He(Day.near(l.date, now: store.now) == "יום " + Day.names[Day.weekday(l.date)] ? Day.near(l.date, now: store.now) : "\(Day.near(l.date, now: store.now)), יום \(Day.names[Day.weekday(l.date)])").font(.he(17, .bold)).foregroundStyle(Ink.accent); Spacer(); DatePicker("תאריך", selection: start, displayedComponents: .date).labelsHidden() }
             HStack {
-                VStack(alignment: .leading, spacing: 4) { Text("משעה").font(.he(14)).foregroundStyle(Ink.mute); DatePicker("משעה", selection: start, displayedComponents: .hourAndMinute).labelsHidden() }
+                VStack(alignment: .leading, spacing: 4) { He("משעה").font(.he(14)).foregroundStyle(Ink.mute); DatePicker("משעה", selection: start, displayedComponents: .hourAndMinute).labelsHidden() }
                 Spacer()
-                VStack(alignment: .leading, spacing: 4) { Text("עד שעה").font(.he(14)).foregroundStyle(Ink.mute); DatePicker("עד שעה", selection: end, in: l.start.addingTimeInterval(60)...Day.date(l.date, "23:59"), displayedComponents: .hourAndMinute).labelsHidden() }
+                VStack(alignment: .leading, spacing: 4) { He("עד שעה").font(.he(14)).foregroundStyle(Ink.mute); DatePicker("עד שעה", selection: end, in: l.start.addingTimeInterval(60)...Day.date(l.date, "23:59"), displayedComponents: .hourAndMinute).labelsHidden() }
             }
             HStack(spacing: 8) { ForEach([(60, "רגיל"), (90, "שעה וחצי"), (120, "כפול")], id: \.0) { n, t in
                 Chip(text: t, on: l.length == n) { let m = Day.minutes(l.time) + n; if m <= 1439 { l.end = Day.clock(m); refresh() } else { store.say("השיעור צריך להסתיים באותו יום") } }.frame(maxWidth: .infinity)
@@ -95,14 +95,14 @@ struct LessonEditor: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(Money.value(l.cp) != nil ? "מחיר ידני" : "מחיר לפי המחירון").font(.he(14)).foregroundStyle(Ink.mute)
-                        Text(list == 0 && Money.value(l.cp) == nil ? "לא הוגדר מחיר" : Money.shekel(Money.value(l.cp) ?? list)).font(.he(24, .black)).contentTransition(.numericText())
+                        He(Money.value(l.cp) != nil ? "מחיר ידני" : "מחיר לפי המחירון").font(.he(14)).foregroundStyle(Ink.mute)
+                        He(list == 0 && Money.value(l.cp) == nil ? "לא הוגדר מחיר" : Money.shekel(Money.value(l.cp) ?? list)).font(.he(24, .black)).contentTransition(.numericText())
                     }
                     Spacer()
                     Button(manual ? "לפי המחירון" : "שינוי מחיר") { withAnimation(.snappy) { manual.toggle(); if !manual { l.cp = ""; refresh() } } }.font(.he(15, .bold)).frame(minHeight: 44)
                 }
                 if manual { Field(title: "מחיר לשיעור הזה (₪)", text: Binding(get: { l.cp }, set: { l.cp = $0; refresh() }), keys: .decimalPad) }
-                if l.units > 1 && Money.value(l.cp) == nil && list > 0 { Text("\(l.units) שיעורים × \(Money.shekel(list / Double(l.units)))").font(.he(14)).foregroundStyle(Ink.mute) }
+                if l.units > 1 && Money.value(l.cp) == nil && list > 0 { He("\(l.units) שיעורים × \(Money.shekel(list / Double(l.units)))").font(.he(14)).foregroundStyle(Ink.mute) }
             }
         }
     }
@@ -110,17 +110,17 @@ struct LessonEditor: View {
     private var again: some View {
         Card { VStack(spacing: 6) {
             Stepper(value: $weeks, in: 1...26) { VStack(alignment: .leading, spacing: 0) {
-                Text("חזרה שבועית").font(.he(17, .bold))
-                Text(weeks == 1 ? "שיעור אחד בלבד" : "\(weeks) שבועות, עד \(Day.short(Day.add(l.date, 7 * (weeks - 1))))").font(.he(14)).foregroundStyle(Ink.mute).contentTransition(.numericText())
+                He("חזרה שבועית").font(.he(17, .bold))
+                He(weeks == 1 ? "שיעור אחד בלבד" : "\(weeks) שבועות, עד \(Day.short(Day.add(l.date, 7 * (weeks - 1))))").font(.he(14)).foregroundStyle(Ink.mute).contentTransition(.numericText())
             } }
         } }
     }
 
     private var pay: some View {
         Card { VStack(spacing: 14) {
-            if !payment { Toggle(isOn: $l.cx) { Text("השיעור בוטל").font(.he(17, .medium)) }.tint(Ink.orange) }
+            if !payment { Toggle(isOn: $l.cx) { He("השיעור בוטל").font(.he(17, .medium)) }.tint(Ink.orange) }
             if !l.cx {
-                Toggle(isOn: Binding(get: { l.paid }, set: { l.paid = $0; refresh() })) { Text("שולם").font(.he(17, .bold)) }.tint(Ink.green)
+                Toggle(isOn: Binding(get: { l.paid }, set: { l.paid = $0; refresh() })) { He("שולם").font(.he(17, .bold)) }.tint(Ink.green)
                 if l.paid {
                     Field(title: "כמה שולם (₪)", text: Binding(get: { l.amount }, set: { l.amount = $0; amountTouched = true }), keys: .decimalPad)
                     MethodChips(method: $l.method)

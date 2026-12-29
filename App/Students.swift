@@ -17,7 +17,7 @@ struct StudentsView: View {
                 HStack(spacing: 8) {
                     TextField("חיפוש או שם תלמיד חדש", text: $name).font(.he(17)).focused($focus).submitLabel(.done).onSubmit(add)
                         .padding(.horizontal, 14).frame(height: 50).background(Ink.card2, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-                    Button(action: add) { Text("הוסף").font(.he(17, .bold)).padding(.horizontal, 20).frame(height: 50).background(Ink.accent, in: RoundedRectangle(cornerRadius: 15, style: .continuous)).foregroundStyle(Ink.onAccent) }.buttonStyle(PressStyle()).disabled(q.isEmpty).opacity(q.isEmpty ? 0.45 : 1)
+                    Button(action: add) { He("הוסף").font(.he(17, .bold)).padding(.horizontal, 20).frame(height: 50).background(Ink.accent, in: RoundedRectangle(cornerRadius: 15, style: .continuous)).foregroundStyle(Ink.onAccent) }.buttonStyle(PressStyle()).disabled(q.isEmpty).opacity(q.isEmpty ? 0.45 : 1)
                 }
                 if all.isEmpty { Empty(icon: "person.badge.plus", title: "עוד אין תלמידים", text: "הוסף תלמיד כאן, או טען גיבוי מהאתר דרך ההגדרות") }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: wide ? 2 : 1), spacing: 10) {
@@ -48,10 +48,10 @@ struct StudentsView: View {
                     HStack(spacing: 12) {
                         Avatar(name: s.name, size: 48)
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(s.name).font(.he(18, .bold)).lineLimit(1)
-                            Text([s.grade, price].filter { !$0.isEmpty }.joined(separator: " · ")).font(.he(14)).foregroundStyle(Ink.mute).lineLimit(1)
-                            if debt > 0 { Text("ממתין \(Money.shekel(debt))").font(.he(14, .bold)).foregroundStyle(Ink.red) }
-                            else { Text(mine.count == 1 ? "שיעור אחד" : "\(mine.count) שיעורים").font(.he(14)).foregroundStyle(Ink.mute) }
+                            He(s.name).font(.he(18, .bold)).lineLimit(1)
+                            He([s.grade, price].filter { !$0.isEmpty }.joined(separator: " · ")).font(.he(14)).foregroundStyle(Ink.mute).lineLimit(1)
+                            if debt > 0 { He("ממתין \(Money.shekel(debt))").font(.he(14, .bold)).foregroundStyle(Ink.red) }
+                            else { He(mine.count == 1 ? "שיעור אחד" : "\(mine.count) שיעורים").font(.he(14)).foregroundStyle(Ink.mute) }
                         }
                         Spacer(minLength: 0)
                     }.contentShape(Rectangle())
@@ -73,8 +73,8 @@ struct StudentPage: View {
         ScrollView {
             VStack(spacing: 16) {
                 VStack(spacing: 4) {
-                    Avatar(name: s.name, size: 74); Text(s.name).font(.he(26, .black)).padding(.top, 6)
-                    if !s.grade.isEmpty { Text(s.grade).font(.he(16)).foregroundStyle(Ink.mute) }
+                    Avatar(name: s.name, size: 74); He(s.name).font(.he(26, .black)).padding(.top, 6)
+                    if !s.grade.isEmpty { He(s.grade).font(.he(16)).foregroundStyle(Ink.mute) }
                 }.padding(.top, 22)
                 contacts
                 HStack(spacing: 10) {
@@ -82,13 +82,13 @@ struct StudentPage: View {
                     fact("שיעורים שהיו", "\(past.count)")
                 }
                 HStack(spacing: 10) { fact("אורך נפוץ", usual(past)); fact("בשבוע בממוצע", weekly(past)) }
-                if !s.notes.isEmpty { Card { VStack(alignment: .leading, spacing: 5) { Label2("רקע, מה לומדים, קשיים"); Text(s.notes).font(.he(16)).textSelection(.enabled) } } }
+                if !s.notes.isEmpty { Card { VStack(alignment: .leading, spacing: 5) { Label2("רקע, מה לומדים, קשיים"); He(s.notes).font(.he(16)).textSelection(.enabled) } } }
                 HStack(spacing: 10) {
                     Big("שיעור חדש", icon: "plus") { ui.sheet = mine.last.map { .repeatLesson($0.id) } ?? .new(store.today) }
                     Big("עריכה", icon: "pencil", tint: Ink.card2, on: Ink.text) { ui.sheet = .student(s.id) }
                 }
                 if !mine.isEmpty {
-                    VStack(alignment: .leading, spacing: 9) { Text("כל השיעורים").font(.he(19, .bold)); LazyVStack(spacing: 9) { ForEach(mine.reversed()) { LessonRow(l: $0, showDate: true) } } }
+                    VStack(alignment: .leading, spacing: 9) { He("כל השיעורים").font(.he(19, .bold)); LazyVStack(spacing: 9) { ForEach(mine.reversed()) { LessonRow(l: $0, showDate: true) } } }
                 }
             }.padding(20)
         }.presentationDragIndicator(.visible)
@@ -102,7 +102,7 @@ struct StudentPage: View {
             } }
         }
     }
-    private func fact(_ t: String, _ v: String) -> some View { Card { VStack(alignment: .leading, spacing: 2) { Text(t).font(.he(14)).foregroundStyle(Ink.mute); Text(v).font(.he(22, .black)).lineLimit(1).minimumScaleFactor(0.6) } } }
+    private func fact(_ t: String, _ v: String) -> some View { Card { VStack(alignment: .leading, spacing: 2) { He(t).font(.he(14)).foregroundStyle(Ink.mute); He(v).font(.he(22, .black)).lineLimit(1).minimumScaleFactor(0.6) } } }
     private func usual(_ a: [Lesson]) -> String {
         let c = Dictionary(grouping: a, by: \.length).mapValues(\.count)
         guard let top = c.max(by: { ($0.value, -$0.key) < ($1.value, -$1.key) })?.key else { return "—" }
@@ -118,7 +118,7 @@ struct Contact: View {
     let title: String, phone: String
     var body: some View {
         HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 0) { Text(title).font(.he(16, .bold)); Text(verbatim: phone).font(.he(14)).foregroundStyle(Ink.mute).environment(\.layoutDirection, .leftToRight) }
+            VStack(alignment: .leading, spacing: 0) { He(title).font(.he(16, .bold)); Text(verbatim: phone).font(.he(14)).foregroundStyle(Ink.mute).environment(\.layoutDirection, .leftToRight) }
             Spacer()
             if let u = Phone.call(phone) { IconLink(url: u, icon: "phone.fill", tint: Color(rgb: 0x2563EB), label: "חיוג אל \(title)") }
             if let u = Phone.whatsapp(phone) { IconLink(url: u, icon: "message.fill", tint: Color(rgb: 0x1FA855), label: "וואטסאפ אל \(title)") }
@@ -144,7 +144,7 @@ struct StudentEditor: View {
                 SheetTitle("תלמיד") { dismiss() }
                 Field(title: "שם", text: $s.name)
                 Card { VStack(spacing: 12) {
-                    Text("מחירון לשיעור").font(.he(17, .bold)).frame(maxWidth: .infinity, alignment: .leading)
+                    He("מחירון לשיעור").font(.he(17, .bold)).frame(maxWidth: .infinity, alignment: .leading)
                     HStack(spacing: 10) { Field(title: "בבית (₪)", text: $s.ph, keys: .decimalPad); Field(title: "זום (₪)", text: $s.pz, keys: .decimalPad) }
                     Label2("מיקום רגיל"); Choice(value: $s.dm, options: [("home", "פרונטלי בבית"), ("zoom", "זום")])
                 } }
@@ -181,6 +181,6 @@ struct SheetTitle: View {
     let t: String, close: () -> Void
     init(_ t: String, close: @escaping () -> Void) { self.t = t; self.close = close }
     var body: some View {
-        HStack { Text(t).font(.he(24, .black)); Spacer(); Button(action: close) { Image(systemName: "xmark").font(.system(size: 15, weight: .bold)).foregroundStyle(Ink.mute).frame(width: 44, height: 44).background(Ink.card2, in: Circle()) }.buttonStyle(PressStyle()).accessibilityLabel("סגור") }
+        HStack { He(t).font(.he(24, .black)); Spacer(); Button(action: close) { Image(systemName: "xmark").font(.system(size: 15, weight: .bold)).foregroundStyle(Ink.mute).frame(width: 44, height: 44).background(Ink.card2, in: Circle()) }.buttonStyle(PressStyle()).accessibilityLabel("סגור") }
     }
 }

@@ -26,8 +26,8 @@ struct PaymentsView: View {
             if wait.isEmpty { Empty(icon: "checkmark.seal.fill", title: "הכל שולם 🎉", text: "אין שיעורים שממתינים לתשלום") }
             else {
                 Card { HStack(alignment: .firstTextBaseline) {
-                    Text("סה״כ לפי מחיר לשיעור").font(.he(15)).foregroundStyle(Ink.mute); Spacer()
-                    Text(Money.shekel(wait.reduce(0) { $0 + store.doc.cost($1) })).font(.he(27, .black)).foregroundStyle(Ink.red).contentTransition(.numericText())
+                    He("סה״כ לפי מחיר לשיעור").font(.he(15)).foregroundStyle(Ink.mute); Spacer()
+                    He(Money.shekel(wait.reduce(0) { $0 + store.doc.cost($1) })).font(.he(27, .black)).foregroundStyle(Ink.red).contentTransition(.numericText())
                 } }
                 ForEach(Array(wait.enumerated()), id: \.element.id) { i, l in LessonRow(l: l, showDate: true).rise(i).transition(.move(edge: .leading).combined(with: .opacity)) }
             }
@@ -44,7 +44,7 @@ struct PaymentsView: View {
                     Button { withAnimation(.snappy(duration: 0.3)) { open = on ? "" : id } } label: {
                         HStack(spacing: 12) {
                             Avatar(name: nameOf(id))
-                            VStack(alignment: .leading, spacing: 0) { Text(nameOf(id)).font(.he(18, .bold)); Text(a.count == 1 ? "תשלום אחד" : "\(a.count) תשלומים").font(.he(14)).foregroundStyle(Ink.mute) }
+                            VStack(alignment: .leading, spacing: 0) { He(nameOf(id)).font(.he(18, .bold)); He(a.count == 1 ? "תשלום אחד" : "\(a.count) תשלומים").font(.he(14)).foregroundStyle(Ink.mute) }
                             Spacer()
                             Total(lessons: a)
                             Image(systemName: "chevron.down").font(.system(size: 13, weight: .bold)).foregroundStyle(Ink.mute).rotationEffect(.degrees(on ? 180 : 0))
@@ -55,9 +55,9 @@ struct PaymentsView: View {
                             Rectangle().fill(Ink.line).frame(height: 1)
                             Button { ui.sheet = .lesson(l.id) } label: {
                                 HStack {
-                                    VStack(alignment: .leading, spacing: 0) { Text("\(Day.full(l.date)).\(String(l.date.prefix(4)))").font(.he(16, .medium)); Text("\(l.hours)\(l.method.isEmpty ? "" : " · " + l.method)").font(.he(14)).foregroundStyle(Ink.mute) }
+                                    VStack(alignment: .leading, spacing: 0) { He("\(Day.full(l.date)).\(String(l.date.prefix(4)))").font(.he(16, .medium)); He("\(l.hours)\(l.method.isEmpty ? "" : " · " + l.method)").font(.he(14)).foregroundStyle(Ink.mute) }
                                     Spacer()
-                                    Text(Money.value(l.amount).map(Money.shekel) ?? "ללא סכום").font(.he(16, .bold)).foregroundStyle(Ink.accent)
+                                    He(Money.value(l.amount).map(Money.shekel) ?? "ללא סכום").font(.he(16, .bold)).foregroundStyle(Ink.accent)
                                 }.padding(.horizontal, 16).padding(.vertical, 10).contentShape(Rectangle())
                             }.buttonStyle(PressStyle())
                         }
@@ -81,18 +81,18 @@ struct PaymentsView: View {
         return Card {
             VStack(alignment: .leading, spacing: 10) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("שולם על שיעורי החודש").font(.he(15)).foregroundStyle(Ink.mute)
-                    Text(Money.shekel(this)).font(.he(30, .black)).foregroundStyle(Ink.green).contentTransition(.numericText())
+                    He("שולם על שיעורי החודש").font(.he(15)).foregroundStyle(Ink.mute)
+                    He(Money.shekel(this)).font(.he(30, .black)).foregroundStyle(Ink.green).contentTransition(.numericText())
                 }
                 Chart(b) { x in
                     BarMark(x: .value("חודש", x.label), y: .value("סכום", x.sum), width: .ratio(0.62))
                         .foregroundStyle(x.id == b.last?.id ? Ink.green : Ink.accent.opacity(0.55)).cornerRadius(6)
-                        .annotation(position: .top) { if x.sum > 0 { Text(Money.plain(x.sum.rounded())).font(.he(12, .medium)).foregroundStyle(Ink.mute) } }
+                        .annotation(position: .top) { if x.sum > 0 { He(Money.plain(x.sum.rounded())).font(.he(12, .medium)).foregroundStyle(Ink.mute) } }
                 }
                 .chartYAxis(.hidden)
-                .chartXAxis { AxisMarks { v in AxisValueLabel { if let s = v.as(String.self) { Text(s).font(.he(13)).foregroundStyle(Ink.mute) } } } }
+                .chartXAxis { AxisMarks { v in AxisValueLabel { if let s = v.as(String.self) { He(s).font(.he(13)).foregroundStyle(Ink.mute) } } } }
                 .frame(height: 170)
-                Text("לפי חודש השיעור, בשקלים").font(.he(13)).foregroundStyle(Ink.mute)
+                He("לפי חודש השיעור, בשקלים").font(.he(13)).foregroundStyle(Ink.mute)
             }
         }
     }
@@ -103,8 +103,8 @@ struct Total: View {
     var body: some View {
         let missing = lessons.filter { Money.value($0.amount) == nil }.count
         VStack(alignment: .trailing, spacing: 0) {
-            Text(Money.shekel(lessons.compactMap { Money.value($0.amount) }.reduce(0, +))).font(.he(18, .bold)).foregroundStyle(Ink.accent)
-            if missing > 0 { Text("\(missing) ללא סכום").font(.he(12)).foregroundStyle(Ink.mute) }
+            He(Money.shekel(lessons.compactMap { Money.value($0.amount) }.reduce(0, +))).font(.he(18, .bold)).foregroundStyle(Ink.accent)
+            if missing > 0 { He("\(missing) ללא סכום").font(.he(12)).foregroundStyle(Ink.mute) }
         }
     }
 }
@@ -117,7 +117,7 @@ struct MethodChips: View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 8)], spacing: 8) {
             ForEach(payMethods, id: \.self) { m in
                 Button { withAnimation(.snappy(duration: 0.2)) { method = method == m ? "" : m } } label: {
-                    Text(m).font(.he(16, method == m ? .bold : .regular)).lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth: .infinity, minHeight: 46)
+                    He(m).font(.he(16, method == m ? .bold : .regular)).lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth: .infinity, minHeight: 46)
                         .background(method == m ? Ink.accent : Ink.card2, in: RoundedRectangle(cornerRadius: 14, style: .continuous)).foregroundStyle(method == m ? Ink.onAccent : Ink.text)
                 }.buttonStyle(PressStyle()).accessibilityAddTraits(method == m ? .isSelected : [])
             }
@@ -138,8 +138,8 @@ struct PaySheet: View {
             VStack(spacing: 18) {
                 VStack(spacing: 2) {
                     Avatar(name: store.name(l), size: 60)
-                    Text(store.name(l)).font(.he(23, .black)).padding(.top, 6)
-                    Text("\(Day.full(l.date)) · \(l.hours)").font(.he(15)).foregroundStyle(Ink.mute)
+                    He(store.name(l)).font(.he(23, .black)).padding(.top, 6)
+                    He("\(Day.full(l.date)) · \(l.hours)").font(.he(15)).foregroundStyle(Ink.mute)
                 }
                 Field(title: "כמה שולם (₪)", text: $amount, keys: .decimalPad)
                 VStack(spacing: 8) { Label2("אופן תשלום"); MethodChips(method: $method) }

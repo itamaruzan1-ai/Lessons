@@ -67,7 +67,7 @@ struct RootView: View {
             if u.host == "lesson", store.doc.lesson(u.lastPathComponent) != nil { ui.sheet = .lesson(u.lastPathComponent) }
             else if u.host == "pay" { ui.tab = .pay } else { ui.tab = .home }
         }
-        .alert("שים לב", isPresented: Binding(get: { store.loadProblem != nil }, set: { if !$0 { store.loadProblem = nil } })) { Button("הבנתי") {} } message: { Text(store.loadProblem ?? "") }
+        .alert("שים לב", isPresented: Binding(get: { store.loadProblem != nil }, set: { if !$0 { store.loadProblem = nil } })) { Button("הבנתי") {} } message: { He(store.loadProblem ?? "") }
         .fullScreenCover(isPresented: Binding(get: { !welcomed && !Store.demo }, set: { if !$0 { welcomed = true } })) {
             Welcome { welcomed = true }.environmentObject(store).environment(\.layoutDirection, .rightToLeft).preferredColorScheme(scheme)
         }
@@ -119,7 +119,7 @@ struct TabBar: View {
                         VStack(spacing: 3) {
                             Image(systemName: t.icon).font(.system(size: 20, weight: .medium)).symbolEffect(.bounce, value: ui.tab == t).frame(height: 24)
                                 .overlay(alignment: .topTrailing) { if t == .pay { Badge(n: store.unpaid.count).offset(x: 14, y: -6) } }
-                            Text(t.title).font(.he(12, ui.tab == t ? .bold : .regular)).lineLimit(1).minimumScaleFactor(0.8)
+                            He(t.title).font(.he(12, ui.tab == t ? .bold : .regular)).lineLimit(1).minimumScaleFactor(0.8)
                         }.foregroundStyle(ui.tab == t ? Ink.accent : Ink.mute).frame(width: w, height: 62).contentShape(Rectangle())
                             .accessibilityElement(children: .combine).accessibilityAddTraits(ui.tab == t ? [.isButton, .isSelected] : .isButton)
                             .accessibilityAction { pick(t) }
@@ -156,7 +156,7 @@ struct ToastLine: View {
     let bottom: CGFloat
     var body: some View {
         ZStack { if let t = store.toast {
-            Text(t).font(.he(16, .medium)).padding(.horizontal, 20).padding(.vertical, 12).background(Ink.text, in: Capsule()).foregroundStyle(Ink.bg)
+            He(t).font(.he(16, .medium)).padding(.horizontal, 20).padding(.vertical, 12).background(Ink.text, in: Capsule()).foregroundStyle(Ink.bg)
                 .padding(.bottom, bottom).padding(.horizontal, 20).transition(.move(edge: .bottom).combined(with: .opacity))
         } }.allowsHitTesting(false)
     }
@@ -165,7 +165,7 @@ struct ToastLine: View {
 struct Badge: View {
     let n: Int
     var body: some View {
-        if n > 0 { Text("\(n)").font(.he(11 / Face.scale, .bold)).foregroundStyle(.white).padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18).background(Color(rgb: 0xD93F3F), in: Capsule()).contentTransition(.numericText()) }
+        if n > 0 { He("\(n)").font(.he(11 / Face.scale, .bold)).foregroundStyle(.white).padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18).background(Color(rgb: 0xD93F3F), in: Capsule()).contentTransition(.numericText()) }
     }
 }
 
@@ -178,13 +178,13 @@ struct Rail: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 10) {
                 Image(systemName: "calendar.badge.clock").font(.system(size: 22, weight: .semibold)).foregroundStyle(Ink.accent)
-                Text("שיעורים").font(.he(24, .black))
+                He("שיעורים").font(.he(24, .black))
             }.padding(.horizontal, 14).padding(.top, 22).padding(.bottom, 18)
             ForEach(Tab.allCases, id: \.self) { t in
                 Button { withAnimation(.spring(duration: 0.34, bounce: 0.18)) { ui.tab = t } } label: {
                     HStack(spacing: 12) {
                         Image(systemName: t.icon).font(.system(size: 19, weight: .medium)).frame(width: 28).symbolEffect(.bounce, value: ui.tab == t)
-                        Text(t.title).font(.he(18, ui.tab == t ? .bold : .medium))
+                        He(t.title).font(.he(18, ui.tab == t ? .bold : .medium))
                         Spacer(); if t == .pay { Badge(n: store.unpaid.count) }
                     }.foregroundStyle(ui.tab == t ? Ink.accent : Ink.text).padding(.horizontal, 14).frame(height: 52).contentShape(Rectangle())
                         .background { if ui.tab == t { RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Ink.accent.opacity(0.16)).matchedGeometryEffect(id: "rail", in: space) } }
@@ -193,7 +193,7 @@ struct Rail: View {
             Spacer()
             if peer.state != .off { PeerLine().padding(.horizontal, 14) }
             Button { ui.sheet = .settings } label: {
-                HStack(spacing: 12) { Image(systemName: "gearshape.fill").frame(width: 28); Text("הגדרות"); Spacer() }.font(.he(17, .medium)).foregroundStyle(Ink.mute).padding(.horizontal, 14).frame(height: 50).contentShape(Rectangle())
+                HStack(spacing: 12) { Image(systemName: "gearshape.fill").frame(width: 28); He("הגדרות"); Spacer() }.font(.he(17, .medium)).foregroundStyle(Ink.mute).padding(.horizontal, 14).frame(height: 50).contentShape(Rectangle())
             }.buttonStyle(PressStyle()).padding(.bottom, 12)
         }
         .padding(.horizontal, 10).frame(width: 214 * max(1, Face.scale * 0.95))
@@ -207,8 +207,8 @@ struct PeerLine: View {
     var body: some View {
         HStack(spacing: 6) {
             switch peer.state {
-            case .connected(let n): Image(systemName: "link").foregroundStyle(Ink.green); Text("מחובר ל\(n)")
-            case .searching: Image(systemName: "antenna.radiowaves.left.and.right").symbolEffect(.variableColor.iterative).foregroundStyle(Ink.mute); Text("מחפש מכשיר")
+            case .connected(let n): Image(systemName: "link").foregroundStyle(Ink.green); He("מחובר ל\(n)")
+            case .searching: Image(systemName: "antenna.radiowaves.left.and.right").symbolEffect(.variableColor.iterative).foregroundStyle(Ink.mute); He("מחפש מכשיר")
             case .off: EmptyView()
             }
         }.font(.he(14)).foregroundStyle(Ink.mute).lineLimit(1)
@@ -221,12 +221,12 @@ struct Head: View {
     let title: String, wide: Bool
     var body: some View {
         HStack(alignment: .center) {
-            Text(title).font(.he(wide ? 30 : 26, .black)).lineLimit(1).minimumScaleFactor(0.65).accessibilityAddTraits(.isHeader)
+            He(title).font(.he(wide ? 30 : 26, .black)).lineLimit(1).minimumScaleFactor(0.65).accessibilityAddTraits(.isHeader)
             Spacer()
             if !wide {
                 Button { ui.sheet = .settings } label: { Image(systemName: "gearshape.fill").font(.system(size: 19)).foregroundStyle(Ink.mute).frame(width: 44, height: 44).background(Ink.card, in: Circle()) }.buttonStyle(PressStyle()).accessibilityLabel("הגדרות")
             }
-        }.padding(.top, 16).overlay(alignment: .topLeading) { Text("בס״ד").font(.he(12)).foregroundStyle(Ink.mute) }
+        }.padding(.top, 16).overlay(alignment: .topLeading) { He("בס״ד").font(.he(12)).foregroundStyle(Ink.mute) }
     }
 }
 

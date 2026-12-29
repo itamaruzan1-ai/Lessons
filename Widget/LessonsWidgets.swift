@@ -48,24 +48,24 @@ private struct NextView: View {
         let run = e.g.current(e.date), l = run ?? e.g.next(e.date)
         switch family {
         case .accessoryInline:
-            Text(l.map { "\($0.name) \(Day.near(Day.key($0.start), now: e.date)) \(Day.time($0.start))" } ?? "אין שיעורים קרובים").containerBackground(.clear, for: .widget)
+            He(l.map { "\($0.name) \(Day.near(Day.key($0.start), now: e.date)) \(Day.time($0.start))" } ?? "אין שיעורים קרובים").containerBackground(.clear, for: .widget)
         case .accessoryCircular:
             ZStack {
                 AccessoryWidgetBackground()
                 if let l {
                     if run != nil {
                         ProgressView(timerInterval: l.start...l.end, countsDown: true, label: { EmptyView() }, currentValueLabel: { Image(systemName: l.zoom ? "video.fill" : "house.fill") }).progressViewStyle(.circular)
-                    } else { VStack(spacing: -2) { Image(systemName: l.zoom ? "video.fill" : "house.fill").font(.system(size: 13)); Text(Day.time(l.start)).font(.he(15, .bold)).minimumScaleFactor(0.7) } }
+                    } else { VStack(spacing: -2) { Image(systemName: l.zoom ? "video.fill" : "house.fill").font(.system(size: 13)); He(Day.time(l.start)).font(.he(15, .bold)).minimumScaleFactor(0.7) } }
                 } else { Image(systemName: "calendar") }
             }.containerBackground(.clear, for: .widget)
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 0) {
                 if let l {
-                    Text(run != nil ? "עכשיו, עד \(Day.time(l.end))" : "\(Day.near(Day.key(l.start), now: e.date)) \(Day.time(l.start)) · \(l.zoom ? "זום" : "בבית")").font(.he(13))
-                    Text(l.name).font(.he(18, .bold)).lineLimit(1).widgetAccentable()
+                    He(run != nil ? "עכשיו, עד \(Day.time(l.end))" : "\(Day.near(Day.key(l.start), now: e.date)) \(Day.time(l.start)) · \(l.zoom ? "זום" : "בבית")").font(.he(13))
+                    He(l.name).font(.he(18, .bold)).lineLimit(1).widgetAccentable()
                     let to = run != nil ? l.end : l.start
                     if to.timeIntervalSince(e.date) < 12 * 3600 { Text(timerInterval: e.date...max(to, e.date), countsDown: true).font(.he(14)).monospacedDigit() }
-                } else { Text("אין שיעורים קרובים").font(.he(15, .bold)) }
+                } else { He("אין שיעורים קרובים").font(.he(15, .bold)) }
             }.frame(maxWidth: .infinity, alignment: .leading).containerBackground(.clear, for: .widget)
         default:
             NextFace(g: e.g, now: e.date, wide: family == .systemMedium).containerBackground(Ink.card, for: .widget)
@@ -106,8 +106,8 @@ struct LessonLive: Widget {
                 }
                 DynamicIslandExpandedRegion(.center) {
                     VStack(spacing: 0) {
-                        Text(a.name).font(.he(19, .bold)).lineLimit(1)
-                        Text("\(Day.range(a.start, a.end)) · \(a.place)").font(.he(13)).foregroundStyle(.white.opacity(0.75)).lineLimit(1).minimumScaleFactor(0.7)
+                        He(a.name).font(.he(19, .bold)).lineLimit(1)
+                        He("\(Day.range(a.start, a.end)) · \(a.place)").font(.he(13)).foregroundStyle(.white.opacity(0.75)).lineLimit(1).minimumScaleFactor(0.7)
                     }.modifier(Hebrew())
                 }
                 DynamicIslandExpandedRegion(.bottom) {

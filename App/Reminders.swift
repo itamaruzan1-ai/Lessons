@@ -68,7 +68,7 @@ actor Reminders {
         for p in plan {
             guard mine == turn else { return }
             let c = UNMutableNotificationContent()
-            c.title = p.title; c.body = p.body; c.sound = .default
+            c.title = "\u{200F}" + p.title; c.body = "\u{200F}" + p.body; c.sound = .default
             c.categoryIdentifier = p.category
             c.userInfo = ["lesson": p.lesson]
             let when = Day.cal.dateComponents([.year, .month, .day, .hour, .minute], from: p.at)

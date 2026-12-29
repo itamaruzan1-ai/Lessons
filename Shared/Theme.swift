@@ -57,3 +57,9 @@ extension Font {
         .custom(Face.name(weight), fixedSize: size * Face.scale)
     }
 }
+
+/// Marks a line as Hebrew, so that numbers and hours inside it keep their place
+func rtl(_ s: String) -> String {
+    s.split(separator: "\n", omittingEmptySubsequences: false).map { "\u{2067}\($0)\u{2069}" }.joined(separator: "\n")
+}
+func He(_ s: String) -> Text { Text(verbatim: rtl(s)) }

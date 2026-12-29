@@ -51,12 +51,12 @@ struct LiveCard<Buttons: View>: View {
                     .font(.system(size: 19, weight: .semibold)).foregroundStyle(.white)
                     .frame(width: 44, height: 44).background(color.gradient, in: Circle())
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(name).font(.he(19, .bold)).lineLimit(1)
-                    Text("\(Day.range(start, end)) · \(place)").font(.he(14)).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
+                    He(name).font(.he(19, .bold)).lineLimit(1)
+                    He("\(Day.range(start, end)) · \(place)").font(.he(14)).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
                 }
                 Spacer(minLength: 4)
                 VStack(alignment: .trailing, spacing: 0) {
-                    Text(phase == .soon ? "מתחיל בעוד" : phase == .running ? "נגמר בעוד" : "השיעור")
+                    He(phase == .soon ? "מתחיל בעוד" : phase == .running ? "נגמר בעוד" : "השיעור")
                         .font(.he(12)).foregroundStyle(.white.opacity(0.75))
                     LiveTimer(start: start, end: end, phase: phase).font(.he(26, .bold))
                         .multilineTextAlignment(.trailing).frame(maxWidth: 104, alignment: .trailing)
@@ -76,7 +76,7 @@ struct LiveTimer: View {
         switch phase {
         case .soon: Text(timerInterval: min(Date(), start)...start, countsDown: true).monospacedDigit()
         case .running: Text(timerInterval: start...max(end, start), countsDown: true).monospacedDigit()
-        case .over: Text("הסתיים")
+        case .over: He("הסתיים")
         }
     }
 }
