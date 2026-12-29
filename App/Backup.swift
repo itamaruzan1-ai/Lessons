@@ -106,7 +106,10 @@ enum Backup {
         defer { if open { dir.stopAccessingSecurityScopedResource() } }
         return (try? Data(contentsOf: dir.appendingPathComponent(fileName(c.day)))).flatMap { try? Doc.read($0) }
     }
-    static func size(_ bytes: Int) -> String { bytes < 1024 * 1024 ? "\(max(1, bytes / 1024)) KB" : "\(Money.plain((Double(bytes) / 104857.6).rounded() / 10)) MB" }
+    static func size(_ bytes: Int) -> String {
+        let t = bytes < 1024 * 1024 ? "\(max(1, bytes / 1024)) KB" : "\(Money.plain((Double(bytes) / 104857.6).rounded() / 10)) MB"
+        return "\u{2066}\(t)\u{2069}"      // the number stays before the unit
+    }
 
     static func newest() -> (Doc, String)? {
         for d in days(inside).reversed() {
