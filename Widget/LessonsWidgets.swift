@@ -1,0 +1,136 @@
+import SwiftUI
+import WidgetKit
+import ActivityKit
+import AppIntents
+
+@main
+struct LessonsWidgets: WidgetBundle {
+    var body: some Widget { NextWidget(); DayWidget(); LessonLive() }
+}
+
+struct Entry: TimelineEntry { let date: Date; let g: Glance }
+
+struct Provider: TimelineProvider {
+    func placeholder(in: Context) -> Entry { Entry(date: Date(), g: .sample) }
+    func getSnapshot(in c: Context, completion done: @escaping (Entry) -> Void) { done(Entry(date: Date(), g: Glance.load() ?? (c.isPreview ? .sample : Glance()))) }
+    func getTimeline(in: Context, completion done: @escaping (Timeline<Entry>) -> Void) {
+        let now = Date(), g = Glance.load() ?? Glance()
+        // Redraws exactly when something changes: a lesson starts or ends, or a new day begins
+        var at: Set<Date> = [now]
+        for l in g.items { for d in [l.start, l.end, l.start.addingTimeInterval(-12 * 3600 + 1)] where d > now { at.insert(d) } }
+        let midnight = Calendar.current.startOfDay(for: now)
+        for i in 1...7 { at.insert(midnight.addingTimeInterval(Double(i) * 86400 + 5)) }
+        done(Timeline(entries: at.sorted().prefix(40).map { Entry(date: $0, g: g) }, policy: .atEnd))
+    }
+}
+
+private struct Hebrew: ViewModifier {
+    func body(content: Content) -> some View { content.environment(\.layoutDirection, .rightToLeft).environment(\.locale, Locale(identifier: "he_IL")) }
+}
+
+private func link(_ e: Entry) -> URL? {
+    let l = e.g.current(e.date) ?? e.g.next(e.date)
+    return URL(string: l.map { "uzanlessons://lesson/" + $0.id } ?? "uzanlessons://home")
+}
+
+struct NextWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "next", provider: Provider()) { NextView(e: $0).modifier(Hebrew()).widgetURL(link($0)) }
+            .configurationDisplayName("השיעור הבא").description("ספירה לאחור לשיעור הקרוב")
+            .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryCircular, .accessoryInline])
+    }
+}
+
+private struct NextView: View {
+    @Environment(\.widgetFamily) private var family
+    let e: Entry
+    var body: some View {
+        let run = e.g.current(e.date), l = run ?? e.g.next(e.date)
+        switch family {
+        case .accessoryInline:
+            Text(l.map { "\($0.name) \(Day.near(Day.key($0.start), now: e.date)) \(Day.time($0.start))" } ?? "אין שיעורים קרובים").containerBackground(.clear, for: .widget)
+        case .accessoryCircular:
+            ZStack {
+                AccessoryWidgetBackground()
+                if let l {
+                    if run != nil {
+                        ProgressView(timerInterval: l.start...l.end, countsDown: true, label: { EmptyView() }, currentValueLabel: { Image(systemName: l.zoom ? "video.fill" : "house.fill") }).progressViewStyle(.circular)
+                    } else { VStack(spacing: -2) { Image(systemName: l.zoom ? "video.fill" : "house.fill").font(.system(size: 13)); Text(Day.time(l.start)).font(.he(15, .bold)).minimumScaleFactor(0.7) } }
+                } else { Image(systemName: "calendar") }
+            }.containerBackground(.clear, for: .widget)
+        case .accessoryRectangular:
+            VStack(alignment: .leading, spacing: 0) {
+                if let l {
+                    Text(run != nil ? "עכשיו, עד \(Day.time(l.end))" : "\(Day.near(Day.key(l.start), now: e.date)) \(Day.time(l.start)) · \(l.zoom ? "זום" : "בבית")").font(.he(13))
+                    Text(l.name).font(.he(18, .bold)).lineLimit(1).widgetAccentable()
+                    let to = run != nil ? l.end : l.start
+                    if to.timeIntervalSince(e.date) < 12 * 3600 { Text(timerInterval: e.date...max(to, e.date), countsDown: true).font(.he(14)).monospacedDigit() }
+                } else { Text("אין שיעורים קרובים").font(.he(15, .bold)) }
+            }.frame(maxWidth: .infinity, alignment: .leading).containerBackground(.clear, for: .widget)
+        default:
+            NextFace(g: e.g, now: e.date, wide: family == .systemMedium).containerBackground(Ink.card, for: .widget)
+        }
+    }
+}
+
+struct DayWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "day", provider: Provider()) { DayView(e: $0).modifier(Hebrew()).widgetURL(URL(string: "uzanlessons://home")) }
+            .configurationDisplayName("השיעורים של היום").description("הלו״ז של היום, או של היום הבא שיש בו שיעורים")
+            .supportedFamilies([.systemMedium, .systemLarge])
+    }
+}
+private struct DayView: View {
+    @Environment(\.widgetFamily) private var family
+    let e: Entry
+    var body: some View { DayFace(g: e.g, now: e.date, rows: family == .systemLarge ? 6 : 2).containerBackground(Ink.card, for: .widget) }
+}
+
+// MARK: Dynamic Island and lock screen
+
+struct LessonLive: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: LessonAttributes.self) { c in
+            let a = c.attributes, p = a.phase(c.state, stale: c.isStale)
+            LiveCard(name: a.name, place: a.place, start: a.start, end: a.end, color: Color(rgb: a.color), zoom: a.place == "זום", phase: p) { buttons(a, p) }
+                .modifier(Hebrew()).activityBackgroundTint(Color(rgb: 0x12151A).opacity(0.82)).activitySystemActionForegroundColor(.white)
+                .widgetURL(URL(string: "uzanlessons://lesson/" + a.lesson))
+        } dynamicIsland: { c in
+            let a = c.attributes, p = a.phase(c.state, stale: c.isStale), tint = Color(rgb: a.color), icon = a.place == "זום" ? "video.fill" : "house.fill"
+            return DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    Image(systemName: icon).font(.system(size: 20, weight: .semibold)).foregroundStyle(.white).frame(width: 46, height: 46).background(tint.gradient, in: Circle()).padding(.leading, 4)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    LiveTimer(start: a.start, end: a.end, phase: p).font(.he(22, .bold)).multilineTextAlignment(.trailing).foregroundStyle(p == .soon ? Ink.orange : Ink.green).frame(width: 78, height: 46, alignment: .trailing).padding(.trailing, 4)
+                }
+                DynamicIslandExpandedRegion(.center) {
+                    VStack(spacing: 0) {
+                        Text(a.name).font(.he(19, .bold)).lineLimit(1)
+                        Text("\(Day.time(a.start))–\(Day.time(a.end)) · \(a.place)").font(.he(13)).foregroundStyle(.white.opacity(0.75)).lineLimit(1).minimumScaleFactor(0.7)
+                    }.modifier(Hebrew())
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    VStack(spacing: 9) { LiveBar(start: a.start, end: a.end, phase: p, color: tint); buttons(a, p) }.padding(.top, 4).modifier(Hebrew())
+                }
+            } compactLeading: {
+                Image(systemName: icon).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white).frame(width: 24, height: 24).background(tint.gradient, in: Circle())
+            } compactTrailing: {
+                LiveTimer(start: a.start, end: a.end, phase: p).font(.he(14, .bold)).multilineTextAlignment(.center).foregroundStyle(p == .soon ? Ink.orange : Ink.green).frame(width: 52)
+            } minimal: {
+                Image(systemName: icon).font(.system(size: 13, weight: .semibold)).foregroundStyle(p == .soon ? Ink.orange : Ink.green)
+            }.keylineTint(tint).widgetURL(URL(string: "uzanlessons://lesson/" + a.lesson))
+        }
+    }
+
+    @ViewBuilder private func buttons(_ a: LessonAttributes, _ p: LivePhase) -> some View {
+        HStack(spacing: 9) {
+            if p != .over, let u = URL(string: a.zoom), !a.zoom.isEmpty {
+                Link(destination: u) { Label("פתח זום", systemImage: "video.fill").font(.he(15, .bold)).frame(maxWidth: .infinity, minHeight: 38).background(.white.opacity(0.16), in: Capsule()) }
+            }
+            if p != .soon {
+                Button(intent: LivePaidIntent(a.lesson)) { Label("שולם", systemImage: "checkmark").font(.he(15, .bold)).foregroundStyle(Color(rgb: 0x0B1220)).frame(maxWidth: .infinity, minHeight: 38).background(Color(rgb: 0x3DBB7E), in: Capsule()) }.buttonStyle(.plain)
+            }
+        }
+    }
+}

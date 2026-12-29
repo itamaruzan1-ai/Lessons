@@ -1,0 +1,64 @@
+name: Build Lessons IPA
+on:
+  push:
+    branches: [main, draft]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pick newest Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          xcodebuild -version
+      - name: Test the data rules
+        run: |
+          mkdir -p build
+          xcrun swiftc -swift-version 5 Shared/Model.swift Shared/Day.swift Tests/main.swift -o build/tests
+          TZ=Asia/Jerusalem build/tests
+      - name: Generate project
+        run: |
+          brew install --quiet xcodegen
+          xcodegen generate
+      - name: Build (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild -project Lessons.xcodeproj -scheme Lessons -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            MARKETING_VERSION=1.${{ github.run_number }} CURRENT_PROJECT_VERSION=${{ github.run_number }} build > build.log 2>&1 || true
+          grep -E "error:|BUILD" build.log | sort -u | head -60
+          test -d build/Build/Products/Release-iphoneos/Lessons.app
+      - name: Package IPA
+        run: |
+          APP=build/Build/Products/Release-iphoneos/Lessons.app
+          # The ad-hoc signature carries the entitlements, so Flare keeps them
+          codesign --force --sign - --entitlements Widget/Widget.entitlements "$APP/PlugIns/LessonsWidget.appex"
+          codesign --force --sign - --entitlements App/App.entitlements "$APP"
+          mkdir Payload && cp -R "$APP" Payload/ && zip -qry Lessons.ipa Payload && ls -la Lessons.ipa
+      # Pictures of the screens, for review. Drawn on the Mac itself, no simulator.
+      - name: Draw screens
+        if: github.ref == 'refs/heads/draft'
+        continue-on-error: true
+        run: |
+          xcodebuild -project Lessons.xcodeproj -scheme LessonsShots -configuration Debug -destination 'platform=macOS,variant=Mac Catalyst' \
+            -derivedDataPath build CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO build > shots.log 2>&1 || true
+          grep -E "error:|BUILD" shots.log | sort -u | head -30
+          mkdir -p shots
+          BIN=$(find build/Build/Products -path '*maccatalyst/LessonsShots.app/Contents/MacOS/LessonsShots')
+          LESSONS_SHOTS="$PWD/shots" "$BIN" > run.log 2>&1 & P=$!
+          for i in $(seq 90); do [ -f shots/done.txt ] && break; kill -0 $P 2>/dev/null || break; sleep 1; done
+          kill $P 2>/dev/null; tail -5 run.log; ls shots; zip -qr shots.zip shots
+      - name: Publish
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref == 'refs/heads/main' && format('v1.{0}', github.run_number) || format('draft-{0}', github.run_number) }}
+          name: ${{ github.ref == 'refs/heads/main' && format('שיעורים 1.{0}', github.run_number) || format('טיוטה {0}', github.run_number) }}
+          prerelease: ${{ github.ref != 'refs/heads/main' }}
+          target_commitish: ${{ github.sha }}
+          files: |
+            Lessons.ipa
+            shots.zip

@@ -1,0 +1,72 @@
+#if targetEnvironment(macCatalyst)
+import SwiftUI
+
+/// Draws the screens to PNG files on the build Mac, with made-up data. Not part of the iPhone app.
+struct ShotsView: View {
+    var body: some View { Text("shots").task { await Shots.run() } }
+}
+
+@MainActor enum Shots {
+    static func run() async {
+        let out = ProcessInfo.processInfo.environment["LESSONS_SHOTS"] ?? NSTemporaryDirectory()
+        let day = Day.today(), now = Day.date(day, "15:12")
+        let store = Store.shared
+        UserDefaults.standard.set("dark", forKey: "theme"); UserDefaults.standard.set(1.0, forKey: "fs"); UserDefaults.standard.set(true, forKey: "welcomed")
+        store.demo(sample(day), now: now)
+        let phone = CGSize(width: 393, height: 852), pad = CGSize(width: 1194, height: 834)
+        for t in Tab.allCases { let ui = UI(); ui.tab = t; await shot("\(out)/phone-\(t.rawValue).png", phone, RootView(ui: ui)) }
+        for t in Tab.allCases { let ui = UI(); ui.tab = t; await shot("\(out)/pad-\(t.rawValue).png", pad, RootView(ui: ui)) }
+        func sheet(_ n: String, _ s: Sheet, _ h: CGFloat = 1000) async {
+            await shot("\(out)/sheet-\(n).png", CGSize(width: 393, height: h), SheetHost(sheet: s).environmentObject(UI()).environment(\.layoutDirection, .rightToLeft).environment(\.locale, Locale(identifier: "he_IL")).preferredColorScheme(.dark))
+        }
+        await sheet("edit", .lesson("a0"), 1100); await sheet("new", .new(day)); await sheet("pay", .pay("p0")); await sheet("student", .student("s0"), 1150); await sheet("stats", .stats("s0")); await sheet("settings", .settings, 2300)
+        await shot("\(out)/welcome.png", phone, Welcome {}.environment(\.layoutDirection, .rightToLeft).preferredColorScheme(.dark))
+        await shot("\(out)/paid.png", phone, Celebration(text: "שולם!", sub: "דניאל · ₪130").environment(\.layoutDirection, .rightToLeft).preferredColorScheme(.dark))
+        let t0 = Date()
+        let g = Glance(items: [.init(id: "1", name: "דניאל", start: t0.addingTimeInterval(1500), end: t0.addingTimeInterval(5100), zoom: false, color: 0x8E24AA), .init(id: "2", name: "נועה", start: t0.addingTimeInterval(6000), end: t0.addingTimeInterval(9600), zoom: true, color: 0x039BE5)], unpaid: 2)
+        let faces = VStack(spacing: 16) {
+            NextFace(g: g, now: t0, wide: false).padding(16).frame(width: 158, height: 158).background(Ink.card, in: RoundedRectangle(cornerRadius: 24))
+            NextFace(g: g, now: t0, wide: true).padding(16).frame(width: 338, height: 158).background(Ink.card, in: RoundedRectangle(cornerRadius: 24))
+            DayFace(g: g, now: t0, rows: 2).padding(16).frame(width: 338, height: 158).background(Ink.card, in: RoundedRectangle(cornerRadius: 24))
+            LiveCard(name: "דניאל", place: "פרונטלי בבית", start: t0.addingTimeInterval(1500), end: t0.addingTimeInterval(5100), color: Color(rgb: 0x8E24AA), zoom: false, phase: .soon) { EmptyView() }.frame(width: 361).background(.black, in: RoundedRectangle(cornerRadius: 24))
+        }.padding(16).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(rgb: 0x3A4A66)).environment(\.layoutDirection, .rightToLeft).environment(\.locale, Locale(identifier: "he_IL")).preferredColorScheme(.dark)
+        await shot("\(out)/widgets.png", phone, faces)
+        UserDefaults.standard.set("light", forKey: "theme")
+        for t in [Tab.home, .cal] { let ui = UI(); ui.tab = t; await shot("\(out)/light-\(t.rawValue).png", phone, RootView(ui: ui)) }
+        try? "done".write(toFile: "\(out)/done.txt", atomically: true, encoding: .utf8)
+        exit(0)
+    }
+
+    private static func shot<V: View>(_ path: String, _ size: CGSize, _ v: V) async {
+        guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene else { return }
+        let host = UIHostingController(rootView: v.environmentObject(Store.shared).environmentObject(PeerSync.shared))
+        let w = UIWindow(windowScene: scene)
+        w.frame = CGRect(origin: .zero, size: size); w.rootViewController = host
+        w.overrideUserInterfaceStyle = path.contains("light-") ? .light : .dark
+        w.isHidden = false; host.view.frame = w.bounds; w.layoutIfNeeded()
+        try? await Task.sleep(nanoseconds: 900_000_000)
+        let png = UIGraphicsImageRenderer(size: size).pngData { _ in host.view.drawHierarchy(in: CGRect(origin: .zero, size: size), afterScreenUpdates: true) }
+        try? png.write(to: URL(fileURLWithPath: path))
+        w.isHidden = true
+    }
+
+    private static func sample(_ day: String) -> Doc {
+        var d = Doc()
+        for (i, n) in ["דניאל לוי", "נועה כהן", "יובל מזרחי", "תמר ביטון", "אורי פרץ"].enumerated() {
+            var s = Student(id: "s\(i)", name: n); s.grade = ["י״א, 5 יח״ל", "ט׳", "י״ב, 4 יח״ל", "", "י׳"][i]; s.ph = "130"; s.pz = "110"; s.phone = "0500000000"; s.dm = i % 2 == 0 ? "home" : "zoom"
+            if i == 0 { s.parent = "אמא"; s.pph = "0500000001"; s.notes = "מתכונת בעוד חודש. לחזור על גדילה ודעיכה." }
+            d.students.append(s)
+        }
+        func add(_ id: String, _ s: Int, _ off: Int, _ t: String, _ len: Int, paid: Bool = false) {
+            var l = Lesson(id: id, sid: "s\(s)", date: Day.add(day, off), time: t, end: Day.clock(Day.minutes(t) + len), mode: s % 2 == 0 ? "home" : "zoom")
+            if paid { l.paid = true; l.method = payMethods[abs(off) % 3]; l.amount = Money.plain(Double(len) / 60 * (s % 2 == 0 ? 130 : 110)) }
+            d.lessons.append(l)
+        }
+        add("a0", 0, 0, "16:00", 60); add("a1", 1, 0, "17:30", 90); add("a2", 2, 0, "13:00", 60)
+        add("b0", 3, 1, "16:00", 60); add("b1", 4, 3, "18:00", 120); add("b2", 0, 7, "16:00", 60); add("b3", 1, 9, "17:00", 60)
+        add("p0", 3, -2, "16:00", 60); add("p1", 4, -4, "18:00", 120)
+        for i in 0..<34 { add("h\(i)", i % 5, -5 - i * 4, "\(15 + i % 4):00", i % 3 == 0 ? 120 : 60, paid: true) }
+        return d
+    }
+}
+#endif
