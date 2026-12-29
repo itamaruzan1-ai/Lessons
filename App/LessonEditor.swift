@@ -323,7 +323,7 @@ struct LessonEditor: View {
     }
     private func clean(_ x: Lesson) -> Lesson {
         var y = x
-        y.ln = y.ln.trimmingCharacters(in: .whitespacesAndNewlines); y.nx = y.nx.trimmingCharacters(in: .whitespacesAndNewlines)
+        y.ln = y.ln.trimmingCharacters(in: .whitespacesAndNewlines)
         return y
     }
     private func save() {
@@ -348,8 +348,7 @@ struct LessonEditor: View {
 struct LastNote: View {
     let p: Lesson
     var body: some View {
-        Card(tint: Ink.accent) { VStack(alignment: .leading, spacing: 7) {
-            if !p.nx.isEmpty { He("מה תכננת לשיעור הזה").font(.he(14)).foregroundStyle(Ink.mute); He(p.nx).font(.he(17, .medium)).fixedSize(horizontal: false, vertical: true) }
+        Card { VStack(alignment: .leading, spacing: 3) {
             if !p.ln.isEmpty { He("מה למדתם ב-\(Day.short(p.date))").font(.he(14)).foregroundStyle(Ink.mute); He(p.ln).font(.he(16)).fixedSize(horizontal: false, vertical: true) }
         }.textSelection(.enabled) }
     }

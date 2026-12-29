@@ -62,18 +62,23 @@ struct HomeView: View {
         }
     }
 
-    /// The lesson that has just ended, for three hours, until something is written about it
+    /// The lesson that has just ended and was not paid yet, for three hours
+    private var ended: Lesson? {
+        let l = store.ordered.last { !$0.cx && $0.finish <= store.now && $0.finish > store.now.addingTimeInterval(-3 * 3600) }
+        guard let l, store.status(l) == .unpaid, l.id != skip, store.doc.student(l.sid) != nil else { return nil }
+        return l
+    }
     @ViewBuilder private var wrap: some View {
-        if let l = store.ordered.last(where: { !$0.cx && $0.finish <= store.now && $0.finish > store.now.addingTimeInterval(-3 * 3600) }), !l.noted, l.id != skip, store.doc.student(l.sid) != nil {
+        if let l = ended {
             VStack(spacing: 11) {
                 HStack(spacing: 12) {
                     Avatar(id: l.sid, size: 44)
-                    VStack(alignment: .leading, spacing: 0) { He("השיעור עם \(store.name(l)) הסתיים").font(.he(17, .bold)).lineLimit(2); He("מה למדתם, ומה בפעם הבאה?").font(.he(14)).foregroundStyle(Ink.mute) }
+                    VStack(alignment: .leading, spacing: 0) { He("השיעור עם \(store.name(l)) הסתיים").font(.he(17, .bold)).lineLimit(2); He(store.due(l) > 0 ? "\(l.hours) · \(Money.shekel(store.due(l)))" : l.hours).font(.he(14)).foregroundStyle(Ink.mute) }
                     Spacer(minLength: 0)
                     Button { withAnimation(.snappy) { skip = l.id } } label: { Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Ink.mute).frame(width: 44, height: 44) }.buttonStyle(PressStyle()).accessibilityLabel("לא עכשיו")
                 }
                 HStack(spacing: 9) {
-                    Button { ui.sheet = .wrap(l.id) } label: { He("סיכום השיעור").font(.he(16, .bold)).frame(maxWidth: .infinity, minHeight: 44).modifier(TealPill(radius: 14)) }.buttonStyle(PressStyle())
+                    Button { ui.sheet = .pay(l.id) } label: { He("רישום תשלום").font(.he(16, .bold)).frame(maxWidth: .infinity, minHeight: 44).modifier(TealPill(radius: 14)) }.buttonStyle(PressStyle())
                     if l.date == store.today { Button { withAnimation(.snappy) { store.change(l.id, .more(15)) } } label: { He("ממשיך עוד 15 דק׳").font(.he(16, .bold)).foregroundStyle(Ink.text).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 44).background(Ink.card2, in: RoundedRectangle(cornerRadius: 14, style: .continuous)) }.buttonStyle(PressStyle()) }
                 }
             }.padding(14).panel(Ink.accent, radius: 22).rise(1).transition(.opacity)
@@ -122,7 +127,7 @@ struct HomeView: View {
 
     @ViewBuilder private var todayList: some View {
         // The next lesson is already in the big card. Finished and paid ones need nothing more.
-        let a = store.ordered.filter { $0.date == store.today && $0.id != next?.id && !(store.status($0) == .paid && $0.finish <= store.now) }
+        let a = store.ordered.filter { $0.date == store.today && $0.id != next?.id && $0.id != ended?.id && !(store.status($0) == .paid && $0.finish <= store.now) }
         if !a.isEmpty {
             VStack(alignment: .leading, spacing: 9) {
                 He("עוד היום").font(.he(18, .bold))
@@ -198,9 +203,6 @@ struct Hero: View {
                         PlaceArt(zoom: l.isZoom, size: 30)
                         He(l.isZoom ? "זום" : "בבית").font(.he(17, .medium))
                     }.lineLimit(1).minimumScaleFactor(0.75)
-                    if let n = store.doc.lastNote(l.sid, before: l.startKey)?.nx, !n.isEmpty {
-                        He("להיום: \(n)").font(.he(14, .medium)).lineLimit(2).shadow(color: .black.opacity(0.5), radius: 3).padding(.top, 3)
-                    }
                 }
                 Spacer(minLength: 0)
                 HeroClock(l: l)
@@ -209,7 +211,7 @@ struct Hero: View {
         if running {
             HStack(spacing: 8) {
                 act("עוד 15 דק׳" + (extra(l) > 0 ? " · +\(Money.shekel(extra(l)))" : "")) { store.change(l.id, .more(15)) }
-                act("סיים שיעור") { store.change(l.id, .ended); ui.sheet = .wrap(l.id) }
+                act("סיים שיעור") { store.change(l.id, .ended) }
             }
         }
         HStack(spacing: 9) {

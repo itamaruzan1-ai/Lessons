@@ -264,19 +264,18 @@ struct WrapSheet: View {
     }
 }
 
-/// What was learned, and what comes next
+/// What was learned, if he wants to write it
 struct NoteCard: View {
     @Binding var l: Lesson
     var body: some View {
         Card { VStack(alignment: .leading, spacing: 10) {
-            area("מה למדנו", $l.ln)
-            area("לפעם הבאה", $l.nx)
+            area("מה למדנו (לא חובה)", $l.ln)
         } }
     }
     private func area(_ t: String, _ v: Binding<String>) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             He(t).font(.he(15, .bold))
-            TextField("", text: v, axis: .vertical).lineLimit(2...8).font(.he(17)).padding(13).background(Ink.card2, in: RoundedRectangle(cornerRadius: 13, style: .continuous)).accessibilityLabel(t)
+            TextField("", text: v, axis: .vertical).lineLimit(1...8).font(.he(17)).padding(13).background(Ink.card2, in: RoundedRectangle(cornerRadius: 13, style: .continuous)).accessibilityLabel(t)
         }
     }
 }

@@ -82,7 +82,7 @@ struct ShotsView: View {
         add("p0", 3, -2, "16:00", 60); add("p1", 4, -4, "18:00", 120); add("p2", 4, -11, "18:00", 60)
         for i in 0..<34 { add("h\(i)", i % 5, -5 - i * 4, "\(15 + i % 4):00", i % 3 == 0 ? 120 : 60, paid: true) }
         d.pays = [Pay(id: "q1", sid: "s4", date: Day.add(day, -3), amount: 100, method: "ביט", ls: ["p1"]), Pay(id: "q2", sid: "s1", date: Day.add(day, -1), amount: 150, method: "מזומן")]
-        if let i = d.lessons.firstIndex(where: { $0.id == "h0" }) { d.lessons[i].ln = "נגזרת של פונקציה מורכבת, שאלות 4 עד 9"; d.lessons[i].nx = "חקירת פונקציה עם שורש" }
+        if let i = d.lessons.firstIndex(where: { $0.id == "h0" }) { d.lessons[i].ln = "נגזרת של פונקציה מורכבת, שאלות 4 עד 9" }
         do { var s = Student(id: "s8", name: "רון שסיים"); s.ar = true; d.students.append(s) }
         d.students.append(Student(id: "s9", name: "גיל חדש")); do { var l = Lesson(id: "n1", sid: "s9", date: Day.add(day, 1), time: "10:00", end: "11:00"); l.fm = true; d.lessons.append(l) }
         return d

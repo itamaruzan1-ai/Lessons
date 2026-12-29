@@ -99,14 +99,14 @@ struct Lesson: Codable, Equatable, Identifiable, Hashable {
     /// What really happened: start and end, and whether to charge by them. Empty means as planned.
     var ts = "", te = ""
     var ba = false
-    /// What was learned, and what is planned for the next time
-    var ln = "", nx = ""
+    /// What was learned, only if he feels like writing it
+    var ln = ""
 
     init(id: String = UUID().uuidString.lowercased(), sid: String, date: String, time: String, end: String = "", mode: String = "home") {
         self.id = id; self.sid = sid; self.date = date; self.time = time; self.end = end; self.mode = mode
     }
 
-    enum CodingKeys: String, CodingKey { case id, u, sid, date, time, end, mode, cp, cx, paid, amount, method, note, fm, ts, te, ba, ln, nx }
+    enum CodingKeys: String, CodingKey { case id, u, sid, date, time, end, mode, cp, cx, paid, amount, method, note, fm, ts, te, ba, ln }
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
@@ -118,7 +118,7 @@ struct Lesson: Codable, Equatable, Identifiable, Hashable {
         mode = c.loose(.mode) == "zoom" ? "zoom" : "home"
         cp = c.loose(.cp); cx = c.flag(.cx); paid = c.flag(.paid)
         amount = c.loose(.amount); method = c.loose(.method); note = c.loose(.note); fm = c.flag(.fm)
-        ts = c.loose(.ts); te = c.loose(.te); ba = c.flag(.ba); ln = c.loose(.ln); nx = c.loose(.nx)
+        ts = c.loose(.ts); te = c.loose(.te); ba = c.flag(.ba); ln = c.loose(.ln)
         if !Day.isTime(ts) { ts = "" }
         if !Day.isTime(te) { te = "" }
     }
@@ -141,7 +141,7 @@ struct Lesson: Codable, Equatable, Identifiable, Hashable {
     /// Minutes from the real start to the real end
     var taught: Int { max(1, Int((finish.timeIntervalSince(start) / 60).rounded())) }
     var billed: Int { ba ? taught : length }
-    var noted: Bool { !ln.isEmpty || !nx.isEmpty }
+    var noted: Bool { !ln.isEmpty }
 }
 
 /// Money that was received (new in the app). How it is divided between the lessons is computed, never stored,
