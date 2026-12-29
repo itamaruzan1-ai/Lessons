@@ -182,9 +182,9 @@ struct Glass: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         if #available(iOS 26.0, macCatalyst 26.0, *) {
-            content.glassEffect(.regular.interactive(), in: shape)
+            content.glassEffect(.regular.tint(Ink.bg.opacity(0.62)).interactive(), in: shape)
         } else {
-            content.background(.ultraThinMaterial, in: shape)
+            content.background(Ink.bg.opacity(0.62), in: shape).background(.ultraThinMaterial, in: shape)
                 .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.3), .white.opacity(0.05)], startPoint: .top, endPoint: .bottom)))
                 .shadow(color: .black.opacity(0.22), radius: 16, y: 6)
         }
@@ -287,7 +287,12 @@ struct SheetHost: View {
 }
 
 extension Store {
-    func fresh(_ day: String) -> Lesson { Lesson(sid: "", date: day, time: "16:00", end: "17:00") }
+    /// The next free hour: from now for today, from 16:00 for another day
+    func fresh(_ day: String) -> Lesson {
+        let from = day == today ? Day.minutes(Day.time(now)) : 16 * 60
+        let t = doc.freeTime(day, from: from, length: 60) ?? min(from, 1379)
+        return Lesson(sid: "", date: day, time: Day.clock(t), end: Day.clock(t + 60))
+    }
     /// Same student, hour and place, a week later
     func similar(_ l: Lesson) -> Lesson {
         var n = Lesson(sid: l.sid, date: Day.add(l.date, 7), time: l.time, end: l.endTime, mode: l.mode)

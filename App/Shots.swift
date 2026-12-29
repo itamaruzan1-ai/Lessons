@@ -19,12 +19,13 @@ struct ShotsView: View {
         func sheet(_ n: String, _ s: Sheet, _ h: CGFloat = 1000) async {
             await shot("\(out)/sheet-\(n).png", CGSize(width: 393, height: h), SheetHost(sheet: s).environmentObject(UI()).environment(\.layoutDirection, .rightToLeft).environment(\.locale, Locale(identifier: "he_IL")).preferredColorScheme(.dark))
         }
-        await sheet("edit", .lesson("a0"), 1100); await sheet("new", .new(day)); await sheet("first", .lesson("n1")); await sheet("pay", .pay("p0")); await sheet("student", .student("s0"), 1150); await sheet("stats", .stats("s0")); await sheet("settings", .settings); await sheet("newstudent", .newStudent("גיל")); await sheet("settle", .settle("s4"))
+        await sheet("edit", .lesson("a0"), 1100); await sheet("new", .new(day)); await sheet("repeat", .repeatLesson("a0"), 1100); await sheet("first", .lesson("n1")); await sheet("pay", .pay("p0")); await sheet("student", .student("s0"), 1150); await sheet("stats", .stats("s0")); await sheet("settings", .settings); await sheet("newstudent", .newStudent("גיל")); await sheet("settle", .settle("s4"))
         for p in SettingsView.Page.allCases { await shot("\(out)/set-\(p.icon).png", phone, SettingsView(p).environment(\.layoutDirection, .rightToLeft).environment(\.locale, Locale(identifier: "he_IL")).preferredColorScheme(.dark)) }
         await shot("\(out)/month.png", phone, ZStack { Ink.bg; CalendarView(wide: false, full: true).environmentObject({ let u = UI(); u.tab = .cal; return u }()) }.foregroundStyle(Ink.text).environment(\.layoutDirection, .rightToLeft).preferredColorScheme(.dark))
         await shot("\(out)/welcome.png", phone, Welcome {}.environment(\.layoutDirection, .rightToLeft).preferredColorScheme(.dark))
         for (h, n) in [(6.5, "morning"), (12, "day"), (17.5, "evening"), (17.0, "evening2"), (18.25, "evening3"), (19.5, "night2"), (7.9, "morning2"), (22, "night")] { store.demo(sample(day), now: Day.date(day, Day.clock(Int(h * 60)))); let ui = UI(); await shot("\(out)/sky-\(n).png", CGSize(width: 393, height: 520), RootView(ui: ui)) }
         store.demo(sample(day), now: Day.date(day, "16:23")); await shot("\(out)/running.png", phone, RootView(ui: UI()))
+        for (t, n) in [("15:34", "ring26"), ("15:44", "ring16"), ("15:56", "ring4")] { store.demo(sample(day), now: Day.date(day, t)); await shot("\(out)/\(n).png", CGSize(width: 393, height: 420), RootView(ui: UI())) }
         store.demo(Doc(), now: Day.date(day, "12:00")); for t in Tab.allCases { let ui = UI(); ui.tab = t; await shot("\(out)/empty-\(t.rawValue).png", phone, RootView(ui: ui)) }
         store.demo(sample(day), now: now)
         await shot("\(out)/paid.png", phone, Celebration(text: "שולם!", sub: "דניאל · ₪130").environment(\.layoutDirection, .rightToLeft).preferredColorScheme(.dark))

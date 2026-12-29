@@ -47,14 +47,14 @@ struct LiveCard<Buttons: View>: View {
     var body: some View {
         Group {
             if phase == .soon {
-                VStack(spacing: 12) {
+                VStack(spacing: 11) {
                     HStack(spacing: 12) {
-                        PlaceArt(zoom: zoom, size: 48)
+                        PlaceArt(zoom: zoom, size: 40)
                         title
                         Spacer(minLength: 4)
                         VStack(alignment: .trailing, spacing: 0) {
-                            He("מתחיל בעוד").font(.he(12)).foregroundStyle(.white.opacity(0.75))
-                            LiveTimer(start: start, end: end, phase: phase).font(.he(26, .bold)).multilineTextAlignment(.trailing).frame(maxWidth: 104, alignment: .trailing)
+                            He("מתחיל בעוד").font(.he(13, .medium)).foregroundStyle(.white.opacity(0.85))
+                            LiveTimer(start: start, end: end, phase: phase).font(.he(28, .black)).foregroundStyle(liveTeal).multilineTextAlignment(.trailing).frame(maxWidth: 112, alignment: .trailing)
                         }
                     }
                     LiveBar(start: start, end: end, phase: phase, color: color)
@@ -64,7 +64,7 @@ struct LiveCard<Buttons: View>: View {
                 HStack(spacing: 14) {
                     VStack(alignment: .leading, spacing: 10) {
                         VStack(alignment: .leading, spacing: 0) {
-                            He(phase == .over ? "השיעור הסתיים" : "שיעור עכשיו").font(.he(13, .medium)).foregroundStyle(Color(rgb: 0xFF8A62))
+                            He(phase == .over ? "השיעור הסתיים" : "נותרו לסיום").font(.he(13, .medium)).foregroundStyle(Color(rgb: 0xFF8A62))
                             title
                         }
                         buttons
@@ -78,8 +78,8 @@ struct LiveCard<Buttons: View>: View {
     }
     private var title: some View {
         VStack(alignment: .leading, spacing: 1) {
-            He(name).font(.he(20, .bold)).lineLimit(1)
-            He("\(Day.range(start, end)) · \(place)").font(.he(14)).foregroundStyle(.white.opacity(0.75)).lineLimit(1).minimumScaleFactor(0.8)
+            He(name).font(.he(21, .black)).lineLimit(1).minimumScaleFactor(0.7)
+            He(Day.range(start, end)).font(.he(17, .bold)).monospacedDigit().foregroundStyle(.white).lineLimit(1).fixedSize()
         }
     }
 }
@@ -104,12 +104,16 @@ struct LiveStopwatch: View {
     }
 }
 
+let liveTeal = Color(rgb: 0x3DEBD5), liveOrange = Color(rgb: 0xFF8A62)
+
 struct LiveTimer: View {
     let start: Date, end: Date, phase: LivePhase
+    /// Off in the smallest places: 77:30 is shorter than 1:17:30
+    var hours = true
     var body: some View {
         switch phase {
-        case .soon: Text(timerInterval: min(Date(), start)...start, countsDown: true).monospacedDigit()
-        case .running: Text(timerInterval: start...max(end, start), countsDown: true).monospacedDigit()
+        case .soon: Text(timerInterval: min(Date(), start)...start, countsDown: true, showsHours: hours).monospacedDigit()
+        case .running: Text(timerInterval: start...max(end, start), countsDown: true, showsHours: hours).monospacedDigit()
         case .over: He("הסתיים")
         }
     }

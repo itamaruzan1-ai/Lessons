@@ -102,8 +102,8 @@ struct SettingsView: View {
 
     @ViewBuilder private var intro: some View {
         HStack(spacing: 10) {
-            Field(title: "בבית (₪)", text: Binding(get: { store.doc.setting("fh") }, set: { store.set("fh", $0) }), keys: .decimalPad)
-            Field(title: "זום (₪)", text: Binding(get: { store.doc.setting("fz") }, set: { store.set("fz", $0) }), keys: .decimalPad)
+            Field(title: "בבית", text: Binding(get: { store.doc.setting("fh") }, set: { store.set("fh", $0) }), keys: .decimalPad)
+            Field(title: "זום", text: Binding(get: { store.doc.setting("fz") }, set: { store.set("fz", $0) }), keys: .decimalPad)
         }
         note("בשיעור הראשון של תלמיד חדש המחיר הזה נבחר לבד, ואפשר לכבות אותו באותו מסך. בשיעור ארוך יותר הוא חל רק על השעה הראשונה. שדה ריק מבטל.")
     }

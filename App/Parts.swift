@@ -44,7 +44,7 @@ struct Choice<T: Hashable>: View {
                     }
                         .foregroundStyle(value == v ? Ink.text : Ink.mute)
                         .frame(maxWidth: .infinity, minHeight: 42).contentShape(Rectangle())
-                        .background { if value == v { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Ink.card).shadow(color: .black.opacity(0.18), radius: 4, y: 1).matchedGeometryEffect(id: "thumb", in: space) } }
+                        .background { if value == v { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Ink.accent.opacity(0.24)).overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Ink.accent.opacity(0.75), lineWidth: 1.5)).matchedGeometryEffect(id: "thumb", in: space) } }
                 }.buttonStyle(.plain).accessibilityAddTraits(value == v ? .isSelected : [])
             }
         }
@@ -157,7 +157,7 @@ struct LessonRow: View {
         if showDate { p.append(l.hours) }
         p.append(l.isZoom ? "זום" : "בבית")
         if l.fm && !l.cx { p.append("מפגש ראשון") }
-        if l.cx { p.append("בוטל") } else if l.units == 2 { p.append("כפול") } else if l.units > 2 { p.append("\(l.units) שיעורים") }
+        if l.cx { p.append("בוטל") } else if l.length != 60 { p.append(Day.long(l.length)) }
         if l.paid && !l.cx && !l.method.isEmpty { p.append(l.method) }
         return p.joined(separator: " · ")
     }
@@ -244,6 +244,35 @@ struct Rise: ViewModifier {
             .onAppear { withAnimation(.spring(duration: 0.45, bounce: 0.18).delay(Double(min(order, 9)) * 0.035)) { shown = true } }
     }
 }
+/// The secondary action: clear glass-like teal, quieter than the plus
+struct TealPill: ViewModifier {
+    var radius: CGFloat = 22
+    func body(content: Content) -> some View {
+        content.foregroundStyle(Ink.text)
+            .background(Ink.green.opacity(0.22), in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Ink.green.opacity(0.75), lineWidth: 1.2))
+    }
+}
+
+/// Title and close stay on top, the main button stays at the bottom, above the keyboard
+struct Pinned<Bottom: View>: ViewModifier {
+    let title: String, sub: String, close: () -> Void
+    @ViewBuilder var bottom: Bottom
+    func body(content: Content) -> some View {
+        content
+            .safeAreaInset(edge: .top, spacing: 0) {
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 0) { He(title).font(.he(23, .black)); if !sub.isEmpty { He(sub).font(.he(15, .bold)).foregroundStyle(Ink.green).lineLimit(1) } }
+                    Spacer()
+                    Button(action: close) { Image(systemName: "xmark").font(.system(size: 15, weight: .bold)).foregroundStyle(Ink.mute).frame(width: 44, height: 44).background(Ink.card2, in: Circle()) }.buttonStyle(PressStyle()).accessibilityLabel("סגור")
+                }.padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 10).background(Ink.bg.opacity(0.97)).animation(.snappy(duration: 0.25), value: sub)
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                bottom.padding(.horizontal, 20).padding(.vertical, 10).background(LinearGradient(colors: [Ink.bg.opacity(0), Ink.bg.opacity(0.96), Ink.bg], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
+            }
+    }
+}
+
 extension View { func rise(_ n: Int) -> some View { modifier(Rise(order: n)) } }
 
 /// A full tick, a ring and confetti when a lesson is marked as paid
@@ -305,8 +334,8 @@ struct Sky: View {
     private var look: Look {
         switch hour {
         case 5..<8: return Look(sky: "sky-morning", body: "sun-low", size: 54, tint: Color(rgb: 0xFFDCE8), glow: Color(rgb: 0xFFC27A))
-        case 8..<16.5: return Look(sky: "sky-day", body: "sun", size: 70, tint: .white, glow: Color(rgb: 0xFFE27A))
-        case 16.5..<19: return Look(sky: "sky-evening", body: "sun-low", size: 54, tint: Color(rgb: 0xFFB0CC), glow: Color(rgb: 0xFF8A4D))
+        case 8..<17: return Look(sky: "sky-day", body: "sun", size: 70, tint: .white, glow: Color(rgb: 0xFFE27A))
+        case 17..<19.5: return Look(sky: "sky-evening", body: "sun-low", size: 54, tint: Color(rgb: 0xFFB0CC), glow: Color(rgb: 0xFF8A4D))
         default: return Look(sky: "sky-night", body: "moon", size: 50, tint: Color(rgb: 0x9C92E0), glow: Color(rgb: 0xFFE9B0), night: true)
         }
     }

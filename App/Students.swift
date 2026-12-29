@@ -82,7 +82,7 @@ struct StudentPage: View {
                     Big("עריכה", icon: "pencil", tint: Ink.card2, on: Ink.text) { ui.sheet = .student(s.id) }
                 }
                 if !s.notes.isEmpty { Card { VStack(alignment: .leading, spacing: 5) { Label2("רקע, מה לומדים, קשיים"); He(s.notes).font(.he(16)).textSelection(.enabled) } } }
-                Card { HStack { He("מחיר לשיעור").font(.he(15)).foregroundStyle(Ink.mute); Spacer(); He([s.rate("home") > 0 ? "\(Money.shekel(s.rate("home"))) בבית" : nil, s.rate("zoom") > 0 ? "\(Money.shekel(s.rate("zoom"))) זום" : nil].compactMap { $0 }.joined(separator: " · ").ifEmpty("לא הוגדר")).font(.he(16, .bold)) } }
+                Card { HStack { He("תעריף לשעה").font(.he(15)).foregroundStyle(Ink.mute); Spacer(); He([s.rate("home") > 0 ? "\(Money.shekel(s.rate("home"))) בבית" : nil, s.rate("zoom") > 0 ? "\(Money.shekel(s.rate("zoom"))) זום" : nil].compactMap { $0 }.joined(separator: " · ").ifEmpty("לא הוגדר")).font(.he(16, .bold)) } }
                 HStack(spacing: 10) {
                     fact("סה״כ שולם", Money.shekel(mine.filter { $0.paid && !$0.cx }.compactMap { Money.value($0.amount) }.reduce(0, +)))
                     fact("שיעורים שהיו", "\(past.count)")
@@ -107,7 +107,7 @@ struct StudentPage: View {
     private func usual(_ a: [Lesson]) -> String {
         let c = Dictionary(grouping: a, by: \.length).mapValues(\.count)
         guard let top = c.max(by: { ($0.value, -$0.key) < ($1.value, -$1.key) })?.key else { return "—" }
-        return top == 60 ? "רגיל" : top == 120 ? "כפול" : "\(top) דקות"
+        return top == 60 ? "שעה" : top == 120 ? "שעתיים" : "\(top) דקות"
     }
     private func weekly(_ a: [Lesson]) -> String {
         guard let f = a.first else { return "—" }
@@ -132,6 +132,7 @@ struct StudentEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var s: Student
     @State private var ask = false
+    @State private var colors = false
     private let first: Student, isNew: Bool, saved: (Student) -> Void
     init(_ s: Student, isNew: Bool = false, saved: @escaping (Student) -> Void = { _ in }) {
         self.isNew = isNew; self.saved = saved
@@ -143,40 +144,51 @@ struct StudentEditor: View {
     }
     var body: some View {
         ScrollView {
-            VStack(spacing: 16) {
-                SheetTitle(isNew ? "תלמיד חדש" : "תלמיד") { dismiss() }
-                HStack(alignment: .bottom, spacing: 12) { Clay(letter: String(s.name.prefix(1)), tone: Int(s.tone) ?? 0, size: 52); Field(title: "שם", text: $s.name) }
-                VStack(spacing: 6) {
-                    Label2("הצבע של התלמיד")
-                    Flow(spacing: 2) { ForEach(0..<Ink.tones.count, id: \.self) { i in
-                        Button { withAnimation(.snappy) { s.tone = "\(i)" } } label: {
-                            Clay(letter: "", tone: i, size: 32).padding(4).overlay(Circle().strokeBorder(s.tone == "\(i)" ? Ink.text : .clear, lineWidth: 2)).frame(width: 45, height: 45)
-                        }.buttonStyle(PressStyle()).accessibilityLabel("צבע \(i + 1)").accessibilityAddTraits(s.tone == "\(i)" ? .isSelected : [])
-                    } }
-                }
-                Card { VStack(spacing: 12) {
-                    He("מחירון לשיעור").font(.he(17, .bold)).frame(maxWidth: .infinity, alignment: .leading)
-                    HStack(spacing: 10) { Field(title: "בבית (₪)", text: $s.ph, keys: .decimalPad); Field(title: "זום (₪)", text: $s.pz, keys: .decimalPad) }
-                    if (s.ph.isEmpty && s.pz.isEmpty), let u = usual { Button { withAnimation(.snappy) { s.ph = u.0; s.pz = u.1 } } label: { He("כמו אצל רוב התלמידים: ₪\(u.0) בבית, ₪\(u.1) זום").font(.he(15, .bold)).foregroundStyle(Ink.accent).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading) }.buttonStyle(PressStyle()) }
-                    Label2("מיקום רגיל"); Choice(value: $s.dm, options: [("home", "פרונטלי בבית"), ("zoom", "זום")], art: ["home": "HomeS", "zoom": "ZoomS"])
+            VStack(spacing: 14) {
+                Card { VStack(spacing: 14) {
+                    HStack(alignment: .bottom, spacing: 12) {
+                        Button { withAnimation(.snappy) { colors.toggle() } } label: {
+                            Clay(letter: String(s.name.prefix(1)), tone: Int(s.tone) ?? 0, size: 56).overlay(alignment: .bottomTrailing) {
+                                Image(systemName: "paintpalette.fill").font(.system(size: 10, weight: .bold)).foregroundStyle(Ink.onAccent).frame(width: 22, height: 22).background(Ink.accent, in: Circle()).overlay(Circle().strokeBorder(Ink.card, lineWidth: 2)).offset(x: 4, y: 3)
+                            }
+                        }.buttonStyle(PressStyle()).accessibilityLabel("בחירת צבע")
+                        Field(title: "שם", text: $s.name)
+                    }
+                    if colors {
+                        Flow(spacing: 0) { ForEach(0..<Ink.tones.count, id: \.self) { i in
+                            Button { withAnimation(.snappy) { s.tone = "\(i)" } } label: {
+                                Clay(letter: "", tone: i, size: 32).padding(4).overlay(Circle().strokeBorder(s.tone == "\(i)" ? Ink.text : .clear, lineWidth: 2)).frame(width: 44, height: 44)
+                            }.buttonStyle(PressStyle()).accessibilityLabel("צבע \(i + 1)").accessibilityAddTraits(s.tone == "\(i)" ? .isSelected : [])
+                        } }.transition(.opacity)
+                    }
+                    Field(title: "כיתה", text: $s.grade)
                 } }
-                Field(title: "כיתה", text: $s.grade)
-                Field(title: "טלפון תלמיד", text: $s.phone, keys: .phonePad, ltr: true)
-                HStack(spacing: 10) { Field(title: "איש קשר (הורה)", text: $s.parent); Field(title: "טלפון הורה", text: $s.pph, keys: .phonePad, ltr: true) }
-                Field(title: "קישור זום קבוע (לא חובה)", text: $s.zl, keys: .URL, ltr: true)
-                VStack(spacing: 6) {
-                    Label2("רקע, מה לומדים, קשיים")
+                Card { VStack(spacing: 12) {
+                    head("תעריף לשעה")
+                    HStack(spacing: 10) { Field(title: "בבית", text: $s.ph, keys: .decimalPad); Field(title: "זום", text: $s.pz, keys: .decimalPad) }
+                    if (s.ph.isEmpty && s.pz.isEmpty), let u = usual { Button { withAnimation(.snappy) { s.ph = u.0; s.pz = u.1 } } label: { He("כמו אצל רוב התלמידים: ₪\(u.0) בבית, ₪\(u.1) זום").font(.he(15, .bold)).foregroundStyle(Ink.accent).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading) }.buttonStyle(PressStyle()) }
+                    Label2("מיקום רגיל"); Choice(value: $s.dm, options: [("home", "בבית"), ("zoom", "זום")], art: ["home": "HomeS", "zoom": "ZoomS"])
+                    if s.dm == "zoom" || !s.zl.isEmpty { Field(title: "קישור זום קבוע (לא חובה)", text: $s.zl, keys: .URL, ltr: true) }
+                } }
+                Card { VStack(spacing: 12) {
+                    head("פרטי קשר")
+                    Field(title: "טלפון התלמיד", text: $s.phone, keys: .phonePad, ltr: true)
+                    HStack(spacing: 10) { Field(title: "שם ההורה", text: $s.parent); Field(title: "טלפון ההורה", text: $s.pph, keys: .phonePad, ltr: true) }
+                } }
+                Card { VStack(spacing: 8) {
+                    head("רקע, מה לומדים, קשיים")
                     TextField("", text: $s.notes, axis: .vertical).lineLimit(4...12).font(.he(17)).padding(14).background(Ink.card2, in: RoundedRectangle(cornerRadius: 13, style: .continuous)).accessibilityLabel("רקע")
-                }
-                Big("שמור", icon: "checkmark") { save() }
-                if !isNew { Button("מחיקת התלמיד", role: .destructive) { ask = true }.font(.he(16, .medium)).foregroundStyle(Ink.red).frame(minHeight: 44) }
-            }.padding(20)
+                } }
+                if !isNew { Button("מחיקת התלמיד", role: .destructive) { ask = true }.font(.he(16, .medium)).foregroundStyle(Ink.red).frame(minHeight: 44).padding(.top, 18) }
+            }.padding(.horizontal, 20).padding(.bottom, 20)
         }
+        .modifier(Pinned(title: isNew ? "תלמיד חדש" : "עריכת תלמיד", sub: s.name, close: { dismiss() }) { Big(isNew ? "הוסף תלמיד" : "שמור שינויים", icon: "checkmark") { save() } })
         .scrollDismissesKeyboard(.interactively).interactiveDismissDisabled(s != first)
         .confirmationDialog(count == 0 ? "למחוק את \(first.name)?" : count == 1 ? "למחוק את \(first.name) ואת השיעור שלו?" : "למחוק את \(first.name) ואת \(count) השיעורים שלו?", isPresented: $ask, titleVisibility: .visible) {
             Button("מחק", role: .destructive) { dismiss(); store.removeStudent(first.id); store.say("נמחק") }
         }
     }
+    private func head(_ t: String) -> some View { He(t).font(.he(17, .bold)).frame(maxWidth: .infinity, alignment: .leading) }
     /// The most common price of each kind
     private var usual: (String, String)? {
         func top(_ m: String) -> String? {

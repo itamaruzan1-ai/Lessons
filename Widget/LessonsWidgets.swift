@@ -100,16 +100,19 @@ struct LessonLive: Widget {
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     Group {
-                        if p == .soon { PlaceArt(zoom: a.place == "זום", size: 46) } else { LiveStopwatch(start: a.start, end: a.end, phase: p, size: 58, time: false) }
+                        if p == .soon { PlaceArt(zoom: a.place == "זום", size: 38).frame(width: 46, height: 52) } else { LiveStopwatch(start: a.start, end: a.end, phase: p, size: 58, time: false) }
                     }.padding(.leading, 4)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    LiveTimer(start: a.start, end: a.end, phase: p).font(.he(22, .bold)).multilineTextAlignment(.trailing).foregroundStyle(p == .soon ? Color(rgb: 0x3DEBD5) : Color(rgb: 0xFF8A62)).frame(width: 78, height: 46, alignment: .trailing).padding(.trailing, 4)
+                    VStack(spacing: 0) {
+                        He(p == .soon ? "מתחיל בעוד" : p == .running ? "נותרו לסיום" : "השיעור").font(.he(12, .medium)).foregroundStyle(.white.opacity(0.88)).lineLimit(1).minimumScaleFactor(0.8)
+                        LiveTimer(start: a.start, end: a.end, phase: p).font(.he(23, .black)).multilineTextAlignment(.center).foregroundStyle(p == .soon ? liveTeal : liveOrange).lineLimit(1).minimumScaleFactor(0.6)
+                    }.frame(width: 86, height: 52)
                 }
                 DynamicIslandExpandedRegion(.center) {
                     VStack(spacing: 0) {
-                        He(a.name).font(.he(19, .bold)).lineLimit(1)
-                        He("\(Day.range(a.start, a.end)) · \(a.place)").font(.he(13)).foregroundStyle(.white.opacity(0.75)).lineLimit(1).minimumScaleFactor(0.7)
+                        He(a.name).font(.he(20, .black)).lineLimit(1).minimumScaleFactor(0.7)
+                        He(Day.range(a.start, a.end)).font(.he(16, .bold)).monospacedDigit().foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
                     }.modifier(Hebrew())
                 }
                 DynamicIslandExpandedRegion(.bottom) {
@@ -118,9 +121,11 @@ struct LessonLive: Widget {
             } compactLeading: {
                 if p == .soon { PlaceArt(zoom: a.place == "זום", size: 24) } else { LiveStopwatch(start: a.start, end: a.end, phase: p, size: 27, time: false) }
             } compactTrailing: {
-                LiveTimer(start: a.start, end: a.end, phase: p).font(.he(14, .bold)).multilineTextAlignment(.center).foregroundStyle(p == .soon ? Color(rgb: 0x3DEBD5) : Color(rgb: 0xFF8A62)).frame(width: 52)
+                LiveTimer(start: a.start, end: a.end, phase: p, hours: false).font(.he(15, .black)).multilineTextAlignment(.center).foregroundStyle(p == .soon ? liveTeal : liveOrange).lineLimit(1).minimumScaleFactor(0.7).frame(width: 52)
             } minimal: {
-                if p == .soon { PlaceArt(zoom: a.place == "זום", size: 22) } else { LiveStopwatch(start: a.start, end: a.end, phase: p, size: 25, time: false) }
+                // Beside music only this small circle is left, so the time comes before any picture
+                if p == .over { Image(systemName: "checkmark").font(.system(size: 13, weight: .black)).foregroundStyle(liveOrange) }
+                else { LiveTimer(start: a.start, end: a.end, phase: p, hours: false).font(.he(13, .black)).multilineTextAlignment(.center).foregroundStyle(p == .soon ? liveTeal : liveOrange).lineLimit(1).minimumScaleFactor(0.7).frame(width: 38) }
             }.keylineTint(tint).widgetURL(URL(string: "uzanlessons://lesson/" + a.lesson))
         }
     }

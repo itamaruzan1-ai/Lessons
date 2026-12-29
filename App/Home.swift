@@ -10,7 +10,7 @@ struct HomeView: View {
 
     private var greeting: String {
         let h = Day.cal.component(.hour, from: store.now)
-        let g = h >= 5 && h < 12 ? "בוקר טוב" : h >= 12 && h < 17 ? "צהריים טובים" : h >= 17 && h < 21 ? "ערב טוב" : "לילה טוב"
+        let g = h >= 5 && h < 12 ? "בוקר טוב" : h >= 12 && h < 17 ? "צהריים טובים" : h >= 17 && h < 22 ? "ערב טוב" : "לילה טוב"
         return owner.isEmpty ? g : "\(g), \(owner) 👋"
     }
 
@@ -26,7 +26,7 @@ struct HomeView: View {
                         VStack(alignment: .leading, spacing: 10) { ahead }.frame(maxWidth: .infinity)
                     }
                 } else { Hero(l: next); todayList; tomorrow; debt; again; WeekCard().rise(6); backup }
-            }.padding(.horizontal, wide ? 26 : 16).padding(.bottom, 110)
+            }.padding(.horizontal, wide ? 26 : 16).padding(.bottom, 150)
         }.scrollIndicators(.hidden)
     }
 
@@ -48,7 +48,7 @@ struct HomeView: View {
             let sum = a.reduce(0) { $0 + store.doc.cost($1) }
             Button { ui.go(.pay) } label: {
                 HStack(spacing: 13) {
-                    Image("empty-payments").resizable().scaledToFit().frame(width: 62, height: 58).shadow(color: .black.opacity(0.3), radius: 6, y: 4)
+                    Image("wallet-waiting").resizable().scaledToFit().frame(width: 62, height: 58).shadow(color: .black.opacity(0.3), radius: 6, y: 4)
                     VStack(alignment: .leading, spacing: 0) {
                         He("ממתין לתשלום").font(.he(15)).foregroundStyle(Ink.mute)
                         He(a.count == 1 ? "שיעור אחד" : "\(a.count) שיעורים").font(.he(18, .bold)).foregroundStyle(Ink.text)
@@ -77,7 +77,7 @@ struct HomeView: View {
                             Avatar(id: l.sid, size: 44)
                             VStack(alignment: .leading, spacing: 0) { He(store.name(l)).font(.he(17, .bold)).lineLimit(1); He("יום \(Day.names[Day.weekday(l.date)]) ב-\(l.time)").font(.he(14)).foregroundStyle(Ink.mute) }
                             Spacer(minLength: 4)
-                            Button { ui.sheet = .repeatLesson(l.id) } label: { He("קבע שיעור").font(.he(15, .bold)).foregroundStyle(Ink.accent).padding(.horizontal, 15).frame(minHeight: 38).background(Ink.accent.opacity(0.17), in: Capsule()).frame(minHeight: 44).contentShape(Rectangle()) }.buttonStyle(PressStyle()).accessibilityLabel("קבע שיעור עם \(store.name(l))")
+                            Button { ui.sheet = .repeatLesson(l.id) } label: { He("קבע שיעור").font(.he(15, .bold)).padding(.horizontal, 15).frame(minHeight: 38).modifier(TealPill(radius: 19)).frame(minHeight: 44).contentShape(Rectangle()) }.buttonStyle(PressStyle()).accessibilityLabel("קבע שיעור עם \(store.name(l))")
                         }.padding(.horizontal, 14).padding(.vertical, 9)
                     }
                 }.panel(radius: 22)
@@ -163,17 +163,14 @@ struct Hero: View {
     }
 
     @ViewBuilder private func lesson(_ l: Lesson) -> some View {
-        let now = store.now, running = l.start <= now, today = l.date == store.today
-        let toGo = Int(((running ? l.finish : l.start).timeIntervalSince(now) / 60).rounded(.up))
-        // The ring fills during the last twelve hours before the lesson, and then during the lesson
-        let part = running ? now.timeIntervalSince(l.start) / max(60, l.finish.timeIntervalSince(l.start)) : max(0.04, 1 - min(1, Double(toGo) / 720))
+        let running = l.start <= store.now, today = l.date == store.today
         let s = store.doc.student(l.sid)
         Button { ui.sheet = .lesson(l.id) } label: {
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 0) {
                     He(running ? "מתקיים עכשיו" : "השיעור הבא").font(.he(15, .medium)).foregroundStyle(.white.opacity(0.92))
                     He(store.name(l)).font(.he(31, .black)).lineLimit(1).minimumScaleFactor(0.6)
-                    if !today { He("\(Day.near(l.date, now: now)) \(Day.short(l.date))").font(.he(16, .medium)) }
+                    if !today { He("\(Day.near(l.date, now: store.now)) \(Day.short(l.date))").font(.he(16, .medium)) }
                     HStack(spacing: 7) {
                         He(l.hours).font(.he(18, .bold))
                         PlaceArt(zoom: l.isZoom, size: 30)
@@ -181,33 +178,7 @@ struct Hero: View {
                     }.lineLimit(1).minimumScaleFactor(0.75)
                 }
                 Spacer(minLength: 0)
-                Group {
-                    if running {
-                        Stopwatch(size: 116) {
-                            Circle().stroke(Color(rgb: 0xE9DCC9), lineWidth: 6)
-                            Circle().trim(from: 0, to: max(0.01, 1 - part)).stroke(watchOrange, style: StrokeStyle(lineWidth: 6, lineCap: .round)).rotationEffect(.degrees(-90)).animation(.easeInOut(duration: 0.8), value: part)
-                        } label: {
-                            VStack(spacing: -4) {
-                                He(short(l, toGo)).font(.he(23 / Face.scale, .black)).contentTransition(.numericText())
-                                if toGo < 60 { He("דק׳").font(.he(10 / Face.scale, .bold)) }
-                            }.foregroundStyle(watchPurple).lineLimit(1).minimumScaleFactor(0.6)
-                        }
-                    } else {
-                        ZStack {
-                            Circle().fill(.ultraThinMaterial).environment(\.colorScheme, .dark)
-                            Circle().fill(Color(rgb: 0x07063A).opacity(0.38))
-                            Circle().strokeBorder(LinearGradient(colors: [.white.opacity(0.6), .white.opacity(0.08)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
-                            Circle().stroke(.white.opacity(0.17), lineWidth: 7).padding(8)
-                            Circle().trim(from: 0, to: part).stroke(LinearGradient(colors: [Color(rgb: 0x7DFFEC), Color(rgb: 0x12D9C2)], startPoint: .top, endPoint: .bottom), style: StrokeStyle(lineWidth: 7, lineCap: .round)).padding(8)
-                                .rotationEffect(.degrees(-90)).shadow(color: Color(rgb: 0x1FF0D8).opacity(0.9), radius: 6).animation(.easeInOut(duration: 0.8), value: part)
-                            VStack(spacing: -2) {
-                                He("בעוד").font(.he(11 / Face.scale, .medium))
-                                He(short(l, toGo)).font(.he(20 / Face.scale, .black)).contentTransition(.numericText())
-                                if toGo < 60 { He("דק׳").font(.he(11 / Face.scale, .medium)) }
-                            }.lineLimit(1).minimumScaleFactor(0.6).padding(19)
-                        }.frame(width: 100, height: 100).environment(\.layoutDirection, .leftToRight)
-                    }
-                }.accessibilityElement(children: .ignore).accessibilityLabel(running ? "נגמר בעוד \(Day.span(toGo))" : "בעוד \(Day.span(toGo))")
+                HeroClock(l: l)
             }.contentShape(Rectangle())
         }.buttonStyle(PressStyle()).padding(.top, running ? 12 : 16)
         HStack(spacing: 9) {
@@ -216,14 +187,60 @@ struct Hero: View {
             if let u = Phone.call(s?.anyPhone ?? "") { pill("חיוג", "phone.fill", u) }
         }
     }
-    private func short(_ l: Lesson, _ m: Int) -> String {
+    private func pill(_ t: String, _ icon: String, _ u: URL) -> some View {
+        Link(destination: u) { HStack(spacing: 6) { Image(systemName: icon).font(.system(size: 14)); He(t) }.font(.he(15, .bold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 44).background(.white.opacity(0.15), in: Capsule()).overlay(Capsule().strokeBorder(.white.opacity(0.18))) }.buttonStyle(PressStyle())
+    }
+}
+
+/// The ring or the stopwatch. Redrawn every second, and everything in it comes from that same moment.
+struct HeroClock: View {
+    @EnvironmentObject var store: Store
+    let l: Lesson
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { tl in clock(Store.demo ? store.now : tl.date) }
+    }
+
+    @ViewBuilder private func clock(_ now: Date) -> some View {
+        let running = l.start <= now
+        let left = max(0, (running ? l.finish : l.start).timeIntervalSince(now)), m = Int((left / 60).rounded(.up))
+        Group {
+            if running {
+                let part = left / max(60, l.finish.timeIntervalSince(l.start))
+                Stopwatch(size: 116) {
+                    Circle().stroke(Color(rgb: 0xE9DCC9), lineWidth: 6)
+                    Circle().trim(from: 0, to: min(1, part)).stroke(watchOrange, style: StrokeStyle(lineWidth: 6, lineCap: .round)).rotationEffect(.degrees(-90)).animation(.linear(duration: 1), value: part)
+                } label: {
+                    VStack(spacing: -4) {
+                        He("נותרו").font(.he(9 / Face.scale, .bold))
+                        He(short(m)).font(.he(21 / Face.scale, .black)).contentTransition(.numericText())
+                        if m < 60 { He("דק׳").font(.he(9 / Face.scale, .bold)) }
+                    }.foregroundStyle(watchPurple).lineLimit(1).minimumScaleFactor(0.6)
+                }
+            } else {
+                // Full until half an hour before, then it empties. The arc brightens in the last five minutes.
+                let part = min(1, left / 1800), glow = max(0, min(1, 1 - left / 300))
+                let tone = Color(red: (38 + 122 * glow) / 255, green: (220 + 35 * glow) / 255, blue: (205 + 23 * glow) / 255)
+                ZStack {
+                    Circle().fill(.ultraThinMaterial).environment(\.colorScheme, .dark)
+                    Circle().fill(Color(rgb: 0x07063A).opacity(0.38))
+                    Circle().strokeBorder(LinearGradient(colors: [.white.opacity(0.6), .white.opacity(0.08)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+                    Circle().stroke(.white.opacity(0.17), lineWidth: 6).padding(8)
+                    Circle().trim(from: 0, to: part).stroke(tone, style: StrokeStyle(lineWidth: 6, lineCap: .round)).padding(8)
+                        .rotationEffect(.degrees(-90)).shadow(color: tone.opacity(0.6), radius: 4).animation(.linear(duration: 1), value: part)
+                    VStack(spacing: -2) {
+                        He("בעוד").font(.he(12 / Face.scale, .medium))
+                        He(short(m)).font(.he(22 / Face.scale, .black)).contentTransition(.numericText())
+                        if m < 60 { He("דק׳").font(.he(12 / Face.scale, .medium)) }
+                    }.lineLimit(1).minimumScaleFactor(0.6).padding(18)
+                }.frame(width: 100, height: 100).environment(\.layoutDirection, .leftToRight)
+            }
+        }.accessibilityElement(children: .ignore).accessibilityLabel(running ? "נותרו לסיום \(Day.span(m))" : "בעוד \(Day.span(m))")
+    }
+    private func short(_ m: Int) -> String {
         if m < 60 { return "\(m)" }
         if m < 24 * 60 { return "\(m / 60):\(Day.pad(m % 60))" }
         let n = Day.gap(store.today, l.date)
         return n == 1 ? "יום" : n == 2 ? "יומיים" : "\(n) ימים"
-    }
-    private func pill(_ t: String, _ icon: String, _ u: URL) -> some View {
-        Link(destination: u) { HStack(spacing: 6) { Image(systemName: icon).font(.system(size: 14)); He(t) }.font(.he(15, .bold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 44).background(.white.opacity(0.15), in: Capsule()).overlay(Capsule().strokeBorder(.white.opacity(0.18))) }.buttonStyle(PressStyle())
     }
 }
 

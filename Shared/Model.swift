@@ -120,7 +120,7 @@ struct Lesson: Codable, Equatable, Identifiable, Hashable {
     var endTime: String { end.isEmpty ? Day.clock(Day.minutes(time) + 60) : end }
     /// Minutes. A missing or reversed end counts as one hour, as on the site.
     var length: Int { let d = Day.minutes(endTime) - Day.minutes(time); return d > 0 ? d : 60 }
-    var units: Int { max(1, Int((Double(length) / 60).rounded())) }
+    var hoursLong: Double { Double(length) / 60 }
     var start: Date { Day.date(date, time) }
     var finish: Date { start.addingTimeInterval(Double(length) * 60) }
 }
@@ -201,7 +201,18 @@ struct Doc: Codable, Equatable {
     /// Only the first hour of a first meeting gets the introductory price
     func listPrice(_ l: Lesson) -> Double {
         let rate = student(l.sid)?.rate(l.mode) ?? 0, intro = firstPrice(l.mode)
-        return l.fm && intro > 0 ? intro + Double(l.units - 1) * rate : Double(l.units) * rate
+        let sum = l.fm && intro > 0 ? intro + max(0, l.hoursLong - 1) * rate : l.hoursLong * rate
+        return (sum * 100).rounded() / 100
+    }
+    /// The first quarter hour, from `time` on, in which the whole lesson fits between the others
+    func freeTime(_ day: String, from time: Int, length: Int, except id: String = "") -> Int? {
+        let busy = lessons.filter { $0.date == day && !$0.cx && $0.id != id }.map { l -> (Int, Int) in let a = Day.minutes(l.time); return (a, a + l.length) }
+        var t = (time + 14) / 15 * 15
+        while t + length <= 1439 {
+            if !busy.contains(where: { $0.0 < t + length && $0.1 > t }) { return t }
+            t += 15
+        }
+        return nil
     }
     func isFirst(_ l: Lesson) -> Bool { !l.sid.isEmpty && !lessons.contains { $0.id != l.id && $0.sid == l.sid && !$0.cx && $0.startKey < l.startKey } }
     func cost(_ l: Lesson) -> Double { l.cx ? 0 : Money.value(l.cp) ?? listPrice(l) }
