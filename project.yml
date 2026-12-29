@@ -41,6 +41,11 @@ targets:
         NSBonjourServices: ["_uzan-lessons._tcp", "_uzan-lessons._udp"]
         BGTaskSchedulerPermittedIdentifiers: [com.gabriel.lessons.refresh]
         UIBackgroundModes: [fetch]
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: "גיבוי שיעורים"
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.json]
         CFBundleURLTypes:
           - CFBundleURLName: com.gabriel.lessons
             CFBundleURLSchemes: [uzanlessons]

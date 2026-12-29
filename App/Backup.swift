@@ -24,6 +24,7 @@ enum Backup {
         do {
             try data.write(to: folder.appendingPathComponent(name), options: .atomic)
             UserDefaults.standard.set(false, forKey: "backupFailed")
+            UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "savedAt")
             prune(folder, keep: 60)
         } catch { UserDefaults.standard.set(true, forKey: "backupFailed") }
     }
@@ -67,6 +68,19 @@ enum Backup {
         }
         if stale { _ = choose(u) }
         return u
+    }
+    static func read(_ u: URL) throws -> Doc {
+        let open = u.startAccessingSecurityScopedResource()
+        defer { if open { u.stopAccessingSecurityScopedResource() } }
+        guard let data = try? Data(contentsOf: u) else { throw BadFile(why: "אין גישה לקובץ. נסה להעתיק אותו לתיקייה ״שיעורים״ ב״קבצים״") }
+        return try Doc.read(data)
+    }
+    /// The newest backup that he copied into the app's own folder in Files
+    static func dropped() -> URL? {
+        let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let all = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        func when(_ u: URL) -> Date { (try? u.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast }
+        return all.filter { $0.pathExtension.lowercased() == "json" }.max { when($0) < when($1) }
     }
     static func export(_ doc: Doc) -> URL? {
         let u = FileManager.default.temporaryDirectory.appendingPathComponent(fileName(Day.today()))

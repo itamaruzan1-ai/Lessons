@@ -14,6 +14,7 @@ struct SettingsView: View {
     @AppStorage("liveLead") private var liveLead = 30
     @AppStorage("backupName") private var backupName = ""
     @AppStorage("backupFailed") private var backupFailed = false
+    @AppStorage("savedAt") private var savedAt = 0.0
     @State private var allowed = true
     @State private var typed = ""
     @State private var picking = false
@@ -64,7 +65,7 @@ struct SettingsView: View {
         case .bell: return !allowed ? ("ההתראות כבויות באייפון", true) : (store.doc.before == 0 ? "בלי תזכורת לפני שיעור" : "\(Day.span(store.doc.before)) לפני כל שיעור", false)
         case .live: return (liveOn ? "\(liveLead) דק׳ לפני השיעור" : "כבויה", false)
         case .link: switch peer.state { case .off: return ("לא מחובר", false); case .searching: return ("מחפש את המכשיר השני", false); case .connected(let n): return ("מחובר ל\(n)", false) }
-        case .backup: return backupFailed ? ("הגיבוי האחרון נכשל", true) : backupName.isEmpty ? ("לא נבחרה תיקייה", true) : ("כל יום, בתיקייה \(backupName)", false)
+        case .backup: return backupFailed ? ("הגיבוי האחרון נכשל", true) : savedAt == 0 ? ("עוד לא נשמר גיבוי", true) : ("גיבוי אחרון \(Day.short(Day.key(Date(timeIntervalSince1970: savedAt))))", Date().timeIntervalSince1970 - savedAt > 14 * 86400)
         case .looks: return (theme == "light" ? "בהיר" : theme == "auto" ? "אוטומטי" : "כהה", false)
         case .colors: return ("בווידג׳טים וב-Dynamic Island", false)
         }
@@ -139,17 +140,23 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var backup: some View {
-            Button { picking = true } label: {
-                HStack { VStack(alignment: .leading, spacing: 1) { He("תיקיית גיבוי אוטומטי").font(.he(17, .medium)).foregroundStyle(Ink.text); He(backupName.isEmpty ? "לא נבחרה" : backupName).font(.he(14)).foregroundStyle(backupName.isEmpty ? Ink.orange : Ink.mute) }; Spacer(); He(backupName.isEmpty ? "בחירה" : "החלפה").font(.he(16, .bold)) }.contentShape(Rectangle())
-            }.fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { r in
-                guard case .success(let u) = r else { return }
-                if Backup.choose(u) { Backup.daily(store.doc); store.say(backupFailed ? "אי אפשר לכתוב לתיקייה הזו" : "הגיבוי נשמר") } else { store.say("אי אפשר להשתמש בתיקייה הזו") }
-            }
-            if backupFailed { Label("הגיבוי האחרון נכשל. בחר תיקייה מחדש", systemImage: "exclamationmark.triangle.fill").font(.he(15, .bold)).foregroundStyle(Ink.red) }
-            note("בחר תיקייה תחת ״ב-iPhone שלי״ כדי שהגיבוי יישאר במכשיר גם אם האפליקציה תימחק. נשמר קובץ אחד לכל יום שימוש.")
-            Rectangle().fill(Ink.line).frame(height: 1)
-            if let u = shareFile { ShareLink(item: u) { Label("ייצוא גיבוי עכשיו", systemImage: "square.and.arrow.up").font(.he(17, .medium)).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading) } }
-            ImportButton { Label("טעינת גיבוי (גם מהאתר)", systemImage: "square.and.arrow.down").font(.he(17, .medium)).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading) }
+        Big("שמור גיבוי לקבצים", icon: "square.and.arrow.down") {
+            guard let u = Backup.export(store.doc) else { store.say("יצירת הקובץ נכשלה"); return }
+            FilePicker.save(u) { _ in savedAt = Date().timeIntervalSince1970; store.say("הגיבוי נשמר") }
+        }
+        note(savedAt == 0 ? "עוד לא נשמר גיבוי מחוץ לאפליקציה. בחר ״ב-iPhone שלי״ כדי שיישאר במכשיר." : "גיבוי אחרון: \(Day.full(Day.key(Date(timeIntervalSince1970: savedAt)))). אחרי שבועיים בלי גיבוי תופיע תזכורת במסך היום.")
+        if let u = shareFile { ShareLink(item: u) { Label("שליחת הגיבוי", systemImage: "square.and.arrow.up").font(.he(17, .medium)).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading) } }
+        Rectangle().fill(Ink.line).frame(height: 1)
+        ImportButton { Label("טעינת גיבוי (גם מהאתר)", systemImage: "tray.and.arrow.down").font(.he(17, .medium)).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading) }
+        Rectangle().fill(Ink.line).frame(height: 1)
+        Button { picking = true } label: {
+            HStack { VStack(alignment: .leading, spacing: 1) { He("גיבוי יומי אוטומטי לתיקייה").font(.he(17, .medium)).foregroundStyle(Ink.text); He(backupName.isEmpty ? "לא חובה" : backupName).font(.he(14)).foregroundStyle(Ink.mute) }; Spacer(); He(backupName.isEmpty ? "בחירה" : "החלפה").font(.he(16, .bold)) }.contentShape(Rectangle())
+        }.fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { r in
+            guard case .success(let u) = r else { return }
+            if Backup.choose(u) { Backup.daily(store.doc); store.say(backupFailed ? "אי אפשר לכתוב לתיקייה הזו" : "הגיבוי נשמר") } else { store.say("אי אפשר להשתמש בתיקייה הזו") }
+        }
+        if backupFailed { Label("הגיבוי האוטומטי נכשל. בחר תיקייה מחדש", systemImage: "exclamationmark.triangle.fill").font(.he(15, .bold)).foregroundStyle(Ink.red) }
+        note("אם האייפון לא נותן לבחור תיקייה, השתמש בכפתור הגיבוי למעלה.")
     }
 
     private func row<C: View>(_ t: String, @ViewBuilder _ c: () -> C) -> some View { HStack { He(t).font(.he(17)); Spacer(); c() }.frame(minHeight: 40) }
@@ -160,31 +167,46 @@ struct ImportButton<L: View>: View {
     @EnvironmentObject var store: Store
     var done: () -> Void = {}
     @ViewBuilder var label: L
-    @State private var picking = false
     @State private var found: Doc?
     @State private var problem: String?
+    @State private var inFolder: URL?
 
     var body: some View {
-        Button { picking = true } label: { label }
-            .fileImporter(isPresented: $picking, allowedContentTypes: [.json, .plainText]) { r in
-                guard case .success(let u) = r else { return }
-                let open = u.startAccessingSecurityScopedResource()
-                defer { if open { u.stopAccessingSecurityScopedResource() } }
-                do {
-                    let d = try Doc.read(Data(contentsOf: u))
-                    if store.doc.students.isEmpty && store.doc.lessons.isEmpty { finish(d, false) } else { found = d }
-                } catch { problem = (error as? BadFile)?.why ?? "לא הצלחתי לקרוא את הקובץ" }
+        VStack(spacing: 10) {
+            Button { FilePicker.open(take) } label: { label }
+            if let u = inFolder {
+                Button { take(u) } label: {
+                    HStack(spacing: 10) { Image(systemName: "doc.badge.arrow.up.fill"); VStack(alignment: .leading, spacing: 0) { He("נמצא קובץ בתיקיית האפליקציה").font(.he(16, .bold)); He(u.lastPathComponent).font(.he(13)).foregroundStyle(Ink.mute).lineLimit(1) }; Spacer(); He("טען").font(.he(16, .bold)) }
+                        .padding(13).frame(maxWidth: .infinity).background(Ink.green.opacity(0.15), in: RoundedRectangle(cornerRadius: 15, style: .continuous)).foregroundStyle(Ink.green)
+                }.buttonStyle(PressStyle())
             }
-            .confirmationDialog(found.map { "בקובץ: \($0.students.count) תלמידים, \($0.lessons.count) שיעורים" } ?? "", isPresented: Binding(get: { found != nil }, set: { if !$0 { found = nil } }), titleVisibility: .visible, presenting: found) { d in
-                Button("מיזוג עם מה שיש כאן") { finish(d, false) }
-                Button("החלפת הכל בקובץ", role: .destructive) { finish(d, true) }
-            } message: { _ in He("במיזוג העדכון החדש יותר נשמר. החלפה מוחקת מה שלא בקובץ, גם במכשיר המחובר.") }
-            .alert("הקובץ לא נטען", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) { Button("הבנתי") {} } message: { He(problem ?? "") }
+        }
+        .task { while !Task.isCancelled { inFolder = Backup.dropped(); try? await Task.sleep(nanoseconds: 2_000_000_000) } }
+        .restoreDialog($found) { d, replace in finish(d, replace) }
+        .alert("הקובץ לא נטען", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) { Button("הבנתי") {} } message: { He(problem ?? "") }
     }
-    private func finish(_ d: Doc, _ replace: Bool) {
-        withAnimation(.snappy) { store.importFile(d, replace: replace) }
-        store.say("נטענו \(d.students.count) תלמידים ו-\(d.lessons.count) שיעורים")
-        done()
+    private func take(_ u: URL) {
+        do {
+            let d = try Backup.read(u)
+            if store.doc.students.isEmpty && store.doc.lessons.isEmpty { finish(d, false) } else { found = d }
+        } catch { problem = (error as? BadFile)?.why ?? "לא הצלחתי לקרוא את הקובץ" }
+    }
+    private func finish(_ d: Doc, _ replace: Bool) { store.restore(d, replace); done() }
+}
+
+extension View {
+    func restoreDialog(_ found: Binding<Doc?>, _ go: @escaping (Doc, Bool) -> Void) -> some View {
+        confirmationDialog(found.wrappedValue.map { "בקובץ: \($0.students.count) תלמידים, \($0.lessons.count) שיעורים" } ?? "", isPresented: Binding(get: { found.wrappedValue != nil }, set: { if !$0 { found.wrappedValue = nil } }), titleVisibility: .visible, presenting: found.wrappedValue) { d in
+            Button("מיזוג עם מה שיש כאן") { go(d, false) }
+            Button("החלפת הכל בקובץ", role: .destructive) { go(d, true) }
+        } message: { _ in He("במיזוג העדכון החדש יותר נשמר. החלפה מוחקת מה שלא בקובץ, גם במכשיר המחובר.") }
+    }
+}
+
+extension Store {
+    func restore(_ d: Doc, _ replace: Bool) {
+        withAnimation(.snappy) { importFile(d, replace: replace) }
+        say("נטענו \(d.students.count) תלמידים ו-\(d.lessons.count) שיעורים")
     }
 }
 

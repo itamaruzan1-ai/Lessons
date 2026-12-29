@@ -6,7 +6,7 @@ enum Tab: Int, CaseIterable {
     var icon: String { ["sun.max.fill", "calendar", "shekelsign.circle.fill", "person.2.fill"][rawValue] }
 }
 enum Sheet: Identifiable, Hashable {
-    case lesson(String), new(String), newPaid, repeatLesson(String), pay(String), settle(String), student(String), stats(String), settings
+    case lesson(String), new(String), newPaid, repeatLesson(String), pay(String), settle(String), student(String), stats(String), settings, backup
     var id: Self { self }
 }
 @MainActor final class UI: ObservableObject {
@@ -22,6 +22,7 @@ struct RootView: View {
     @AppStorage("theme") private var theme = "dark"
     @AppStorage("fs") private var fs = 1.0
     @AppStorage("welcomed") private var welcomed = false
+    @State private var found: Doc?
     @State private var hourNow = Calendar.current.component(.hour, from: Date())
     private let beat = Timer.publish(every: 15, on: .main, in: .common).autoconnect()
 
@@ -62,7 +63,18 @@ struct RootView: View {
             store.openLesson = nil
             if store.doc.lesson(id) != nil { ui.sheet = .lesson(id) }
         }
+        .restoreDialog($found) { d, replace in store.restore(d, replace) }
         .onOpenURL { u in
+            // A backup file opened from Files or from a share menu
+            if u.isFileURL {
+                guard let d = try? Backup.read(u) else { store.say("לא הצלחתי לקרוא את הקובץ"); return }
+                ui.sheet = nil
+                if store.doc.students.isEmpty && store.doc.lessons.isEmpty {
+                    store.restore(d, false); welcomed = true
+                    Task { _ = await Reminders.shared.ask(); await store.settle() }
+                } else { found = d }
+                return
+            }
             guard u.scheme == "uzanlessons" else { return }
             if u.host == "lesson", store.doc.lesson(u.lastPathComponent) != nil { ui.sheet = .lesson(u.lastPathComponent) }
             else if u.host == "pay" { ui.tab = .pay } else { ui.tab = .home }
@@ -244,6 +256,7 @@ struct SheetHost: View {
             case .student(let id): if let s = store.doc.student(id) { StudentEditor(s) } else { Gone() }
             case .stats(let id): if let s = store.doc.student(id) { StudentPage(s: s) } else { Gone() }
             case .settings: SettingsView()
+            case .backup: SettingsView(.backup)
             }
         }.foregroundStyle(Ink.text).tint(Ink.accent).overlay(alignment: .bottom) { ToastLine(bottom: 26) }
     }

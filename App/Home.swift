@@ -4,6 +4,8 @@ struct HomeView: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var ui: UI
     let wide: Bool
+    @AppStorage("savedAt") private var savedAt = 0.0
+    @AppStorage("firstUse") private var firstUse = 0.0
     @AppStorage("owner") private var owner = "איתמר"
 
     private var greeting: String {
@@ -20,10 +22,10 @@ struct HomeView: View {
                 Head(title: greeting, wide: wide)
                 if wide {
                     HStack(alignment: .top, spacing: 22) {
-                        VStack(spacing: 14) { Hero(l: next); todayList; debt }.frame(maxWidth: .infinity)
+                        VStack(spacing: 14) { Hero(l: next); todayList; debt; backup }.frame(maxWidth: .infinity)
                         VStack(alignment: .leading, spacing: 10) { ahead }.frame(maxWidth: .infinity)
                     }
-                } else { Hero(l: next); todayList; tomorrow; debt }
+                } else { Hero(l: next); todayList; tomorrow; debt; backup }
             }.padding(.horizontal, wide ? 26 : 16).padding(.bottom, 110)
         }.scrollIndicators(.hidden)
     }
@@ -45,6 +47,15 @@ struct HomeView: View {
         if !a.isEmpty {
             let sum = a.reduce(0) { $0 + store.doc.cost($1) }
             line("shekelsign.circle.fill", Ink.red, a.count == 1 ? "שיעור אחד ממתין לתשלום" : "\(a.count) שיעורים ממתינים לתשלום", sum > 0 ? Money.shekel(sum) : "") { withAnimation(.spring(duration: 0.34)) { ui.tab = .pay } }.rise(4)
+        }
+    }
+
+    /// There is no server, so a copy outside the app matters
+    @ViewBuilder private var backup: some View {
+        let t = store.now.timeIntervalSince1970, from = max(savedAt, firstUse)
+        if !store.doc.lessons.isEmpty {
+            if from > 0, t - from > 14 * 86400 { line("externaldrive.fill", Ink.orange, "לא נשמר גיבוי כבר \(Int((t - from) / 86400)) ימים", "גיבוי") { ui.sheet = .backup } }
+            else { Color.clear.frame(height: 0).onAppear { if firstUse == 0 { firstUse = t } } }
         }
     }
 
