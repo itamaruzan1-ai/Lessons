@@ -217,8 +217,8 @@ extension View { func rise(_ n: Int) -> some View { modifier(Rise(order: n)) } }
 struct Celebration: View {
     let text: String, sub: String
     @State private var t0 = Date()
-    @State private var ring: CGFloat = 0
-    @Environment(\.accessibilityReduceMotion) private var still
+    @State fileprivate var ring: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) fileprivate var still
 
     var body: some View {
         ZStack {
@@ -230,7 +230,7 @@ struct Celebration: View {
             }
             VStack(spacing: 14) {
                 Image("paid").resizable().scaledToFit().frame(width: 150, height: 150)
-                    .rotation3DEffect(.degrees(still ? 0 : (1 - ring) * -540), axis: (0, 1, 0), perspective: 0.35)
+                    .rotation3DEffect(.degrees(turn), axis: (x: 0, y: 1, z: 0), perspective: 0.35)
                     .scaleEffect(0.35 + 0.65 * ring).shadow(color: watchOrange.opacity(0.45 * ring), radius: 22, y: 8)
                 He(text).font(.he(26, .black))
                 He(sub).font(.he(16)).foregroundStyle(Ink.mute)
@@ -244,6 +244,7 @@ struct Celebration: View {
 }
 
 extension Celebration {
+    fileprivate var turn: Double { still ? 0 : Double(ring - 1) * 540 }
     private static let colors: [Color] = [Color(rgb: 0x00D9C0), Color(rgb: 0xFF5A2B), Color(rgb: 0x5B3BE0), Color(rgb: 0xFBF0E3), Color(rgb: 0xFFC04D)]
     fileprivate func confetti(_ g: inout GraphicsContext, _ size: CGSize, _ t: Double) {
         let piece = Path(roundedRect: CGRect(x: -4, y: -6, width: 8, height: 12), cornerRadius: 2)
