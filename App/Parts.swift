@@ -363,8 +363,9 @@ struct Sky: View {
         default: return Look(sky: "sky-night", body: "moon", size: 50, tint: Color(rgb: 0x9C92E0), glow: Color(rgb: 0xFFE9B0), night: true)
         }
     }
+    /// Small and high, so that the sun stays in view and the ring stays clear.
     /// name, width, height on the card, seconds for one crossing, starting point, strength
-    private static let clouds: [(String, Double, Double, Double, Double, Double)] = [("cloud-3", 74, 82, 105, 0.72, 1), ("cloud-2", 116, 26, 140, 0.33, 1), ("cloud-1", 146, 56, 185, 0.74, 1), ("cloud-1", 250, 118, 260, 0.52, 0.2)]
+    private static let clouds: [(String, Double, Double, Double, Double, Double)] = [("cloud-3", 58, 62, 105, 0.72, 1), ("cloud-2", 92, 20, 140, 0.2, 1), ("cloud-1", 116, 40, 185, 0.5, 1), ("cloud-1", 200, 112, 260, 0.52, 0.2)]
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 30, paused: still || Store.demo)) { tl in

@@ -122,7 +122,10 @@ struct TabBar: View {
             let w = (g.size.width - 8) / 5
             let here = CGFloat(order.firstIndex(of: ui.tab) ?? 4)
             ZStack(alignment: .leading) {
-                RoundedRectangle(cornerRadius: 23, style: .continuous).fill(Ink.accent.opacity(0.19))
+                // A drop of glass around the open tab
+                RoundedRectangle(cornerRadius: 23, style: .continuous).fill(LinearGradient(colors: [Ink.accent.opacity(0.42), Ink.accent.opacity(0.18)], startPoint: .top, endPoint: .bottom))
+                    .overlay(RoundedRectangle(cornerRadius: 23, style: .continuous).strokeBorder(LinearGradient(colors: [.white.opacity(0.6), .white.opacity(0.06), Ink.accent.opacity(0.5)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.2))
+                    .shadow(color: Ink.accent.opacity(0.35), radius: 8, y: 2)
                     .frame(width: w).offset(x: 4 + (drag ?? here) * w).padding(.vertical, 4)
                 HStack(spacing: 0) {
                     ForEach(0..<5, id: \.self) { i in

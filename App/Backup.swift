@@ -8,7 +8,7 @@ enum BackupState: Equatable {
     var title: String {
         switch self {
         case .none: "עוד אין מה לגבות"
-        case .done(let w): "הכל מגובה \(w)"
+        case .done: "כל הנתונים מגובים"
         case .behind: "יש שינויים שעוד לא גובו"
         case .inside: "מגובה רק בתוך האפליקציה"
         case .failed: "הגיבוי האוטומטי נכשל"
@@ -22,8 +22,8 @@ enum Backup {
     static func state(_ doc: Doc, saved: String, peer: String, failed: Bool) -> BackupState {
         if doc.students.isEmpty && doc.lessons.isEmpty { return .none }
         let last = String(doc.latest)
-        if saved == last { return .done("מחוץ לאפליקציה") }
-        if peer == last { return .done("במכשיר השני") }
+        if saved == last { return .done(UserDefaults.standard.string(forKey: "backupName").flatMap { hasFolder && !$0.isEmpty ? "תיקיית \($0)" : nil } ?? "קובץ ששמרת") }
+        if peer == last { return .done("המכשיר השני") }
         if failed { return .failed }
         return saved.isEmpty && peer.isEmpty ? .inside : .behind
     }
@@ -35,6 +35,8 @@ enum Backup {
     /// Is there anything new since the last automatic copy?
     static func needed(_ doc: Doc) -> Bool {
         let d = UserDefaults.standard
+        // Otherwise it is written when he leaves the app
+        guard d.object(forKey: "backupLive") as? Bool ?? true else { return false }
         return !(doc.students.isEmpty && doc.lessons.isEmpty) && (d.string(forKey: "autoMark") != stamp(doc) || d.bool(forKey: "backupFailed"))
     }
     static var hasFolder: Bool { UserDefaults.standard.data(forKey: key) != nil }
@@ -84,6 +86,28 @@ enum Backup {
     private static func prune(_ dir: URL, keep: Int) {
         for d in days(dir).dropLast(keep) { try? FileManager.default.removeItem(at: dir.appendingPathComponent(fileName(d))) }
     }
+    struct Copy: Identifiable, Hashable { var id: String { day }; var day: String, bytes: Int, outside: Bool }
+    /// One copy a day, the newest first
+    static func copies() -> [Copy] {
+        func list(_ dir: URL, _ outside: Bool) -> [Copy] {
+            days(dir).map { d in Copy(day: d, bytes: (try? dir.appendingPathComponent(fileName(d)).resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0, outside: outside) }
+        }
+        var all = Dictionary(list(inside, false).map { ($0.day, $0) }, uniquingKeysWith: { a, _ in a })
+        if let f = folder() {
+            let open = f.startAccessingSecurityScopedResource()
+            defer { if open { f.stopAccessingSecurityScopedResource() } }
+            for c in list(f, true) { all[c.day] = c }
+        }
+        return all.values.sorted { $0.day > $1.day }
+    }
+    static func load(_ c: Copy) -> Doc? {
+        guard let dir = c.outside ? folder() : inside else { return nil }
+        let open = dir.startAccessingSecurityScopedResource()
+        defer { if open { dir.stopAccessingSecurityScopedResource() } }
+        return (try? Data(contentsOf: dir.appendingPathComponent(fileName(c.day)))).flatMap { try? Doc.read($0) }
+    }
+    static func size(_ bytes: Int) -> String { bytes < 1024 * 1024 ? "\(max(1, bytes / 1024)) KB" : "\(Money.plain((Double(bytes) / 104857.6).rounded() / 10)) MB" }
+
     static func newest() -> (Doc, String)? {
         for d in days(inside).reversed() {
             if let data = try? Data(contentsOf: inside.appendingPathComponent(fileName(d))), let doc = try? Doc.read(data) { return (doc, d) }
@@ -174,17 +198,18 @@ struct BackupCard: View {
     var body: some View {
         let st = Backup.state(store.doc, saved: saved, peer: peer, failed: failed)
         VStack(spacing: 14) {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 1) {
-                    He("גיבוי").font(.he(15, .medium)).foregroundStyle(.white.opacity(0.88))
-                    He(st.title).font(.he(22, .black)).fixedSize(horizontal: false, vertical: true)
-                    if savedAt > 0 { He(last).font(.he(14)).foregroundStyle(.white.opacity(0.88)) }
-                }
-                Spacer(minLength: 0)
-                Image("cloud-1").resizable().scaledToFit().frame(width: 122).shadow(color: .black.opacity(0.35), radius: 9, y: 6)
-                    .overlay(alignment: .bottomTrailing) { Image(systemName: st.sign).font(.system(size: 14, weight: .black)).foregroundStyle(Ink.onAccent).frame(width: 30, height: 30).background(st.color, in: Circle()).overlay(Circle().strokeBorder(.white.opacity(0.7), lineWidth: 2)).offset(x: -8, y: -4) }
-                    .accessibilityHidden(true)
-            }
+            NavigationLink(value: SettingsView.Page.backup) {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        He(st.title).font(.he(22, .black)).fixedSize(horizontal: false, vertical: true)
+                        if savedAt > 0 { He(last).font(.he(15)).foregroundStyle(.white.opacity(0.9)) }
+                        if case .done(let to) = st { He("יעד: \(to)").font(.he(14)).foregroundStyle(.white.opacity(0.8)).lineLimit(2) }
+                        HStack(spacing: 4) { He("פירוט והיסטוריה"); Image(systemName: "chevron.forward").font(.system(size: 11, weight: .bold)) }.font(.he(14, .bold)).padding(.top, 4)
+                    }.multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
+                    art(st)
+                }.contentShape(Rectangle())
+            }.buttonStyle(PressStyle())
             HStack(spacing: 9) {
                 Button { store.backupNow() } label: { face("גיבוי עכשיו", "arrow.down.doc.fill") }.buttonStyle(PressStyle()).disabled(store.backup == .working)
                 ImportButton { face("שחזור", "arrow.counterclockwise") }.buttonStyle(PressStyle())
@@ -193,9 +218,18 @@ struct BackupCard: View {
         .foregroundStyle(.white).padding(16).background(Ink.night, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(LinearGradient(colors: [.white.opacity(0.35), .white.opacity(0.04)], startPoint: .top, endPoint: .bottom)))
     }
+    /// The illustrator's cloud with a shield takes this place as soon as it is in the app
+    @ViewBuilder private func art(_ st: BackupState) -> some View {
+        if case .done = st, UIImage(named: "backup-shield") != nil {
+            Image("backup-shield").resizable().scaledToFit().frame(width: 116, height: 104).shadow(color: .black.opacity(0.35), radius: 9, y: 6).accessibilityHidden(true)
+        } else {
+            Image("cloud-1").resizable().scaledToFit().frame(width: 116).shadow(color: .black.opacity(0.35), radius: 9, y: 6)
+                .overlay(alignment: .bottomTrailing) { Image(systemName: st.sign).font(.system(size: 14, weight: .black)).foregroundStyle(Ink.onAccent).frame(width: 30, height: 30).background(st.color, in: Circle()).overlay(Circle().strokeBorder(.white.opacity(0.7), lineWidth: 2)).offset(x: -8, y: -4) }.accessibilityHidden(true)
+        }
+    }
     private var last: String {
         let t = Date(timeIntervalSince1970: savedAt), d = Day.key(t)
-        return "לאחרונה: \(Day.near(d, now: store.now)) \(abs(Day.gap(d, store.today)) < 2 ? "" : Day.short(d) + " ")ב-\(Day.time(t))"
+        return "גיבוי אחרון \(Day.near(d, now: store.now)) \(abs(Day.gap(d, store.today)) < 2 ? "" : Day.short(d) + " ")ב-\(Day.time(t))"
     }
     private func face(_ t: String, _ icon: String) -> some View {
         HStack(spacing: 7) { Image(systemName: icon).font(.system(size: 14, weight: .bold)); He(t) }.font(.he(16, .bold)).foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 46).background(.white.opacity(0.15), in: RoundedRectangle(cornerRadius: 15, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(.white.opacity(0.2)))

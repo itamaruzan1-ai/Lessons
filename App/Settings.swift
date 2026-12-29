@@ -17,11 +17,15 @@ struct SettingsView: View {
     @State private var allowed = true
     @State private var typed = ""
     @State private var shareFile: URL?
+    @AppStorage("backupLive") private var backupLive = true
+    @State private var copies = [Backup.Copy]()
+    @State private var past: Doc?
+    @State private var more = false
 
     private let before = [(0, "ללא"), (5, "5 דק׳"), (10, "10 דק׳"), (15, "רבע שעה"), (30, "חצי שעה"), (60, "שעה"), (120, "שעתיים"), (1440, "יום")]
 
     enum Page: String, CaseIterable, Hashable {
-        case bell = "תזכורות", hours = "שעות הוראה", intro = "מחיר מפגש ראשון", live = "ספירה לאחור חיה", link = "חיבור אייפון ואייפד", backup = "גיבוי אוטומטי", looks = "מראה", colors = "צבעים"
+        case bell = "תזכורות", hours = "שעות הוראה", intro = "מחיר מפגש ראשון", live = "ספירה לאחור חיה", link = "חיבור אייפון ואייפד", backup = "גיבוי", looks = "מראה", colors = "צבעים"
         var icon: String { switch self { case .bell: "bell.badge.fill"; case .hours: "clock.fill"; case .intro: "gift.fill"; case .live: "timer"; case .link: "link"; case .backup: "externaldrive.fill"; case .looks: "paintbrush.fill"; case .colors: "paintpalette.fill" } }
         var tone: UInt32 { switch self { case .bell: 0xDE4F26; case .hours: 0x7A4BD8; case .intro: 0x0F9F8E; case .live: 0xB87800; case .link: 0x2F74E8; case .backup: 0x1389B3; case .looks: 0x6242E0; case .colors: 0xCC3D7A } }
     }
@@ -33,7 +37,7 @@ struct SettingsView: View {
             ScrollView {
                 VStack(spacing: 10) {
                     BackupCard().padding(.bottom, 4)
-                    ForEach(Page.allCases, id: \.self) { p in
+                    ForEach(Page.allCases.filter { $0 != .backup }, id: \.self) { p in
                         NavigationLink(value: p) {
                             HStack(spacing: 13) {
                                 Image(systemName: p.icon).font(.system(size: 17, weight: .semibold)).foregroundStyle(.white).frame(width: 40, height: 40).background(Color(rgb: p.tone).gradient, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -186,7 +190,10 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var backup: some View {
-        He("גיבוי אוטומטי אחרי כל שינוי").font(.he(17, .bold))
+        He("מתי לגבות").font(.he(17, .bold))
+        Choice(value: $backupLive, options: [(true, "אחרי כל שינוי"), (false, "ביציאה מהאפליקציה")])
+        Rectangle().fill(Ink.line).frame(height: 1)
+        He("לאן לגבות").font(.he(17, .bold))
         Button {
             FilePicker.folder { u in
                 guard Backup.choose(u) else { store.say("אי אפשר להשתמש בתיקייה הזו"); return }
@@ -198,6 +205,20 @@ struct SettingsView: View {
         note("בלי תיקייה, העותק נשמר רק בתוך האפליקציה ויימחק איתה. בחר ״ב-iPhone שלי״ כדי שיישאר במכשיר. שם נשמר קובץ לכל יום, ל-60 הימים האחרונים. גם אייפד מחובר נחשב גיבוי.")
         Rectangle().fill(Ink.line).frame(height: 1)
         if let u = shareFile { ShareLink(item: u) { Label("שליחת הגיבוי", systemImage: "square.and.arrow.up").font(.he(17, .medium)).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading) } }
+        Rectangle().fill(Ink.line).frame(height: 1)
+        HStack { He("היסטוריית גיבויים").font(.he(17, .bold)); Spacer(); if !copies.isEmpty { He(copies.count == 1 ? "עותק אחד" : "\(copies.count) עותקים").font(.he(14)).foregroundStyle(Ink.mute) } }
+            .onAppear { copies = Backup.copies() }.onChange(of: store.backup) { copies = Backup.copies() }
+        if copies.isEmpty { note("העותק הראשון יופיע כאן אחרי השינוי הבא.") }
+        ForEach(copies.prefix(more ? 60 : 7)) { c in
+            Button { if let d = Backup.load(c) { past = d } else { store.say("הקובץ הזה לא נקרא") } } label: {
+                HStack {
+                    VStack(alignment: .leading, spacing: 0) { He("\(Day.near(c.day, now: store.now)), \(Day.short(c.day))").font(.he(16, .medium)).foregroundStyle(Ink.text); He("\(Backup.size(c.bytes)) · \(c.outside ? "בתיקייה" : "בתוך האפליקציה")").font(.he(14)).foregroundStyle(Ink.mute) }
+                    Spacer(); He("שחזור").font(.he(15, .bold)).foregroundStyle(Ink.accent)
+                }.frame(minHeight: 48).contentShape(Rectangle())
+            }.buttonStyle(PressStyle())
+        }
+        if copies.count > 7 && !more { Button("הצג הכל") { withAnimation(.snappy) { more = true } }.font(.he(15, .bold)).foregroundStyle(Ink.accent).frame(minHeight: 44) }
+        Color.clear.frame(height: 0).restoreDialog($past) { d, replace in store.restore(d, replace) }
         note("אם האייפון לא נותן לבחור תיקייה, ״גיבוי עכשיו״ במסך ההגדרות עובד תמיד.")
     }
 
