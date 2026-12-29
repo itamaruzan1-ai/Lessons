@@ -157,7 +157,9 @@ struct Hero: View {
         .foregroundStyle(.white).padding(18).frame(maxWidth: .infinity, alignment: .leading)
         .background { Sky(hour: Double(c.hour ?? 12) + Double(c.minute ?? 0) / 60) }
         .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .shadow(color: .black.opacity(0.22), radius: 16, y: 7).rise(0)
+        // The shadow belongs to a plain shape behind, not to the moving sky
+        .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Color(rgb: 0x120B66)).shadow(color: .black.opacity(0.28), radius: 14, y: 7))
+        .rise(0)
     }
 
     @ViewBuilder private func lesson(_ l: Lesson) -> some View {

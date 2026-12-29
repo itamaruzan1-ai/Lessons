@@ -315,7 +315,7 @@ struct Sky: View {
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 30, paused: still || Store.demo)) { tl in
-            Canvas(rendersAsynchronously: true) { g, s in draw(&g, s, still || Store.demo ? 0 : tl.date.timeIntervalSinceReferenceDate) }
+            Canvas { g, s in draw(&g, s, still || Store.demo ? 0 : tl.date.timeIntervalSinceReferenceDate) }
         }.environment(\.layoutDirection, .leftToRight).accessibilityHidden(true)
     }
 
