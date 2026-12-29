@@ -237,6 +237,30 @@ final class Store: ObservableObject {
         if !keepMoney { for p in only { removePay(p.id) } }
     }
 
+    func importFile(_ d: Doc, replace: Bool) {
+        clock = max(clock, d.latest, doc.latest)
+        Backup.save(doc, name: "before-import")
+        commit(replace ? Doc.restore(d, over: doc, at: tick()) : Doc.merge(doc, d))
+    }
+
+    /// Data from the other device. Returns true if ours has something that theirs lacks.
+    func absorb(_ other: Doc) -> Bool {
+        let merged = Doc.merge(doc, other)
+        clock = max(clock, merged.latest)
+        if merged != doc.sorted() { withAnimation(.snappy) { commit(merged, share: false) } }
+        return merged != other.sorted()
+    }
+
+    func demo(_ d: Doc, now: Date) { doc = d.colored(); self.now = now }
+
+    func say(_ t: String) {
+        withAnimation(.spring(duration: 0.35)) { toast = t }
+        Task {
+            try? await Task.sleep(nanoseconds: 2_300_000_000)
+            if toast == t { withAnimation(.easeOut(duration: 0.25)) { toast = nil } }
+        }
+    }
+
     // MARK: Reading
 
     struct Week { var from = "", lessons = 0, hours = 0.0, paid = 0.0, waiting = 0.0, days = [Double](repeating: 0, count: 7) }

@@ -1,0 +1,34 @@
+# A second place to build, for when GitHub has no free Mac. Started by hand only.
+workflows:
+  lessons-ipa:
+    name: Lessons IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 40
+    environment:
+      xcode: latest
+    scripts:
+      - name: Test the data rules
+        script: |
+          mkdir -p build
+          xcrun swiftc -swift-version 5 Shared/Model.swift Shared/Day.swift Tests/main.swift -o build/tests
+          TZ=Asia/Jerusalem build/tests
+      - name: Generate project
+        script: |
+          which xcodegen || brew install --quiet xcodegen
+          xcodegen generate
+      - name: Build (unsigned)
+        script: |
+          xcodebuild -project Lessons.xcodeproj -scheme Lessons -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            MARKETING_VERSION=1.28.$PROJECT_BUILD_NUMBER CURRENT_PROJECT_VERSION=$PROJECT_BUILD_NUMBER build > build.log 2>&1 || true
+          grep -E "error:|BUILD" build.log | sort -u | head -250
+          grep -q 'BUILD SUCCEEDED' build.log
+      - name: Package IPA
+        script: |
+          APP=build/Build/Products/Release-iphoneos/Lessons.app
+          codesign --force --sign - --entitlements Widget/Widget.entitlements "$APP/PlugIns/LessonsWidget.appex"
+          codesign --force --sign - --entitlements App/App.entitlements "$APP"
+          mkdir Payload && cp -R "$APP" Payload/ && zip -qry Lessons.ipa Payload
+    artifacts:
+      - Lessons.ipa
+      - build.log

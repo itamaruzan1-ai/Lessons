@@ -184,9 +184,7 @@ struct StudentEditor: View {
                     }
                     if colors {
                         Flow(spacing: 0) { ForEach(0..<Ink.tones.count, id: \.self) { i in
-                            Button { withAnimation(.snappy) { s.tone = "\(i)" } } label: {
-                                Clay(letter: "", tone: i, size: 32).padding(4).overlay(Circle().strokeBorder(s.tone == "\(i)" ? Ink.text : .clear, lineWidth: 2)).frame(width: 44, height: 44)
-                            }.buttonStyle(PressStyle()).accessibilityLabel("צבע \(i + 1)").accessibilityAddTraits(s.tone == "\(i)" ? .isSelected : [])
+                            swatch(i)
                         } }.transition(.opacity)
                     }
                     Field(title: "כיתה", text: $s.grade)
@@ -226,6 +224,15 @@ struct StudentEditor: View {
     private func archive() {
         var x = first; x.ar.toggle()
         dismiss(); withAnimation(.snappy) { store.put(x) }; store.say(x.ar ? "\(x.name) בארכיון" : "\(x.name) חזר לרשימה")
+    }
+    private func swatch(_ i: Int) -> some View {
+        let id = String(i), on = s.tone == id
+        return Button { withAnimation(.snappy) { s.tone = id } } label: {
+            Clay(letter: "", tone: i, size: 32).padding(4)
+                .overlay(Circle().strokeBorder(on ? Ink.text : Color.clear, lineWidth: 2))
+                .frame(width: 44, height: 44)
+        }
+        .buttonStyle(PressStyle()).accessibilityLabel("צבע \(i + 1)").accessibilityAddTraits(on ? .isSelected : [])
     }
     private func head(_ t: String) -> some View { He(t).font(.he(17, .bold)).frame(maxWidth: .infinity, alignment: .leading) }
     /// The most common price of each kind
