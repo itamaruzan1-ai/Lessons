@@ -51,7 +51,7 @@ jobs:
           BIN=$(find build/Build/Products -path '*maccatalyst/LessonsShots.app/Contents/MacOS/LessonsShots')
           LESSONS_SHOTS="$PWD/shots" "$BIN" > run.log 2>&1 & P=$!
           for i in $(seq 90); do [ -f shots/done.txt ] && break; kill -0 $P 2>/dev/null || break; sleep 1; done
-          kill $P 2>/dev/null; tail -5 run.log; ls shots; zip -qr shots.zip shots
+          kill $P 2>/dev/null || true; tail -5 run.log; ls shots; zip -qr shots.zip shots
       - name: Publish
         uses: softprops/action-gh-release@v2
         with:
