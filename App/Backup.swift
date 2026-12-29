@@ -1,7 +1,45 @@
-import Foundation
+import SwiftUI
 
-/// Dated copies: one a day inside the app, and one a day in a folder that the user picked in Files.
+/// What he can count on at this moment. Only a copy outside the app counts as a real backup.
+enum BackupState: Equatable {
+    case none, done(String), behind, inside, failed
+    var color: Color { switch self { case .done: Ink.green; case .behind, .inside, .none: Ink.orange; case .failed: Ink.red } }
+    var sign: String { switch self { case .done: "checkmark"; case .failed: "xmark"; default: "exclamationmark" } }
+    var title: String {
+        switch self {
+        case .none: "עוד אין מה לגבות"
+        case .done(let w): "הכל מגובה \(w)"
+        case .behind: "יש שינויים שעוד לא גובו"
+        case .inside: "מגובה רק בתוך האפליקציה"
+        case .failed: "הגיבוי האוטומטי נכשל"
+        }
+    }
+}
+
+/// Copies after every change: one file a day inside the app, and one in a folder that the user picked in Files.
 enum Backup {
+    /// `saved` and `peer` are the time stamp of the last change that reached the folder and the other device
+    static func state(_ doc: Doc, saved: String, peer: String, failed: Bool) -> BackupState {
+        if doc.students.isEmpty && doc.lessons.isEmpty { return .none }
+        let last = String(doc.latest)
+        if saved == last { return .done("מחוץ לאפליקציה") }
+        if peer == last { return .done("במכשיר השני") }
+        if failed { return .failed }
+        return saved.isEmpty && peer.isEmpty ? .inside : .behind
+    }
+    /// A copy with everything up to this change is safe outside the app
+    static func mark(_ key: String, _ doc: Doc) {
+        UserDefaults.standard.set(String(doc.latest), forKey: key)
+        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "savedAt")
+    }
+    /// After every change. Nothing is written when nothing changed today.
+    static func auto(_ doc: Doc) {
+        let d = UserDefaults.standard, now = "\(Day.today()) \(doc.latest)"
+        guard d.string(forKey: "autoMark") != now || d.bool(forKey: "backupFailed") else { return }
+        daily(doc)
+        d.set(now, forKey: "autoMark")
+    }
+
     private static let key = "backupFolder"
     private static var inside: URL {
         var u = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("גיבויים", isDirectory: true)
@@ -12,7 +50,7 @@ enum Backup {
     }
     static func fileName(_ day: String) -> String { "lessons-\(day).json" }
 
-    /// Called when the app leaves the screen
+    /// Writes today's copy to both places
     static func daily(_ doc: Doc) {
         guard !doc.students.isEmpty || !doc.lessons.isEmpty else { return }
         let data = doc.json(), name = fileName(Day.today())
@@ -24,7 +62,7 @@ enum Backup {
         do {
             try data.write(to: folder.appendingPathComponent(name), options: .atomic)
             UserDefaults.standard.set(false, forKey: "backupFailed")
-            UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "savedAt")
+            mark("savedMark", doc)
             prune(folder, keep: 60)
         } catch { UserDefaults.standard.set(true, forKey: "backupFailed") }
     }
@@ -85,5 +123,29 @@ enum Backup {
     static func export(_ doc: Doc) -> URL? {
         let u = FileManager.default.temporaryDirectory.appendingPathComponent(fileName(Day.today()))
         do { try doc.json(pretty: true).write(to: u, options: .atomic); return u } catch { return nil }
+    }
+}
+
+/// Beside the settings button: green tick when everything is safe outside the app
+struct BackupSign: View {
+    @EnvironmentObject var store: Store
+    @EnvironmentObject var ui: UI
+    @AppStorage("savedMark") private var saved = ""
+    @AppStorage("peerMark") private var peer = ""
+    @AppStorage("backupFailed") private var failed = false
+    var wide = false
+    var body: some View {
+        let st = Backup.state(store.doc, saved: saved, peer: peer, failed: failed)
+        if st != .none {
+            Button { ui.sheet = .backup } label: {
+                if wide { HStack(spacing: 12) { icon(st).frame(width: 28); He(st.title).font(.he(14)).multilineTextAlignment(.leading); Spacer(minLength: 0) }.padding(.horizontal, 14).frame(minHeight: 44).contentShape(Rectangle()) }
+                else { icon(st).frame(width: 46, height: 46).panel(radius: 23) }
+            }.buttonStyle(PressStyle()).foregroundStyle(Ink.mute).accessibilityLabel("גיבוי: \(st.title)")
+        }
+    }
+    private func icon(_ st: BackupState) -> some View {
+        Image(systemName: "externaldrive.fill").font(.system(size: 17)).overlay(alignment: .bottomTrailing) {
+            Image(systemName: st.sign).font(.system(size: 8, weight: .black)).foregroundStyle(Ink.onAccent).frame(width: 15, height: 15).background(st.color, in: Circle()).overlay(Circle().strokeBorder(Ink.card, lineWidth: 1.5)).offset(x: 6, y: 5)
+        }.contentTransition(.symbolEffect(.replace)).animation(.snappy, value: st)
     }
 }

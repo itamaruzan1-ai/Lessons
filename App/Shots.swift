@@ -11,7 +11,7 @@ struct ShotsView: View {
         let out = ProcessInfo.processInfo.environment["LESSONS_SHOTS"] ?? NSTemporaryDirectory()
         let day = Day.today(), now = Day.date(day, "15:12")
         let store = Store.shared
-        UserDefaults.standard.set("dark", forKey: "theme"); UserDefaults.standard.set(1.0, forKey: "fs"); UserDefaults.standard.set(true, forKey: "welcomed")
+        UserDefaults.standard.set("dark", forKey: "theme"); UserDefaults.standard.set(1.0, forKey: "fs"); UserDefaults.standard.set(true, forKey: "welcomed"); UserDefaults.standard.set("", forKey: "savedMark"); UserDefaults.standard.set("", forKey: "peerMark"); UserDefaults.standard.set(false, forKey: "backupFailed")
         store.demo(sample(day), now: now)
         let phone = CGSize(width: 393, height: 852), pad = CGSize(width: 1194, height: 834)
         for t in Tab.allCases { let ui = UI(); ui.tab = t; await shot("\(out)/phone-\(t.rawValue).png", phone, RootView(ui: ui)) }
@@ -24,6 +24,7 @@ struct ShotsView: View {
         await shot("\(out)/month.png", phone, ZStack { Ink.bg; CalendarView(wide: false, full: true).environmentObject({ let u = UI(); u.tab = .cal; return u }()) }.foregroundStyle(Ink.text).environment(\.layoutDirection, .rightToLeft).preferredColorScheme(.dark))
         await shot("\(out)/welcome.png", phone, Welcome {}.environment(\.layoutDirection, .rightToLeft).preferredColorScheme(.dark))
         for (h, n) in [(6.5, "morning"), (12, "day"), (17.5, "evening"), (17.0, "evening2"), (18.25, "evening3"), (19.5, "night2"), (7.9, "morning2"), (22, "night")] { store.demo(sample(day), now: Day.date(day, Day.clock(Int(h * 60)))); let ui = UI(); await shot("\(out)/sky-\(n).png", CGSize(width: 393, height: 520), RootView(ui: ui)) }
+        UserDefaults.standard.set("0", forKey: "savedMark"); await shot("\(out)/set-backup-ok.png", phone, SettingsView(.backup).environment(\.layoutDirection, .rightToLeft).environment(\.locale, Locale(identifier: "he_IL")).preferredColorScheme(.dark))
         store.demo(sample(day), now: Day.date(day, "16:23")); await shot("\(out)/running.png", phone, RootView(ui: UI()))
         for (t, n) in [("15:34", "ring26"), ("15:44", "ring16"), ("15:56", "ring4")] { store.demo(sample(day), now: Day.date(day, t)); await shot("\(out)/\(n).png", CGSize(width: 393, height: 420), RootView(ui: UI())) }
         do { var d = sample(day); if let i = d.lessons.firstIndex(where: { $0.id == "a0" }) { d.lessons[i].ln = ""; d.lessons[i].te = "17:20"; d.lessons[i].ba = true }; store.demo(d, now: Day.date(day, "17:22")); await shot("\(out)/after.png", CGSize(width: 393, height: 1250), RootView(ui: UI())) }

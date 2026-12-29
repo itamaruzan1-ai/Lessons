@@ -87,11 +87,23 @@ final class PeerSync: NSObject, ObservableObject {
         }
     }
 
+    /// Equal only when both hold exactly the same data
+    private static func digest(_ d: Doc) -> String { SHA256.hash(data: d.json()).map { String(format: "%02x", $0) }.joined() }
+
     private func got(_ data: Data) {
-        guard let key, let box = try? AES.GCM.SealedBox(combined: data), let raw = try? AES.GCM.open(box, using: key),
-              let doc = try? Doc.read(raw) else { return }
+        guard let key, let box = try? AES.GCM.SealedBox(combined: data), let raw = try? AES.GCM.open(box, using: key) else { return }
+        // The other device says up to which change it has everything
+        if raw.starts(with: Data("ack:".utf8)) {
+            let mine = Store.shared.doc
+            if String(decoding: raw.dropFirst(4), as: UTF8.self) == PeerSync.digest(mine) { Backup.mark("peerMark", mine) }
+            return
+        }
+        guard let doc = try? Doc.read(raw) else { return }
         last = Date(); UserDefaults.standard.set(last, forKey: "pairAt")
         if Store.shared.absorb(doc) { send() }
+        let have = Data(("ack:" + PeerSync.digest(Store.shared.doc)).utf8)
+        if let s = session, !s.connectedPeers.isEmpty, let box = try? AES.GCM.seal(have, using: key).combined { try? s.send(box, toPeers: s.connectedPeers, with: .reliable) }
+        if doc.sorted() == Store.shared.doc.sorted() { Backup.mark("peerMark", Store.shared.doc) }
     }
 }
 

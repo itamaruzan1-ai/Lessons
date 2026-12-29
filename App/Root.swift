@@ -222,6 +222,7 @@ struct Rail: View {
             Spacer()
             Big(ui.addTitle, icon: "plus") { ui.add(store) }.padding(.horizontal, 4).padding(.bottom, 8)
             if peer.state != .off { PeerLine().padding(.horizontal, 14) }
+            BackupSign(wide: true)
             Button { ui.sheet = .settings } label: {
                 HStack(spacing: 12) { Image(systemName: "gearshape.fill").frame(width: 28); He("הגדרות"); Spacer() }.font(.he(17, .medium)).foregroundStyle(Ink.mute).padding(.horizontal, 14).frame(height: 50).contentShape(Rectangle())
             }.buttonStyle(PressStyle()).padding(.bottom, 12)
@@ -257,6 +258,7 @@ struct Head: View {
             if let hour { HourSign(hour: hour) }
             Spacer(minLength: 0)
             if !wide {
+                BackupSign()
                 Button { ui.sheet = .settings } label: { Image(systemName: "gearshape.fill").font(.system(size: 18)).foregroundStyle(Ink.mute).frame(width: 46, height: 46).panel(radius: 23) }.buttonStyle(PressStyle()).accessibilityLabel("הגדרות")
             }
         }.padding(.top, 16).overlay(alignment: .topLeading) { He("בס״ד").font(.he(12)).foregroundStyle(Ink.mute) }

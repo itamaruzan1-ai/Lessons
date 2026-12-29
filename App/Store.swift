@@ -74,6 +74,7 @@ final class Store: ObservableObject {
     /// Updates all that follows from the data: widgets, reminders, live countdown
     func settle() async {
         guard !Store.demo else { return }
+        Backup.auto(doc)
         glance().save()
         WidgetCenter.shared.reloadAllTimelines()
         await Reminders.shared.update(doc)

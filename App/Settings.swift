@@ -15,9 +15,10 @@ struct SettingsView: View {
     @AppStorage("backupName") private var backupName = ""
     @AppStorage("backupFailed") private var backupFailed = false
     @AppStorage("savedAt") private var savedAt = 0.0
+    @AppStorage("savedMark") private var savedMark = ""
+    @AppStorage("peerMark") private var peerMark = ""
     @State private var allowed = true
     @State private var typed = ""
-    @State private var picking = false
     @State private var shareFile: URL?
 
     private let before = [(0, "ללא"), (5, "5 דק׳"), (10, "10 דק׳"), (15, "רבע שעה"), (30, "חצי שעה"), (60, "שעה"), (120, "שעתיים"), (1440, "יום")]
@@ -71,7 +72,10 @@ struct SettingsView: View {
             return (h == 0 && z == 0 ? "כבוי" : [h > 0 ? "\(Money.shekel(h)) בבית" : nil, z > 0 ? "\(Money.shekel(z)) זום" : nil].compactMap { $0 }.joined(separator: " · "), false)
         case .live: return (liveOn ? "\(liveLead) דק׳ לפני השיעור" : "כבויה", false)
         case .link: switch peer.state { case .off: return ("לא מחובר", false); case .searching: return ("מחפש את המכשיר השני", false); case .connected(let n): return ("מחובר ל\(n)", false) }
-        case .backup: return backupFailed ? ("הגיבוי האחרון נכשל", true) : savedAt == 0 ? ("עוד לא נשמר גיבוי", true) : ("גיבוי אחרון \(Day.short(Day.key(Date(timeIntervalSince1970: savedAt))))", Date().timeIntervalSince1970 - savedAt > 14 * 86400)
+        case .backup:
+            let st = Backup.state(store.doc, saved: savedMark, peer: peerMark, failed: backupFailed)
+            if case .done = st { return (st.title, false) }
+            return (st.title, st != .none)
         case .looks: return (theme == "light" ? "בהיר" : theme == "auto" ? "אוטומטי" : "כהה", false)
         case .colors: return ("בווידג׳טים", false)
         }
@@ -187,23 +191,37 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var backup: some View {
-        Big("שמור גיבוי לקבצים", icon: "square.and.arrow.down") {
-            guard let u = Backup.export(store.doc) else { store.say("יצירת הקובץ נכשלה"); return }
-            FilePicker.save(u) { _ in savedAt = Date().timeIntervalSince1970; store.say("הגיבוי נשמר") }
+        let st = Backup.state(store.doc, saved: savedMark, peer: peerMark, failed: backupFailed)
+        HStack(spacing: 12) {
+            Image(systemName: st.sign).font(.system(size: 17, weight: .black)).foregroundStyle(Ink.onAccent).frame(width: 40, height: 40).background(st.color, in: Circle())
+            VStack(alignment: .leading, spacing: 0) {
+                He(st.title).font(.he(18, .bold)).fixedSize(horizontal: false, vertical: true)
+                if savedAt > 0 { let t = Date(timeIntervalSince1970: savedAt); He("לאחרונה: \(Day.near(Day.key(t))) \(Day.short(Day.key(t))) ב-\(Day.time(t))").font(.he(14)).foregroundStyle(Ink.mute) }
+            }
         }
-        note(savedAt == 0 ? "עוד לא נשמר גיבוי מחוץ לאפליקציה. בחר ״ב-iPhone שלי״ כדי שיישאר במכשיר." : "גיבוי אחרון: \(Day.full(Day.key(Date(timeIntervalSince1970: savedAt)))). אחרי שבועיים בלי גיבוי תופיע תזכורת במסך היום.")
+        if case .inside = st { note("העותק שבתוך האפליקציה יימחק אם תמחק אותה. בחר תיקייה, וכל שינוי יישמר בה לבד.") }
+        Rectangle().fill(Ink.line).frame(height: 1)
+        He("גיבוי אוטומטי אחרי כל שינוי").font(.he(17, .bold))
+        Button {
+            FilePicker.folder { u in
+                guard Backup.choose(u) else { store.say("אי אפשר להשתמש בתיקייה הזו"); return }
+                Backup.daily(store.doc)
+                store.say(UserDefaults.standard.bool(forKey: "backupFailed") ? "אי אפשר לכתוב לתיקייה הזו" : "הגיבוי האוטומטי פועל")
+            }
+        } label: {
+            HStack { Image(systemName: "folder.fill").foregroundStyle(Ink.accent); He(backupName.isEmpty ? "בחירת תיקייה" : backupName).font(.he(17, .medium)).foregroundStyle(Ink.text); Spacer(); He(backupName.isEmpty ? "בחירה" : "החלפה").font(.he(16, .bold)) }.frame(minHeight: 44).contentShape(Rectangle())
+        }.buttonStyle(PressStyle())
+        note("בחר ״ב-iPhone שלי״ כדי שיישאר במכשיר. שם נשמר קובץ לכל יום, ל-60 הימים האחרונים. גם אייפד מחובר נחשב גיבוי.")
+        Rectangle().fill(Ink.line).frame(height: 1)
+        Big("שמור גיבוי עכשיו", icon: "square.and.arrow.down") {
+            let d = store.doc
+            guard let u = Backup.export(d) else { store.say("יצירת הקובץ נכשלה"); return }
+            FilePicker.save(u) { _ in Backup.mark("savedMark", d); store.say("הגיבוי נשמר") }
+        }
         if let u = shareFile { ShareLink(item: u) { Label("שליחת הגיבוי", systemImage: "square.and.arrow.up").font(.he(17, .medium)).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading) } }
         Rectangle().fill(Ink.line).frame(height: 1)
         ImportButton { Label("טעינת גיבוי (גם מהאתר)", systemImage: "tray.and.arrow.down").font(.he(17, .medium)).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading) }
-        Rectangle().fill(Ink.line).frame(height: 1)
-        Button { picking = true } label: {
-            HStack { VStack(alignment: .leading, spacing: 1) { He("גיבוי יומי אוטומטי לתיקייה").font(.he(17, .medium)).foregroundStyle(Ink.text); He(backupName.isEmpty ? "לא חובה" : backupName).font(.he(14)).foregroundStyle(Ink.mute) }; Spacer(); He(backupName.isEmpty ? "בחירה" : "החלפה").font(.he(16, .bold)) }.contentShape(Rectangle())
-        }.fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { r in
-            guard case .success(let u) = r else { return }
-            if Backup.choose(u) { Backup.daily(store.doc); store.say(backupFailed ? "אי אפשר לכתוב לתיקייה הזו" : "הגיבוי נשמר") } else { store.say("אי אפשר להשתמש בתיקייה הזו") }
-        }
-        if backupFailed { Label("הגיבוי האוטומטי נכשל. בחר תיקייה מחדש", systemImage: "exclamationmark.triangle.fill").font(.he(15, .bold)).foregroundStyle(Ink.red) }
-        note("אם האייפון לא נותן לבחור תיקייה, השתמש בכפתור הגיבוי למעלה.")
+        note("אם האייפון לא נותן לבחור תיקייה, ״שמור גיבוי עכשיו״ עובד תמיד.")
     }
 
     private func row<C: View>(_ t: String, @ViewBuilder _ c: () -> C) -> some View { HStack { He(t).font(.he(17)); Spacer(); c() }.frame(minHeight: 40) }
