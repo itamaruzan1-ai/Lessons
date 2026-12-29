@@ -99,7 +99,7 @@ struct PaymentSheet: View {
             }.padding(.horizontal, 20).padding(.bottom, 20)
         }
         .scrollDismissesKeyboard(.immediately)
-        .modifier(Pinned(title: "ממי התקבל התשלום?", sub: "", close: { dismiss() }) { EmptyView() })
+        .modifier(Pinned(title: "ממי התקבל התשלום?", sub: "", close: { dismiss() }) { Color.clear.frame(height: 1) })
     }
     private func who(_ x: Student, _ side: String) -> some View {
         Button {
@@ -244,7 +244,7 @@ struct WrapSheet: View {
         .modifier(Pinned(title: "סיכום השיעור", sub: "\(store.name(l)) · \(Day.near(l.date, now: store.now))", close: { dismiss() }) {
             HStack(spacing: 10) {
                 Big("שמור", icon: "checkmark", tint: store.covered(first) ? Ink.accent : Ink.card2, on: store.covered(first) ? Ink.onAccent : Ink.text) { save(); dismiss() }
-                if !store.covered(first) { Big("שמור ורשום תשלום", icon: "shekelsign") { save(); ui.sheet = .pay(l.id) } }
+                if !store.covered(first) { Big("רישום תשלום", icon: "shekelsign") { save(); ui.sheet = .pay(l.id) } }
             }
         })
     }

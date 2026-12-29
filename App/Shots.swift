@@ -29,7 +29,7 @@ struct ShotsView: View {
         store.demo(sample(day), now: Day.date(day, "16:23")); await shot("\(out)/running.png", phone, RootView(ui: UI()))
         for (t, n) in [("15:34", "ring26"), ("15:44", "ring16"), ("15:56", "ring4")] { store.demo(sample(day), now: Day.date(day, t)); await shot("\(out)/\(n).png", CGSize(width: 393, height: 420), RootView(ui: UI())) }
         do { var d = sample(day); if let i = d.lessons.firstIndex(where: { $0.id == "a0" }) { d.lessons[i].ln = ""; d.lessons[i].te = "17:20"; d.lessons[i].ba = true }; store.demo(d, now: Day.date(day, "17:22")); await shot("\(out)/after.png", CGSize(width: 393, height: 1250), RootView(ui: UI())) }
-        await shot("\(out)/week.png", CGSize(width: 393, height: 900), VStack { WeekCard(open: 1); WeekCard(open: 1, shown: true) }.environmentObject(UI()).padding(16).frame(maxHeight: .infinity, alignment: .top).background(Ink.bg).foregroundStyle(Ink.text).environment(\.layoutDirection, .rightToLeft).environment(\.locale, Locale(identifier: "he_IL")))
+        await shot("\(out)/week.png", CGSize(width: 393, height: 900), VStack { WeekCard(open: 0); WeekCard(open: 2, shown: true) }.environmentObject(UI()).padding(16).frame(maxHeight: .infinity, alignment: .top).background(Ink.bg).foregroundStyle(Ink.text).environment(\.layoutDirection, .rightToLeft).environment(\.locale, Locale(identifier: "he_IL")))
         store.demo(Doc(), now: Day.date(day, "12:00")); for t in Tab.allCases { let ui = UI(); ui.tab = t; await shot("\(out)/empty-\(t.rawValue).png", phone, RootView(ui: ui)) }
         store.demo(sample(day), now: now)
         await shot("\(out)/paid.png", phone, Celebration(text: "שולם!", sub: "דניאל · ₪130").environment(\.layoutDirection, .rightToLeft).preferredColorScheme(.dark))
