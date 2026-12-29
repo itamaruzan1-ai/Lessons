@@ -220,9 +220,12 @@ struct Celebration: View {
                     Canvas { g, size in
                         let t = tl.date.timeIntervalSince(t0)
                         for i in 0..<46 {
-                            let a = Double(i) * 2.399, v = 190 + Double((i * 53) % 190)
-                            let x = size.width / 2 + cos(a) * v * min(t, 2.2) * 0.85
-                            let y = size.height / 2 - 40 + sin(a) * v * t * 0.8 + 330 * t * t
+                            let a: Double = Double(i) * 2.399
+                            let v: Double = 190 + Double((i * 53) % 190)
+                            let spread: Double = cos(a) * v * min(t, 2.2) * 0.85
+                            let fall: Double = sin(a) * v * t * 0.8 + 330 * t * t
+                            let x: CGFloat = size.width / 2 + CGFloat(spread)
+                            let y: CGFloat = size.height / 2 - 40 + CGFloat(fall)
                             var c = g
                             c.opacity = max(0, 1 - t / 1.6)
                             c.translateBy(x: x, y: y); c.rotate(by: .radians(t * (3 + Double(i % 5)) + a))
@@ -281,9 +284,11 @@ struct Sky: View {
         let c = CGPoint(x: s.width * 0.14, y: 44)
         if night {
             for i in 0..<38 {
-                let x = Double((i * 97) % 101) / 101 * s.width, y = Double((i * 61) % 89) / 89 * s.height * 0.8
-                let r = 0.7 + Double(i % 3) * 0.5
-                g.fill(Path(ellipseIn: CGRect(x: x, y: y, width: r * 2, height: r * 2)), with: .color(.white.opacity(0.35 + 0.35 * sin(t * 1.3 + Double(i)))))
+                let x: CGFloat = CGFloat((i * 97) % 101) / 101 * s.width
+                let y: CGFloat = CGFloat((i * 61) % 89) / 89 * s.height * 0.8
+                let r: CGFloat = 0.7 + CGFloat(i % 3) * 0.5
+                let glow: Double = 0.35 + 0.35 * sin(t * 1.3 + Double(i))
+                g.fill(Path(ellipseIn: CGRect(x: x, y: y, width: r * 2, height: r * 2)), with: .color(.white.opacity(glow)))
             }
             g.fill(Path(ellipseIn: CGRect(x: c.x - 34, y: c.y - 34, width: 68, height: 68)), with: .color(.white.opacity(0.08)))
             var moon = g
@@ -291,13 +296,17 @@ struct Sky: View {
             moon.fill(Path(ellipseIn: CGRect(x: c.x - 20, y: c.y - 20, width: 40, height: 40)), with: .color(Color(rgb: 0xFFF3CF)))
         } else {
             for i in 0..<3 {
-                let r = 26 + Double(i) * 15 + sin(t * 0.8 + Double(i)) * 3
+                let pulse: Double = sin(t * 0.8 + Double(i)) * 3
+                let r: CGFloat = CGFloat(26 + Double(i) * 15 + pulse)
                 g.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)), with: .color(Color(rgb: 0xFFE08A).opacity(0.16)))
             }
             g.fill(Path(ellipseIn: CGRect(x: c.x - 20, y: c.y - 20, width: 40, height: 40)), with: .color(Color(rgb: 0xFFD75E)))
             for i in 0..<3 {
-                let w = s.width + 160, x = (t * (5 + Double(i) * 3) + Double(i) * w / 2.6 + 60).truncatingRemainder(dividingBy: w) - 100
-                let y = 20 + Double(i) * 32
+                let w: Double = Double(s.width) + 160
+                let speed: Double = 5 + Double(i) * 3
+                let along: Double = t * speed + Double(i) * w / 2.6 + 60
+                let x: CGFloat = CGFloat(along.truncatingRemainder(dividingBy: w) - 100)
+                let y: CGFloat = 20 + CGFloat(i) * 32
                 var p = Path()
                 p.addEllipse(in: CGRect(x: x, y: y + 8, width: 40, height: 20)); p.addEllipse(in: CGRect(x: x + 18, y: y, width: 38, height: 28)); p.addEllipse(in: CGRect(x: x + 42, y: y + 9, width: 38, height: 19))
                 g.fill(p, with: .color(.white.opacity(0.17)))
