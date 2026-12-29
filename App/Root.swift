@@ -2,8 +2,8 @@ import SwiftUI
 
 enum Tab: Int, CaseIterable {
     case home, cal, pay, stu
-    var title: String { ["היום", "לוח", "תשלומים", "תלמידים"][rawValue] }
-    var icon: String { ["sun.max.fill", "calendar", "shekelsign.circle.fill", "person.2.fill"][rawValue] }
+    var title: String { ["בית", "לוח", "תשלומים", "תלמידים"][rawValue] }
+    var icon: String { ["house.fill", "calendar", "shekelsign.circle.fill", "person.2.fill"][rawValue] }
 }
 enum Sheet: Identifiable, Hashable {
     case lesson(String), new(String), newPaid, repeatLesson(String), pay(String), settle(String), payment(String), fixPay(String), wrap(String), student(String), newStudent(String), stats(String), settings, backup
