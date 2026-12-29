@@ -271,14 +271,14 @@ struct Sky: View {
     private struct Look { var sky: String, body: String, size: Double, tint: Color, glow: Color, night = false }
     private var look: Look {
         switch hour {
-        case 5..<8: return Look(sky: "sky-morning", body: "sun-low", size: 62, tint: Color(rgb: 0xFFDCE8), glow: Color(rgb: 0xFFC27A))
-        case 8..<16.5: return Look(sky: "sky-day", body: "sun", size: 82, tint: .white, glow: Color(rgb: 0xFFE27A))
-        case 16.5..<19: return Look(sky: "sky-evening", body: "sun-low", size: 62, tint: Color(rgb: 0xFFB0CC), glow: Color(rgb: 0xFF8A4D))
-        default: return Look(sky: "sky-night", body: "moon", size: 56, tint: Color(rgb: 0x9C92E0), glow: Color(rgb: 0xFFE9B0), night: true)
+        case 5..<8: return Look(sky: "sky-morning", body: "sun-low", size: 54, tint: Color(rgb: 0xFFDCE8), glow: Color(rgb: 0xFFC27A))
+        case 8..<16.5: return Look(sky: "sky-day", body: "sun", size: 70, tint: .white, glow: Color(rgb: 0xFFE27A))
+        case 16.5..<19: return Look(sky: "sky-evening", body: "sun-low", size: 54, tint: Color(rgb: 0xFFB0CC), glow: Color(rgb: 0xFF8A4D))
+        default: return Look(sky: "sky-night", body: "moon", size: 50, tint: Color(rgb: 0x9C92E0), glow: Color(rgb: 0xFFE9B0), night: true)
         }
     }
     /// name, width, height on the card, seconds for one crossing, starting point
-    private static let clouds: [(String, Double, Double, Double, Double)] = [("cloud-3", 62, 16, 95, 0.62), ("cloud-2", 92, 58, 130, 0.93), ("cloud-1", 126, 34, 170, 0.36)]
+    private static let clouds: [(String, Double, Double, Double, Double)] = [("cloud-3", 58, 72, 95, 0.52), ("cloud-2", 84, 62, 130, 0.86), ("cloud-1", 118, 30, 170, 0.5)]
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 30, paused: still || Store.demo)) { tl in
@@ -300,24 +300,28 @@ struct Sky: View {
             }
         }
         let float: Double = k.night ? sin(t * 0.5) * 3 : 0
-        let c = CGPoint(x: 58, y: 52 + float)
+        let c = CGPoint(x: 56, y: 46 + float)
         let halo: Double = k.size * (0.95 + 0.07 * sin(t * 0.8))
         g.fill(Path(ellipseIn: CGRect(x: c.x - halo, y: c.y - halo, width: halo * 2, height: halo * 2)),
                with: .radialGradient(Gradient(colors: [k.glow.opacity(0.5), k.glow.opacity(0)]), center: c, startRadius: 0, endRadius: halo))
-        var b = g
-        b.translateBy(x: c.x, y: c.y)
-        if k.body == "sun" { b.rotate(by: .degrees(t.truncatingRemainder(dividingBy: 120) * 3)) }
-        paint(&b, k.body, width: k.size, at: .zero)
         // Clouds fade out before they reach the words on the right
         let from: Double = -90, to: Double = Double(s.width) * 0.66
-        for (name, w, y, time, begin) in Sky.clouds {
+        // The big one passes behind the sun, the small ones in front of it
+        for (name, w, y, time, begin) in Sky.clouds.reversed() {
             let part: Double = (t / time + begin).truncatingRemainder(dividingBy: 1)
             let x: Double = from + (to - from) * part
             var one = g
             one.opacity = min(1, max(0, (1 - part) / 0.3))
             one.addFilter(.colorMultiply(k.tint))
             paint(&one, name, width: w, at: CGPoint(x: x, y: y + sin(t * 0.35 + begin * 9) * 2))
+            if name == "cloud-1" { body(g, k, c, t) }
         }
+    }
+    private func body(_ g: GraphicsContext, _ k: Look, _ c: CGPoint, _ t: Double) {
+        var b = g
+        b.translateBy(x: c.x, y: c.y)
+        if k.body == "sun" { b.rotate(by: .degrees(t.truncatingRemainder(dividingBy: 120) * 3)) }
+        paint(&b, k.body, width: k.size, at: .zero)
     }
     private func paint(_ g: inout GraphicsContext, _ name: String, width: Double, at p: CGPoint) {
         let i = g.resolve(Image(name)), h = width * i.size.height / i.size.width

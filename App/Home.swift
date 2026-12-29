@@ -189,7 +189,7 @@ struct Hero: View {
                     }
                 }.accessibilityElement(children: .ignore).accessibilityLabel(running ? "נגמר בעוד \(Day.span(toGo))" : "בעוד \(Day.span(toGo))")
             }.contentShape(Rectangle())
-        }.buttonStyle(PressStyle()).padding(.top, running ? 14 : 34)
+        }.buttonStyle(PressStyle()).padding(.top, running ? 30 : 40)
         HStack(spacing: 9) {
             if l.isZoom, let z = s?.zl, !z.isEmpty, let u = URL(string: z) { pill("פתח זום", "video.fill", u) }
             if let u = Phone.whatsapp(s?.anyPhone ?? "") { pill("וואטסאפ", "message.fill", u) }
