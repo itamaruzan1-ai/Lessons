@@ -12,7 +12,12 @@ jobs:
     steps:
       - run: echo ok
   build:
-    runs-on: macos-15
+    # GitHub may be short of one kind of Mac: ask for all of them, any one is enough
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-15, macos-26, macos-15-intel]
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
