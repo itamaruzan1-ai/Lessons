@@ -157,7 +157,7 @@ struct LessonRow: View {
         if showDate { p.append(l.hours) }
         p.append(l.isZoom ? "זום" : "בבית")
         if l.fm && !l.cx { p.append("מפגש ראשון") }
-        if l.cx { p.append("בוטל") } else if l.length != 60 { p.append(Day.long(l.length)) }
+        if l.cx { p.append("בוטל") } else if l.taught != 60 { p.append(Day.long(l.taught)) }
         if l.paid && !l.cx && !l.method.isEmpty { p.append(l.method) }
         return p.joined(separator: " · ")
     }
@@ -184,13 +184,13 @@ struct LessonRow: View {
             }.buttonStyle(PressStyle())
             if st == .unpaid {
                 Button { ui.sheet = .pay(l.id) } label: {
-                    He(store.doc.cost(l) > 0 ? "שולם? \(Money.shekel(store.doc.cost(l)))" : "שולם?").font(.he(15, .bold)).lineLimit(1)
+                    He(store.due(l) > 0 ? (store.received(l) > 0 ? "נשאר \(Money.shekel(store.due(l)))" : "שולם? \(Money.shekel(store.due(l)))") : "שולם?").font(.he(15, .bold)).lineLimit(1)
                         .padding(.horizontal, 13).frame(minHeight: 44).background(Ink.coral.opacity(0.17), in: Capsule()).foregroundStyle(Ink.coral)
                 }.buttonStyle(PressStyle()).accessibilityLabel("סימון כשולם")
             } else if st == .paid {
                 HStack(spacing: 4) {
                     Image(systemName: "checkmark.circle.fill")
-                    if let a = Money.value(l.amount) { He(Money.shekel(a)) }
+                    if store.received(l) > 0 { He(Money.shekel(store.received(l))) }
                 }.font(.he(15, .bold)).foregroundStyle(Ink.green).accessibilityLabel("שולם")
             }
         }
@@ -201,7 +201,7 @@ struct LessonRow: View {
             Button { ui.sheet = .lesson(l.id) } label: { Label("עריכה", systemImage: "pencil") }
             Button { ui.sheet = .repeatLesson(l.id) } label: { Label("קביעת שיעור דומה", systemImage: "plus.square.on.square") }
             if let u = Phone.whatsapp(store.doc.student(l.sid)?.anyPhone ?? "") { Link(destination: u) { Label("וואטסאפ", systemImage: "message") } }
-            if st == .unpaid || st == .soon { Button { ui.sheet = .pay(l.id) } label: { Label("סימון כשולם", systemImage: "checkmark.circle") } }
+            if st == .unpaid || st == .soon { Button { ui.sheet = .pay(l.id) } label: { Label("רישום תשלום", systemImage: "checkmark.circle") } }
         }
     }
 }

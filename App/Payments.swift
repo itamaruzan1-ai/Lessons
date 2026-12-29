@@ -10,7 +10,7 @@ struct PaymentsView: View {
 
     var body: some View {
         let wait = store.unpaid
-        let paid = store.ordered.filter { $0.paid && !$0.cx }.reversed() as [Lesson]
+        let paid = entries
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Head(title: "תשלומים", wide: wide)
@@ -20,29 +20,47 @@ struct PaymentsView: View {
         }.scrollIndicators(.hidden)
     }
 
-    @ViewBuilder private func list(_ wait: [Lesson], _ paid: [Lesson]) -> some View {
+    @ViewBuilder private func list(_ wait: [Lesson], _ paid: [Entry]) -> some View {
         Choice(value: $done, options: [(false, "ממתינים"), (true, "שולמו")])
         if !done {
             if wait.isEmpty { Empty(art: "empty-payments", title: "הכל שולם", text: "אין שיעורים שממתינים לתשלום") }
             else {
-                let sum = wait.reduce(0) { $0 + store.doc.cost($1) }
+                let sum = wait.reduce(0) { $0 + store.due($1) }
                 Banner(title: "ממתין לתשלום", value: Money.shekel(sum), sub: wait.count == 1 ? "שיעור אחד" : "\(wait.count) שיעורים, \(Set(wait.map(\.sid)).count) תלמידים", art: "wallet-waiting", fill: Ink.sunset).rise(0)
                 ForEach(Array(debts(wait).enumerated()), id: \.element.id) { i, d in DebtCard(d: d, open: open == d.id) { withAnimation(.snappy(duration: 0.3)) { open = open == d.id ? "" : d.id } }.rise(i).transition(.move(edge: .leading).combined(with: .opacity)) }
             }
         } else if paid.isEmpty { Empty(icon: "tray", title: "עוד אין תשלומים", text: "שיעור שתסמן כשולם יופיע כאן") }
         else {
-            Banner(title: "שולם עד היום", value: "\(paid.count) שיעורים", sub: "לחיצה על תלמיד מציגה את כל התשלומים שלו", art: "paid").rise(0)
+            Banner(title: "שולם עד היום", value: Money.shekel(paid.reduce(0) { $0 + ($1.sum ?? 0) }), sub: "\(paid.count) תשלומים. " + "לחיצה על תלמיד מציגה את כל התשלומים שלו", art: "paid").rise(0)
             ledger(paid)
         }
     }
 
+    /// Every sum that came in: payments, and lessons that were marked as paid before there were payments
+    private struct Entry: Identifiable { var id: String, sid: String, date: String, sum: Double?, line: String, sheet: Sheet }
+    private var entries: [Entry] {
+        let days = Dictionary(store.doc.lessons.map { ($0.id, Day.short($0.date)) }, uniquingKeysWith: { a, _ in a })
+        var a = store.doc.lessons.filter { $0.paid && !$0.cx }.map { l in
+            Entry(id: l.id, sid: l.sid, date: l.date, sum: Money.value(l.amount), line: [l.hours, l.method].filter { !$0.isEmpty }.joined(separator: " · "), sheet: .fixPay(l.id))
+        }
+        for p in store.doc.pays {
+            let parts = store.book.parts[p.id] ?? [], given = parts.reduce(0) { $0 + $1.sum }
+            var t = [String]()
+            if !parts.isEmpty { t.append((parts.count == 1 ? "על השיעור של " : "על ") + parts.map { days[$0.lesson] ?? "" }.joined(separator: ", ")) }
+            if p.amount - given > 0.005 { t.append("\(Money.shekel(Doc.cents(p.amount - given))) ביתרה") }
+            if !p.method.isEmpty { t.append(p.method) }
+            a.append(Entry(id: p.id, sid: p.sid, date: p.date, sum: p.amount, line: t.joined(separator: " · "), sheet: .payment(p.id)))
+        }
+        return a.sorted { ($0.date, $0.id) > ($1.date, $1.id) }
+    }
+
     /// The largest debt first
     private func debts(_ wait: [Lesson]) -> [Debt] {
-        Dictionary(grouping: wait, by: \.sid).map { Debt(id: $0.key, lessons: $0.value, sum: $0.value.reduce(0) { $0 + store.doc.cost($1) }) }
+        Dictionary(grouping: wait, by: \.sid).map { Debt(id: $0.key, lessons: $0.value, sum: $0.value.reduce(0) { $0 + store.due($1) }) }
             .sorted { ($0.sum, $1.id) > ($1.sum, $0.id) }
     }
 
-    @ViewBuilder private func ledger(_ paid: [Lesson]) -> some View {
+    @ViewBuilder private func ledger(_ paid: [Entry]) -> some View {
         let groups = Dictionary(grouping: paid, by: \.sid).sorted { nameOf($0.key).localizedCompare(nameOf($1.key)) == .orderedAscending }
         ForEach(groups, id: \.key) { id, a in
             let on = open == id
@@ -53,20 +71,21 @@ struct PaymentsView: View {
                             Avatar(id: id)
                             VStack(alignment: .leading, spacing: 0) { He(nameOf(id)).font(.he(18, .bold)); He(a.count == 1 ? "תשלום אחד" : "\(a.count) תשלומים").font(.he(14)).foregroundStyle(Ink.mute) }
                             Spacer()
-                            Total(lessons: a)
+                            He(Money.shekel(a.reduce(0) { $0 + ($1.sum ?? 0) })).font(.he(18, .bold)).foregroundStyle(Ink.accent)
                             Image(systemName: "chevron.down").font(.system(size: 13, weight: .bold)).foregroundStyle(Ink.mute).rotationEffect(.degrees(on ? 180 : 0))
                         }.padding(14).contentShape(Rectangle())
                     }.buttonStyle(PressStyle())
                     if on {
-                        ForEach(a) { l in
+                        ForEach(a) { x in
                             Rectangle().fill(Ink.line).frame(height: 1)
-                            Button { ui.sheet = .lesson(l.id) } label: {
-                                HStack {
-                                    VStack(alignment: .leading, spacing: 0) { He("\(Day.full(l.date)).\(String(l.date.prefix(4)))").font(.he(16, .medium)); He("\(l.hours)\(l.method.isEmpty ? "" : " · " + l.method)").font(.he(14)).foregroundStyle(Ink.mute) }
-                                    Spacer()
-                                    He(Money.value(l.amount).map(Money.shekel) ?? "ללא סכום").font(.he(16, .bold)).foregroundStyle(Ink.accent)
+                            Button { ui.sheet = x.sheet } label: {
+                                HStack(spacing: 10) {
+                                    VStack(alignment: .leading, spacing: 0) { He("\(Day.full(x.date)).\(String(x.date.prefix(4)))").font(.he(16, .medium)); He(x.line).font(.he(14)).foregroundStyle(Ink.mute).lineLimit(2) }
+                                    Spacer(minLength: 4)
+                                    He(x.sum.map(Money.shekel) ?? "ללא סכום").font(.he(16, .bold)).foregroundStyle(Ink.accent)
+                                    Image(systemName: "pencil").font(.system(size: 13, weight: .bold)).foregroundStyle(Ink.mute)
                                 }.padding(.horizontal, 16).padding(.vertical, 10).contentShape(Rectangle())
-                            }.buttonStyle(PressStyle())
+                            }.buttonStyle(PressStyle()).accessibilityHint("תיקון או ביטול התשלום")
                         }
                     }
                 }
@@ -76,15 +95,15 @@ struct PaymentsView: View {
     private func nameOf(_ id: String) -> String { store.doc.student(id)?.name ?? "תלמיד נמחק" }
 
     private struct Bar: Identifiable { var id: String, label: String, sum: Double }
-    private func bars(_ paid: [Lesson]) -> [Bar] {
+    private func bars() -> [Bar] {
         let base = Day.date(String(store.today.prefix(7)) + "-01", "12:00")
         return (0..<6).reversed().map { back in
             let k = String(Day.key(Day.cal.date(byAdding: .month, value: -back, to: base)!).prefix(7))
-            return Bar(id: k, label: String(Day.months[(Int(k.suffix(2)) ?? 1) - 1].prefix(3)), sum: paid.filter { $0.date.hasPrefix(k) }.compactMap { Money.value($0.amount) }.reduce(0, +))
+            return Bar(id: k, label: String(Day.months[(Int(k.suffix(2)) ?? 1) - 1].prefix(3)), sum: store.doc.lessons.filter { $0.date.hasPrefix(k) }.reduce(0) { $0 + store.received($1) })
         }
     }
-    private func chart(_ paid: [Lesson]) -> some View {
-        let b = bars(paid), this = b.last?.sum ?? 0
+    private func chart(_ paid: [Entry]) -> some View {
+        let b = bars(), this = b.last?.sum ?? 0
         return Card {
             VStack(alignment: .leading, spacing: 10) {
                 VStack(alignment: .leading, spacing: 0) {
@@ -124,6 +143,8 @@ struct DebtCard: View {
                             He(name).font(.he(18, .bold)).lineLimit(1)
                             He(d.lessons.count == 1 ? "\(Day.full(d.lessons[0].date))" : "\(d.lessons.count) שיעורים, מ-\(Day.short(d.lessons[0].date))").font(.he(14)).foregroundStyle(Ink.mute)
                             He(age).font(.he(14, .medium)).foregroundStyle(Ink.mute)
+                            let part = Doc.cents(d.lessons.reduce(0) { $0 + store.received($1) })
+                            if part > 0 { He("כבר שולמו \(Money.shekel(part))").font(.he(14, .medium)).foregroundStyle(Ink.green) }
                         }
                         Spacer(minLength: 4)
                         He(d.sum > 0 ? Money.shekel(d.sum) : "ללא מחיר").font(.he(d.sum > 0 ? 22 : 15, .black)).foregroundStyle(d.sum > 0 ? Ink.coral : Ink.mute).contentTransition(.numericText())
@@ -132,7 +153,7 @@ struct DebtCard: View {
                 }.buttonStyle(PressStyle())
                 if open { VStack(spacing: 0) { ForEach(d.lessons) { l in Rectangle().fill(Ink.line).frame(height: 1); LessonRow(l: l, showDate: true, named: false) } } }
                 HStack(spacing: 9) {
-                    Button { ui.sheet = d.lessons.count == 1 || s == nil ? .pay(d.lessons[0].id) : .settle(d.id) } label: { label(d.lessons.count == 1 ? "סמן כשולם" : "סמן הכל כשולם", "checkmark").modifier(TealPill(radius: 14)) }.buttonStyle(PressStyle())
+                    Button { ui.sheet = .settle(d.id) } label: { label("רישום תשלום", "checkmark").modifier(TealPill(radius: 14)) }.buttonStyle(PressStyle())
                     if let s { remind(s) }
                 }
             }
@@ -162,42 +183,6 @@ struct DebtCard: View {
     }
 }
 
-struct SettleSheet: View {
-    @EnvironmentObject var store: Store
-    @Environment(\.dismiss) private var dismiss
-    let s: Student
-    @State private var method = ""
-    var body: some View {
-        let a = store.unpaid.filter { $0.sid == s.id }, sum = a.reduce(0) { $0 + store.doc.cost($1) }, blank = a.filter { store.doc.cost($0) == 0 }.count
-        ScrollView {
-            VStack(spacing: 18) {
-                Avatar(id: s.id, size: 64)
-                VStack(spacing: 0) { He(s.name).font(.he(23, .black)); He(Money.shekel(sum)).font(.he(40, .black)).foregroundStyle(Ink.green) }
-                Card { VStack(spacing: 9) { ForEach(a) { l in HStack { He("\(Day.full(l.date)) · \(l.hours)").font(.he(15)); Spacer(); He(store.doc.cost(l) > 0 ? Money.shekel(store.doc.cost(l)) : "ללא מחיר").font(.he(16, .bold)) } } } }
-                if blank > 0 { He(blank == 1 ? "שיעור אחד יסומן כשולם בלי סכום" : "\(blank) שיעורים יסומנו כשולמו בלי סכום").font(.he(14)).foregroundStyle(Ink.orange) }
-                VStack(spacing: 8) { Label2("אופן תשלום"); MethodChips(method: $method) }
-                Big(a.count == 1 ? "סמן כשולם" : "סמן \(a.count) שיעורים כשולמו", icon: "checkmark", tint: Ink.green) {
-                    dismiss()
-                    withAnimation(.snappy) { store.payAll(a.map(\.id), method: method) }
-                    store.cheer(s.name, sum)
-                }.disabled(a.isEmpty)
-                He("שילם סכום אחר? פתח את הרשימה בכרטיס שלו וסמן כל שיעור בנפרד.").font(.he(14)).foregroundStyle(Ink.mute).multilineTextAlignment(.center)
-            }.padding(22).padding(.top, 10)
-        }.presentationDragIndicator(.visible)
-    }
-}
-
-struct Total: View {
-    let lessons: [Lesson]
-    var body: some View {
-        let missing = lessons.filter { Money.value($0.amount) == nil }.count
-        VStack(alignment: .trailing, spacing: 0) {
-            He(Money.shekel(lessons.compactMap { Money.value($0.amount) }.reduce(0, +))).font(.he(18, .bold)).foregroundStyle(Ink.accent)
-            if missing > 0 { He("\(missing) ללא סכום").font(.he(12)).foregroundStyle(Ink.mute) }
-        }
-    }
-}
-
 let payMethods = ["ביט", "מזומן", "פייבוקס", "העברה בנקאית", "צ׳ק", "אחר"]
 
 struct MethodChips: View {
@@ -211,40 +196,5 @@ struct MethodChips: View {
                 }.buttonStyle(PressStyle()).accessibilityAddTraits(method == m ? .isSelected : [])
             }
         }.sensoryFeedback(.selection, trigger: method)
-    }
-}
-
-struct PaySheet: View {
-    @EnvironmentObject var store: Store
-    @Environment(\.dismiss) private var dismiss
-    let l: Lesson
-    @State private var amount = ""
-    @State private var method = ""
-    @State private var note = ""
-    init(_ l: Lesson) { self.l = l; _method = State(initialValue: l.method); _note = State(initialValue: l.note) }
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 18) {
-                VStack(spacing: 2) {
-                    Avatar(id: l.sid, size: 64)
-                    He(store.name(l)).font(.he(23, .black)).padding(.top, 6)
-                    He("\(Day.full(l.date)) · \(l.hours)").font(.he(15)).foregroundStyle(Ink.mute)
-                }
-                Field(title: "כמה שולם", text: $amount, keys: .decimalPad)
-                VStack(spacing: 8) { Label2("אופן תשלום"); MethodChips(method: $method) }
-                Field(title: "הערה", text: $note)
-                Big("שולם", icon: "checkmark", tint: Ink.green, on: Ink.onAccent) { save() }
-            }.padding(22)
-        }
-        .presentationDetents([.large]).presentationDragIndicator(.visible)
-        .onAppear { if amount.isEmpty { let c = store.doc.cost(l); amount = l.amount.isEmpty ? (c > 0 ? Money.plain(c) : "") : l.amount } }
-    }
-    private func save() {
-        guard amount.isEmpty || Money.value(amount) != nil else { store.say("הסכום לא תקין"); return }
-        guard var x = store.doc.lesson(l.id) else { dismiss(); return }
-        x.paid = true; x.amount = Money.value(amount).map(Money.plain) ?? ""; x.method = method; x.note = note
-        dismiss()
-        withAnimation(.snappy) { store.put([x]) }
-        store.celebratePaid(x)
     }
 }

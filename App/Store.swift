@@ -6,8 +6,10 @@ import WidgetKit
 final class Store: ObservableObject {
     static let shared = Store()
 
-    @Published private(set) var doc = Doc()
-    @Published var now = Date()
+    @Published private(set) var doc = Doc() { didSet { book = doc.book(now) } }
+    @Published var now = Date() { didSet { book = doc.book(now) } }
+    /// How the payments are divided right now
+    private(set) var book = Book()
     @Published var toast: String?
     /// Lesson to open after a tap on a notification or a widget
     @Published var openLesson: String?
@@ -101,6 +103,8 @@ final class Store: ObservableObject {
         var d = doc
         let t = tick()
         for l in d.lessons where l.sid == id { d.del[l.id] = t }
+        for p in d.pays where p.sid == id { d.del[p.id] = t }
+        d.pays.removeAll { $0.sid == id }
         d.lessons.removeAll { $0.sid == id }
         d.students.removeAll { $0.id == id }; d.del[id] = t
         commit(d)
@@ -111,71 +115,107 @@ final class Store: ObservableObject {
         d.set[k] = v; d.cv[k] = tick()
         commit(d)
     }
-    @discardableResult
-    func pay(_ id: String, method: String = "") -> Lesson? {
-        guard var l = doc.lesson(id), !l.cx, !l.paid else { return nil }
-        l.paid = true
-        if l.amount.isEmpty { let c = doc.cost(l); l.amount = c > 0 ? Money.plain(c) : "" }
-        if !method.isEmpty { l.method = method }
-        put([l])
-        return l
+    // MARK: Payments
+
+    func due(_ l: Lesson) -> Double { doc.due(l, book) }
+    func covered(_ l: Lesson) -> Bool { doc.covered(l, book) }
+    func received(_ l: Lesson) -> Double { doc.received(l, book) }
+    func credit(_ sid: String) -> Double { book.credit[sid] ?? 0 }
+    func owed(_ sid: String) -> Double { doc.lessons.filter { $0.sid == sid && status($0) == .unpaid }.reduce(0) { $0 + due($1) } }
+
+    /// The first payment of a lesson has a fixed id, so marking it on both devices gives one payment and not two
+    func payID(_ l: Lesson) -> String {
+        let id = "q-" + l.id
+        return Doc.isID(id) && !doc.pays.contains { $0.id == id } ? id : UUID().uuidString.lowercased()
+    }
+    /// Payments and the lessons they changed, in one step
+    func record(_ pays: [Pay], lessons: [Lesson] = []) {
+        var d = doc
+        for var l in lessons { l.u = tick(); if let i = d.lessons.firstIndex(where: { $0.id == l.id }) { d.lessons[i] = l } }
+        for var p in pays { p.u = tick(); if let i = d.pays.firstIndex(where: { $0.id == p.id }) { d.pays[i] = p } else { d.pays.append(p) } }
+        commit(d)
+    }
+    func removePay(_ id: String) {
+        var d = doc
+        d.pays.removeAll { $0.id == id }; d.del[id] = tick()
+        commit(d)
+    }
+    /// A lesson marked as paid the old way, as a payment that can be corrected
+    func opened(_ l: Lesson) -> (Lesson, Pay?) {
+        guard l.paid else { return (l, nil) }
+        var x = l
+        let sum = Money.value(l.amount) ?? 0
+        x.paid = false; x.amount = ""; x.method = ""; x.note = ""
+        guard sum > 0 else { return (x, nil) }
+        return (x, Pay(id: payID(l), sid: l.sid, date: l.date, amount: sum, method: l.method, note: l.note, ls: [l.id]))
+    }
+    /// From a notification or the lock screen: all that is still missing for this lesson
+    func pay(_ id: String, method: String = "") {
+        now = Date()
+        guard var l = doc.lesson(id), !l.cx, !covered(l) else { return }
+        let x = due(l)
+        if x > 0 { record([Pay(id: payID(l), sid: l.sid, date: today, amount: x, method: method, ls: [l.id])]) }
+        else { l.paid = true; l.method = method; put([l]) }      // no price was set
     }
 
-    /// Marks several lessons as paid, each with its own price
-    func payAll(_ ids: [String], method: String) {
-        var list = [Lesson]()
-        for id in ids {
-            guard var l = doc.lesson(id), !l.cx, !l.paid else { continue }
-            let c = doc.cost(l)
-            l.paid = true; l.method = method; l.amount = c > 0 ? Money.plain(c) : ""
-            list.append(l)
+    // MARK: The lesson itself
+
+    enum Move { case started, more(Int), ended }
+    /// Changes only what happened, never the plan
+    func change(_ id: String, _ m: Move) {
+        now = Date()
+        guard let old = doc.lesson(id), !old.cx, old.date == today else { return }
+        var l = old, moved: Pay?
+        switch m {
+        case .started:
+            guard now < l.planEnd else { return }
+            l.ts = Day.time(now); l.te = ""; l.ba = false
+        case .ended:
+            guard l.start < now else { return }
+            l.te = Day.time(max(now, l.start.addingTimeInterval(60)))
+            if l.taught <= l.length { l.ba = false }
+        case .more(let n):
+            // An answer long after the end is counted from now
+            let to = max(l.finish, now).addingTimeInterval(Double(n) * 60)
+            guard Day.key(to) == l.date else { return }
+            // The longer lesson costs more, so what was already paid has to be a sum and not only a mark
+            let (x, p) = opened(l)
+            if let p { l = x; moved = p }
+            l.te = Day.time(to); l.ba = true
         }
-        put(list)
+        record(moved.map { [$0] } ?? [], lessons: [l])
     }
 
-    func importFile(_ d: Doc, replace: Bool) {
-        clock = max(clock, d.latest, doc.latest)
-        Backup.save(doc, name: "before-import")
-        commit(replace ? Doc.restore(d, over: doc, at: tick()) : Doc.merge(doc, d))
-    }
-
-    /// Data from the other device. Returns true if ours has something that theirs lacks.
-    func absorb(_ other: Doc) -> Bool {
-        let merged = Doc.merge(doc, other)
-        clock = max(clock, merged.latest)
-        if merged != doc.sorted() { withAnimation(.snappy) { commit(merged, share: false) } }
-        return merged != other.sorted()
-    }
-
-    func demo(_ d: Doc, now: Date) { doc = d.colored(); self.now = now }
-
-    func say(_ t: String) {
-        withAnimation(.spring(duration: 0.35)) { toast = t }
-        Task {
-            try? await Task.sleep(nanoseconds: 2_300_000_000)
-            if toast == t { withAnimation(.easeOut(duration: 0.25)) { toast = nil } }
-        }
+    /// With `money` false the payments that were only for this lesson go too. Otherwise the money waits for the next lesson.
+    func removeLesson(_ id: String, keepMoney: Bool) {
+        guard let l = doc.lesson(id) else { return }
+        let only = doc.pays.filter { p in let a = book.parts[p.id] ?? []; return !a.isEmpty && a.allSatisfy { $0.lesson == id } }
+        if keepMoney, let p = opened(l).1 { record([p]) }
+        removeLesson(id)
+        if !keepMoney { for p in only { removePay(p.id) } }
     }
 
     // MARK: Reading
 
-    struct Week { var lessons = 0, hours = 0.0, paid = 0.0, waiting = 0.0, days = [Double](repeating: 0, count: 7) }
-    /// Sunday to Saturday of the current week, lessons still ahead included
-    var week: Week {
-        let from = Day.sunday(of: today), to = Day.add(from, 6)
-        var w = Week()
+    struct Week { var from = "", lessons = 0, hours = 0.0, paid = 0.0, waiting = 0.0, days = [Double](repeating: 0, count: 7) }
+    /// Sunday to Saturday, lessons still ahead included. 0 is the current week, -1 the one before.
+    func week(_ n: Int) -> Week {
+        let from = Day.add(Day.sunday(of: today), 7 * n), to = Day.add(from, 6)
+        var w = Week(from: from)
         for l in doc.lessons where !l.cx && l.date >= from && l.date <= to {
-            let h = Double(l.length) / 60
+            let h = Double(l.taught) / 60
             w.lessons += 1; w.hours += h; w.days[Day.weekday(l.date)] += h
-            if l.paid { w.paid += Money.value(l.amount) ?? 0 } else { w.waiting += doc.cost(l) }
+            w.paid += received(l); w.waiting += due(l)
         }
         return w
     }
 
     var today: String { Day.key(now) }
-    func status(_ l: Lesson) -> LessonStatus { doc.status(l, now: now) }
+    func status(_ l: Lesson) -> LessonStatus { doc.status(l, now: now, book) }
     func name(_ l: Lesson) -> String { doc.student(l.sid)?.name ?? "תלמיד נמחק" }
     var ordered: [Lesson] { doc.lessons.sorted { ($0.date, $0.time) < ($1.date, $1.time) } }
+    /// Who is still learning, א to ת
+    var active: [Student] { doc.students.filter { !$0.ar }.sorted { $0.name.localizedCompare($1.name) == .orderedAscending } }
     var unpaid: [Lesson] { ordered.filter { status($0) == .unpaid } }
     func tint(_ l: Lesson) -> Color { Ink.palette(doc.setting(l.cx ? "cc" : l.isZoom ? "cz" : "ch")) }
 
@@ -189,9 +229,9 @@ final class Store: ObservableObject {
         return Ink.palette.first { $0.id == id }?.rgb ?? 0x8E24AA
     }
     private func glance() -> Glance {
-        let t = Date(), from = Day.today(t), to = Day.add(from, 21)
+        let t = Date(), b = doc.book(t), from = Day.today(t), to = Day.add(from, 21)
         let a = ordered.filter { !$0.cx && $0.date >= from && $0.date <= to }.prefix(60)
         return Glance(items: a.map { .init(id: $0.id, name: name($0), start: $0.start, end: $0.finish, zoom: $0.isZoom, color: rgb($0)) },
-                      unpaid: doc.lessons.filter { doc.status($0, now: t) == .unpaid }.count)
+                      unpaid: doc.lessons.filter { doc.status($0, now: t, b) == .unpaid }.count)
     }
 }

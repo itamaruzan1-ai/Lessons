@@ -19,13 +19,14 @@ struct ShotsView: View {
         func sheet(_ n: String, _ s: Sheet, _ h: CGFloat = 1000) async {
             await shot("\(out)/sheet-\(n).png", CGSize(width: 393, height: h), SheetHost(sheet: s).environmentObject(UI()).environment(\.layoutDirection, .rightToLeft).environment(\.locale, Locale(identifier: "he_IL")).preferredColorScheme(.dark))
         }
-        await sheet("edit", .lesson("a0"), 1100); await sheet("new", .new(day)); await sheet("repeat", .repeatLesson("a0"), 1100); await sheet("first", .lesson("n1")); await sheet("pay", .pay("p0")); await sheet("student", .student("s0"), 1150); await sheet("stats", .stats("s0")); await sheet("settings", .settings); await sheet("newstudent", .newStudent("גיל")); await sheet("settle", .settle("s4"))
+        await sheet("edit", .lesson("a0"), 1100); await sheet("new", .new(day)); await sheet("repeat", .repeatLesson("a0"), 1100); await sheet("first", .lesson("n1")); await sheet("pay", .pay("p0")); await sheet("student", .student("s0"), 1150); await sheet("stats", .stats("s0")); await sheet("settings", .settings); await sheet("newstudent", .newStudent("גיל")); await sheet("settle", .settle("s4")); await sheet("payfix", .payment("q1")); await sheet("paynew", .newPaid); await sheet("wrap", .wrap("a2")); await sheet("part", .lesson("p1"), 1250)
         for p in SettingsView.Page.allCases { await shot("\(out)/set-\(p.icon).png", phone, SettingsView(p).environment(\.layoutDirection, .rightToLeft).environment(\.locale, Locale(identifier: "he_IL")).preferredColorScheme(.dark)) }
         await shot("\(out)/month.png", phone, ZStack { Ink.bg; CalendarView(wide: false, full: true).environmentObject({ let u = UI(); u.tab = .cal; return u }()) }.foregroundStyle(Ink.text).environment(\.layoutDirection, .rightToLeft).preferredColorScheme(.dark))
         await shot("\(out)/welcome.png", phone, Welcome {}.environment(\.layoutDirection, .rightToLeft).preferredColorScheme(.dark))
         for (h, n) in [(6.5, "morning"), (12, "day"), (17.5, "evening"), (17.0, "evening2"), (18.25, "evening3"), (19.5, "night2"), (7.9, "morning2"), (22, "night")] { store.demo(sample(day), now: Day.date(day, Day.clock(Int(h * 60)))); let ui = UI(); await shot("\(out)/sky-\(n).png", CGSize(width: 393, height: 520), RootView(ui: ui)) }
         store.demo(sample(day), now: Day.date(day, "16:23")); await shot("\(out)/running.png", phone, RootView(ui: UI()))
         for (t, n) in [("15:34", "ring26"), ("15:44", "ring16"), ("15:56", "ring4")] { store.demo(sample(day), now: Day.date(day, t)); await shot("\(out)/\(n).png", CGSize(width: 393, height: 420), RootView(ui: UI())) }
+        do { var d = sample(day); if let i = d.lessons.firstIndex(where: { $0.id == "a0" }) { d.lessons[i].ln = ""; d.lessons[i].te = "17:20"; d.lessons[i].ba = true }; store.demo(d, now: Day.date(day, "17:22")); await shot("\(out)/after.png", CGSize(width: 393, height: 1250), RootView(ui: UI())) }
         store.demo(Doc(), now: Day.date(day, "12:00")); for t in Tab.allCases { let ui = UI(); ui.tab = t; await shot("\(out)/empty-\(t.rawValue).png", phone, RootView(ui: ui)) }
         store.demo(sample(day), now: now)
         await shot("\(out)/paid.png", phone, Celebration(text: "שולם!", sub: "דניאל · ₪130").environment(\.layoutDirection, .rightToLeft).preferredColorScheme(.dark))
@@ -36,7 +37,7 @@ struct ShotsView: View {
             NextFace(g: g, now: t0, wide: true).padding(16).frame(width: 338, height: 158).environment(\.colorScheme, .dark).background(Ink.night, in: RoundedRectangle(cornerRadius: 24))
             DayFace(g: g, now: t0, rows: 2).padding(16).frame(width: 338, height: 158).environment(\.colorScheme, .dark).background(Ink.night, in: RoundedRectangle(cornerRadius: 24))
             LiveCard(name: "דניאל", place: "בבית", start: t0.addingTimeInterval(1500), end: t0.addingTimeInterval(5100), color: Color(rgb: 0x1FDCC4), zoom: false, phase: .soon) { EmptyView() }.frame(width: 361).background(Color(rgb: 0x110B52), in: RoundedRectangle(cornerRadius: 24))
-            LiveCard(name: "דניאל", place: "בבית", start: t0.addingTimeInterval(-1300), end: t0.addingTimeInterval(2300), color: Color(rgb: 0x1FDCC4), zoom: false, phase: .running) { He("שולם").font(.he(15, .bold)).foregroundStyle(.black).frame(maxWidth: .infinity, minHeight: 38).background(Color(rgb: 0x3DBB7E), in: Capsule()) }.frame(width: 361).background(Color(rgb: 0x110B52), in: RoundedRectangle(cornerRadius: 24))
+            LiveCard(name: "דניאל", place: "בבית", start: t0.addingTimeInterval(-1300), end: t0.addingTimeInterval(2300), color: Color(rgb: 0x1FDCC4), zoom: false, phase: .running) { He("שולם").font(.he(15, .bold)).foregroundStyle(.black).frame(maxWidth: .infinity, minHeight: 36).background(Color(rgb: 0x3DBB7E), in: Capsule()) }.frame(width: 361).background(Color(rgb: 0x110B52), in: RoundedRectangle(cornerRadius: 24))
             HStack { ForEach([25.0, 27, 58], id: \.self) { LiveStopwatch(start: t0.addingTimeInterval(-1300), end: t0.addingTimeInterval(2300), phase: .running, size: $0, time: false) } }.padding(8).background(.black, in: Capsule())
         }.padding(16).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(rgb: 0x3A4A66)).environment(\.layoutDirection, .rightToLeft).environment(\.locale, Locale(identifier: "he_IL")).preferredColorScheme(.dark)
         await shot("\(out)/widgets.png", phone, faces)
@@ -77,6 +78,9 @@ struct ShotsView: View {
         add("b0", 3, 1, "16:00", 60); add("b1", 4, 3, "18:00", 120); add("b2", 0, 7, "16:00", 60); add("b3", 1, 9, "17:00", 60)
         add("p0", 3, -2, "16:00", 60); add("p1", 4, -4, "18:00", 120); add("p2", 4, -11, "18:00", 60)
         for i in 0..<34 { add("h\(i)", i % 5, -5 - i * 4, "\(15 + i % 4):00", i % 3 == 0 ? 120 : 60, paid: true) }
+        d.pays = [Pay(id: "q1", sid: "s4", date: Day.add(day, -3), amount: 100, method: "ביט", ls: ["p1"]), Pay(id: "q2", sid: "s1", date: Day.add(day, -1), amount: 150, method: "מזומן")]
+        if let i = d.lessons.firstIndex(where: { $0.id == "h0" }) { d.lessons[i].ln = "נגזרת של פונקציה מורכבת, שאלות 4 עד 9"; d.lessons[i].nx = "חקירת פונקציה עם שורש" }
+        do { var s = Student(id: "s8", name: "רון שסיים"); s.ar = true; d.students.append(s) }
         d.students.append(Student(id: "s9", name: "גיל חדש")); do { var l = Lesson(id: "n1", sid: "s9", date: Day.add(day, 1), time: "10:00", end: "11:00"); l.fm = true; d.lessons.append(l) }
         return d
     }

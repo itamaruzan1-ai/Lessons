@@ -12,11 +12,12 @@ actor Reminders {
     static func register() {
         func pay(_ id: String) -> UNNotificationAction { UNNotificationAction(identifier: id, title: "שולם ב" + methods[id]!) }
         let open = UNNotificationAction(identifier: "zoom", title: "פתח זום", options: [.foreground])
+        let more = UNNotificationAction(identifier: "more", title: "ממשיך עוד 15 דק׳")
         let msg = UNNotificationAction(identifier: "whatsapp", title: "וואטסאפ לתלמיד", options: [.foreground])
         UNUserNotificationCenter.current().setNotificationCategories([
             UNNotificationCategory(identifier: "before", actions: [msg], intentIdentifiers: []),
             UNNotificationCategory(identifier: "beforeZoom", actions: [open, msg], intentIdentifiers: []),
-            UNNotificationCategory(identifier: "after", actions: [pay("pay.bit"), pay("pay.cash"), pay("pay.box")], intentIdentifiers: [])
+            UNNotificationCategory(identifier: "after", actions: [pay("pay.bit"), pay("pay.cash"), pay("pay.box"), more], intentIdentifiers: [])
         ])
     }
     func ask() async -> Bool { (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false }
@@ -25,6 +26,13 @@ actor Reminders {
 
     private func plans(_ doc: Doc, _ now: Date, askPaid: Bool) -> [Plan] {
         var out: [Plan] = []
+        let book = doc.book(now)
+        /// Money left over from before pays for the lesson by itself when it ends
+        func missing(_ l: Lesson) -> Bool {
+            if doc.covered(l, book) { return false }
+            guard book.credit[l.sid] != nil else { return true }
+            return !doc.covered(l, doc.book(l.finish))
+        }
         let lessons = doc.lessons.filter { !$0.cx && $0.finish > now.addingTimeInterval(-3600) }
         for l in lessons {
             let s = doc.student(l.sid), name = s?.name ?? "תלמיד"
@@ -33,10 +41,10 @@ actor Reminders {
                                 title: "⏰ \(name) בעוד \(Day.span(doc.before))", body: "\(Day.near(l.date, now: l.start.addingTimeInterval(-Double(doc.before) * 60))) \(l.hours) · \(l.place)",
                                 category: l.isZoom && !(s?.zl ?? "").isEmpty ? "beforeZoom" : "before", lesson: l.id))
             }
-            if askPaid && !l.paid {
-                let c = doc.cost(l)
+            if askPaid && missing(l) {
+                let c = doc.due(l, book), extra = l.taught - l.length
                 out.append(Plan(id: "ls-a-" + l.id, at: l.finish, title: "השיעור עם \(name) הסתיים",
-                                body: c > 0 ? "שולם? \(Money.shekel(c)). לחיצה ארוכה לסימון מהיר" : "שולם? לחיצה ארוכה לסימון מהיר", category: "after", lesson: l.id))
+                                body: c > 0 ? "שולם? \(Money.shekel(c))\(l.ba && extra > 0 ? " כולל \(extra) דק׳ נוספות" : ""). לחיצה ארוכה לסימון מהיר" : "שולם? לחיצה ארוכה לסימון מהיר", category: "after", lesson: l.id))
             }
         }
         if !doc.morning.isEmpty {
@@ -63,7 +71,8 @@ actor Reminders {
         let waiting = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix("ls-") && !ids.contains($0) }
         guard mine == turn else { return }
         center.removePendingNotificationRequests(withIdentifiers: waiting)
-        let settled = doc.lessons.filter { $0.paid || $0.cx }.map { "ls-a-" + $0.id } + doc.del.keys.map { "ls-a-" + $0 }
+        let book = doc.book(now)
+        let settled = doc.lessons.filter { $0.cx || doc.covered($0, book) }.map { "ls-a-" + $0.id } + doc.del.keys.map { "ls-a-" + $0 }
         center.removeDeliveredNotifications(withIdentifiers: settled)
         for p in plan {
             guard mine == turn else { return }

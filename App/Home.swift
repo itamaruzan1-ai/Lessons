@@ -7,6 +7,7 @@ struct HomeView: View {
     @AppStorage("savedAt") private var savedAt = 0.0
     @AppStorage("firstUse") private var firstUse = 0.0
     @AppStorage("owner") private var owner = "איתמר"
+    @AppStorage("wrapSkip") private var skip = ""
 
     private var greeting: String {
         let h = Day.cal.component(.hour, from: store.now)
@@ -22,10 +23,10 @@ struct HomeView: View {
                 Head(title: greeting, wide: wide, hour: Double(Day.minutes(Day.time(store.now))) / 60)
                 if wide {
                     HStack(alignment: .top, spacing: 22) {
-                        VStack(spacing: 14) { Hero(l: next); todayList; debt; again; WeekCard(); backup }.frame(maxWidth: .infinity)
+                        VStack(spacing: 14) { Hero(l: next); wrap; todayList; debt; again; WeekCard(); backup }.frame(maxWidth: .infinity)
                         VStack(alignment: .leading, spacing: 10) { ahead }.frame(maxWidth: .infinity)
                     }
-                } else { Hero(l: next); todayList; tomorrow; debt; again; WeekCard().rise(6); backup }
+                } else { Hero(l: next); wrap; todayList; tomorrow; debt; again; WeekCard().rise(6); backup }
             }.padding(.horizontal, wide ? 26 : 16).padding(.bottom, 150)
         }.scrollIndicators(.hidden)
     }
@@ -45,7 +46,7 @@ struct HomeView: View {
     @ViewBuilder private var debt: some View {
         let a = store.unpaid
         if !a.isEmpty {
-            let sum = a.reduce(0) { $0 + store.doc.cost($1) }
+            let sum = a.reduce(0) { $0 + store.due($1) }
             Button { ui.go(.pay) } label: {
                 HStack(spacing: 13) {
                     Image("wallet-waiting").resizable().scaledToFit().frame(width: 62, height: 58).shadow(color: .black.opacity(0.3), radius: 6, y: 4)
@@ -61,11 +62,29 @@ struct HomeView: View {
         }
     }
 
+    /// The lesson that has just ended, for three hours, until something is written about it
+    @ViewBuilder private var wrap: some View {
+        if let l = store.ordered.last(where: { !$0.cx && $0.finish <= store.now && $0.finish > store.now.addingTimeInterval(-3 * 3600) }), !l.noted, l.id != skip, store.doc.student(l.sid) != nil {
+            VStack(spacing: 11) {
+                HStack(spacing: 12) {
+                    Avatar(id: l.sid, size: 44)
+                    VStack(alignment: .leading, spacing: 0) { He("השיעור עם \(store.name(l)) הסתיים").font(.he(17, .bold)).lineLimit(2); He("מה למדתם, ומה בפעם הבאה?").font(.he(14)).foregroundStyle(Ink.mute) }
+                    Spacer(minLength: 0)
+                    Button { withAnimation(.snappy) { skip = l.id } } label: { Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Ink.mute).frame(width: 44, height: 44) }.buttonStyle(PressStyle()).accessibilityLabel("לא עכשיו")
+                }
+                HStack(spacing: 9) {
+                    Button { ui.sheet = .wrap(l.id) } label: { He("סיכום השיעור").font(.he(16, .bold)).frame(maxWidth: .infinity, minHeight: 44).modifier(TealPill(radius: 14)) }.buttonStyle(PressStyle())
+                    if l.date == store.today { Button { withAnimation(.snappy) { store.change(l.id, .more(15)) } } label: { He("ממשיך עוד 15 דק׳").font(.he(16, .bold)).foregroundStyle(Ink.text).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 44).background(Ink.card2, in: RoundedRectangle(cornerRadius: 14, style: .continuous)) }.buttonStyle(PressStyle()) }
+                }
+            }.padding(14).panel(Ink.accent, radius: 22).rise(1).transition(.opacity)
+        }
+    }
+
     /// Students of the last two weeks who have nothing planned
     @ViewBuilder private var again: some View {
         let from = Day.add(store.today, -14)
         let ahead = Set(store.doc.lessons.filter { !$0.cx && $0.finish > store.now }.map(\.sid))
-        let a = store.ordered.reversed().filter { !$0.cx && $0.date >= from && !ahead.contains($0.sid) && store.doc.student($0.sid) != nil }
+        let a = store.ordered.reversed().filter { !$0.cx && $0.date >= from && !ahead.contains($0.sid) && store.doc.student($0.sid)?.ar == false }
             .reduce(into: [Lesson]()) { r, l in if !r.contains(where: { $0.sid == l.sid }) { r.append(l) } }
         if !a.isEmpty {
             VStack(alignment: .leading, spacing: 9) {
@@ -176,16 +195,34 @@ struct Hero: View {
                         PlaceArt(zoom: l.isZoom, size: 30)
                         He(l.isZoom ? "זום" : "בבית").font(.he(17, .medium))
                     }.lineLimit(1).minimumScaleFactor(0.75)
+                    if let n = store.doc.lastNote(l.sid, before: l.startKey)?.nx, !n.isEmpty {
+                        He("להיום: \(n)").font(.he(14, .medium)).lineLimit(2).shadow(color: .black.opacity(0.5), radius: 3).padding(.top, 3)
+                    }
                 }
                 Spacer(minLength: 0)
                 HeroClock(l: l)
             }.contentShape(Rectangle())
         }.buttonStyle(PressStyle()).padding(.top, running ? 12 : 16)
+        if running {
+            HStack(spacing: 8) {
+                if l.ts.isEmpty && store.now < l.start.addingTimeInterval(1800) { act("התחיל עכשיו") { store.change(l.id, .started) } }
+                act("עוד 15 דק׳" + (extra(l) > 0 ? " · +\(Money.shekel(extra(l)))" : "")) { store.change(l.id, .more(15)) }
+                act("סיים") { store.change(l.id, .ended); ui.sheet = .wrap(l.id) }
+            }
+        }
         HStack(spacing: 9) {
             if l.isZoom, let z = s?.zl, !z.isEmpty, let u = URL(string: z) { pill("פתח זום", "video.fill", u) }
             if let u = Phone.whatsapp(s?.anyPhone ?? "") { pill("וואטסאפ", "message.fill", u) }
             if let u = Phone.call(s?.anyPhone ?? "") { pill("חיוג", "phone.fill", u) }
         }
+    }
+    /// What another quarter of an hour would add to the price
+    private func extra(_ l: Lesson) -> Double {
+        var x = l; x.te = Day.time(l.finish.addingTimeInterval(900)); x.ba = true
+        return Doc.cents(max(0, store.doc.cost(x) - store.doc.cost(l)))
+    }
+    private func act(_ t: String, _ go: @escaping () -> Void) -> some View {
+        Button { withAnimation(.snappy) { go() } } label: { He(t).font(.he(15, .bold)).lineLimit(1).minimumScaleFactor(0.65).padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 44).background(Color(rgb: 0x1FDCC4).opacity(0.3), in: Capsule()).overlay(Capsule().strokeBorder(Color(rgb: 0x1FDCC4).opacity(0.8))) }.buttonStyle(PressStyle())
     }
     private func pill(_ t: String, _ icon: String, _ u: URL) -> some View {
         Link(destination: u) { HStack(spacing: 6) { Image(systemName: icon).font(.system(size: 14)); He(t) }.font(.he(15, .bold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 44).background(.white.opacity(0.15), in: Capsule()).overlay(Capsule().strokeBorder(.white.opacity(0.18))) }.buttonStyle(PressStyle())
@@ -244,38 +281,73 @@ struct HeroClock: View {
     }
 }
 
-/// The current week in three numbers and seven bars. The money stays hidden until he taps it.
+/// One week in three numbers and seven bars, with a way back to earlier weeks. The money stays hidden until he taps it.
 struct WeekCard: View {
     @EnvironmentObject var store: Store
+    @EnvironmentObject var ui: UI
     @State private var shown = false
+    @State private var n = 0
+    @State private var open: Int?
     var body: some View {
-        let w = store.week, top = max(1, w.days.max() ?? 1), now = Day.weekday(store.today)
-        if w.lessons > 0 {
+        let w = store.week(n), top = max(1, w.days.max() ?? 1), now = n == 0 ? Day.weekday(store.today) : n < 0 ? 7 : -1
+        if w.lessons > 0 || n != 0 || !store.doc.lessons.isEmpty {
             VStack(alignment: .leading, spacing: 14) {
-                He("השבוע שלי").font(.he(18, .bold))
+                HStack(spacing: 4) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        He(n == 0 ? "השבוע שלי" : n == -1 ? "שבוע שעבר" : n == 1 ? "שבוע הבא" : "שבוע \(Day.range(Day.short(w.from), Day.short(Day.add(w.from, 6))))").font(.he(18, .bold)).contentTransition(.opacity)
+                        if let c = compare(w) { He(c).font(.he(14)).foregroundStyle(Ink.mute) }
+                    }
+                    Spacer(minLength: 0)
+                    arrow("chevron.backward", "שבוע קודם") { n -= 1 }
+                    arrow("chevron.forward", "שבוע הבא") { n += 1 }
+                }
                 HStack(alignment: .top, spacing: 8) {
                     number("שעות", Money.plain((w.hours * 10).rounded() / 10), Ink.accent)
                     number("שיעורים", "\(w.lessons)", Ink.accent)
                     Button { withAnimation(.snappy) { shown.toggle() } } label: {
                         VStack(alignment: .leading, spacing: 0) {
-                            HStack(spacing: 5) { He("שולם השבוע"); Image(systemName: shown ? "eye.slash" : "eye").font(.system(size: 11, weight: .bold)) }.font(.he(14)).foregroundStyle(Ink.mute)
+                            HStack(spacing: 5) { He("שולם"); Image(systemName: shown ? "eye.slash" : "eye").font(.system(size: 11, weight: .bold)) }.font(.he(14)).foregroundStyle(Ink.mute)
                             He(shown ? Money.shekel(w.paid) : "₪ • • •").font(.he(24, .black)).foregroundStyle(Ink.green).lineLimit(1).minimumScaleFactor(0.5).contentTransition(.numericText())
                         }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                    }.buttonStyle(PressStyle()).accessibilityLabel(shown ? "שולם השבוע \(Money.shekel(w.paid))" : "הצגת ההכנסות")
+                    }.buttonStyle(PressStyle()).accessibilityLabel(shown ? "שולם \(Money.shekel(w.paid))" : "הצגת ההכנסות")
                 }
                 if shown && w.waiting > 0 { He("ועוד \(Money.shekel(w.waiting)) על שיעורים שעוד לא שולמו").font(.he(14)).foregroundStyle(Ink.coral) }
                 HStack(alignment: .bottom, spacing: 9) {
-                    ForEach(0..<7, id: \.self) { i in
-                        VStack(spacing: 5) {
-                            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(w.days[i] == 0 ? AnyShapeStyle(Ink.card2) : i == now ? AnyShapeStyle(Ink.plus) : AnyShapeStyle(Ink.accent.opacity(i < now ? 0.75 : 0.35)))
-                                .frame(height: max(7, 58 * w.days[i] / top))
-                            He(Day.letters[i]).font(.he(13, i == now ? .bold : .regular)).foregroundStyle(i == now ? Ink.text : Ink.mute)
-                        }.frame(maxWidth: .infinity).accessibilityElement(children: .ignore).accessibilityLabel("יום \(Day.names[i]), \(Money.plain(w.days[i])) שעות")
-                    }
+                    ForEach(0..<7, id: \.self) { i in bar(i, w.days[i], top, now) }
                 }.frame(height: 84, alignment: .bottom)
+                if let i = open { detail(Day.add(w.from, i)) }
             }.padding(16).panel(radius: 22)
         }
+    }
+    private func bar(_ i: Int, _ h: Double, _ top: Double, _ now: Int) -> some View {
+        let fill: AnyShapeStyle = h == 0 ? AnyShapeStyle(Ink.card2) : i == now ? AnyShapeStyle(Ink.plus) : AnyShapeStyle(Ink.accent.opacity(i < now ? 0.75 : 0.35))
+        return Button { withAnimation(.snappy) { open = open == i ? nil : i } } label: {
+            VStack(spacing: 5) {
+                RoundedRectangle(cornerRadius: 7, style: .continuous).fill(fill).frame(height: max(7, 58 * h / top))
+                    .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(open == i ? Ink.text : .clear, lineWidth: 1.5))
+                He(Day.letters[i]).font(.he(13, i == now || open == i ? .bold : .regular)).foregroundStyle(i == now || open == i ? Ink.text : Ink.mute)
+            }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom).contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityLabel("יום \(Day.names[i]), \(Money.plain((h * 10).rounded() / 10)) שעות")
+    }
+    @ViewBuilder private func detail(_ day: String) -> some View {
+        let a = store.ordered.filter { $0.date == day && !$0.cx }
+        VStack(alignment: .leading, spacing: 7) {
+            He(Day.full(day)).font(.he(15, .bold))
+            if a.isEmpty { He("אין שיעורים").font(.he(14)).foregroundStyle(Ink.mute) }
+            ForEach(a) { l in
+                Button { ui.sheet = .lesson(l.id) } label: {
+                    HStack { He(store.name(l)).font(.he(16, .medium)); Spacer(minLength: 4); He(l.hours).font(.he(15)).foregroundStyle(Ink.mute); if shown && store.received(l) > 0 { He(Money.shekel(store.received(l))).font(.he(15, .bold)).foregroundStyle(Ink.green) } }.frame(minHeight: 34).contentShape(Rectangle())
+                }.buttonStyle(PressStyle())
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading).transition(.opacity)
+    }
+    private func compare(_ w: Store.Week) -> String? {
+        guard n <= 0, w.lessons > 0 else { return nil }
+        let d = ((w.hours - store.week(n - 1).hours) * 10).rounded() / 10
+        return d == 0 ? "כמו בשבוע שלפניו" : "\(Money.plain(abs(d))) שעות \(d > 0 ? "יותר" : "פחות") מבשבוע שלפניו"
+    }
+    private func arrow(_ icon: String, _ label: String, _ go: @escaping () -> Void) -> some View {
+        Button { withAnimation(.snappy) { open = nil; go() } } label: { Image(systemName: icon).font(.system(size: 14, weight: .bold)).foregroundStyle(Ink.accent).frame(width: 44, height: 44).contentShape(Rectangle()) }.buttonStyle(PressStyle()).accessibilityLabel(label)
     }
     private func number(_ t: String, _ v: String, _ c: Color) -> some View {
         VStack(alignment: .leading, spacing: 0) { He(t).font(.he(14)).foregroundStyle(Ink.mute); He(v).font(.he(24, .black)).lineLimit(1).contentTransition(.numericText()) }.frame(maxWidth: .infinity, alignment: .leading)

@@ -8,6 +8,10 @@ struct LessonAttributes: ActivityAttributes {
         /// Set when the app itself updated the activity after the lesson began.
         /// Otherwise the system redraws it at the stale date, which is the start of the lesson.
         var began = false
+        /// The times as they are now, when they differ from the plan
+        var start: Date?, end: Date?
+        /// A real start was marked, and the lesson was paid
+        var marked: Bool?, paid: Bool?
     }
     var lesson: String
     var name: String
@@ -19,6 +23,8 @@ struct LessonAttributes: ActivityAttributes {
 }
 
 extension LessonAttributes {
+    func from(_ s: ContentState) -> Date { s.start ?? start }
+    func to(_ s: ContentState) -> Date { max(s.end ?? end, from(s)) }
     func phase(_ s: ContentState, stale: Bool) -> LivePhase { s.began ? (stale ? .over : .running) : (stale ? .running : .soon) }
 }
 
@@ -32,6 +38,21 @@ struct LivePaidIntent: LiveActivityIntent {
     static var run: ((String) async -> Void)?
     func perform() async throws -> some IntentResult {
         await LivePaidIntent.run?(lesson)
+        return .result()
+    }
+}
+
+/// "התחיל עכשיו" and "עוד 15 דק׳"
+struct LiveTimeIntent: LiveActivityIntent {
+    static var title: LocalizedStringResource = "עדכון זמן השיעור"
+    static var isDiscoverable = false
+    @Parameter(title: "שיעור") var lesson: String
+    @Parameter(title: "פעולה") var act: String
+    init() {}
+    init(_ id: String, _ a: String) { lesson = id; act = a }
+    static var run: ((String, String) async -> Void)?
+    func perform() async throws -> some IntentResult {
+        await LiveTimeIntent.run?(lesson, act)
         return .result()
     }
 }
@@ -61,16 +82,16 @@ struct LiveCard<Buttons: View>: View {
                     buttons
                 }
             } else {
-                HStack(spacing: 14) {
-                    VStack(alignment: .leading, spacing: 10) {
+                VStack(spacing: 8) {
+                    HStack(spacing: 14) {
                         VStack(alignment: .leading, spacing: 0) {
-                            He(phase == .over ? "השיעור הסתיים" : "נותרו לסיום").font(.he(13, .medium)).foregroundStyle(Color(rgb: 0xFF8A62))
+                            He(phase == .over ? "השיעור הסתיים" : "נותרו לסיום").font(.he(13, .medium)).foregroundStyle(liveOrange)
                             title
                         }
-                        buttons
+                        Spacer(minLength: 0)
+                        LiveStopwatch(start: start, end: end, phase: phase, size: 88, time: true)
                     }
-                    Spacer(minLength: 0)
-                    LiveStopwatch(start: start, end: end, phase: phase, size: 108, time: true)
+                    buttons
                 }
             }
         }

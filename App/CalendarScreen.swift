@@ -38,7 +38,7 @@ struct CalendarView: View {
 
     private var summary: some View {
         let a = store.doc.lessons.filter { !$0.cx && (big ? $0.date.hasPrefix(first.prefix(7)) : $0.date >= week && $0.date <= Day.add(week, 6)) }
-        let h = a.reduce(0.0) { $0 + Double($1.length) / 60 }
+        let h = a.reduce(0.0) { $0 + Double($1.taught) / 60 }
         let title = big ? Day.months[(Int(first.dropFirst(5).prefix(2)) ?? 1) - 1] : week == Day.sunday(of: store.today) ? "השבוע" : "שבוע \(Day.range(Day.short(week), Day.short(Day.add(week, 6))))"
         return Banner(title: title, value: a.isEmpty ? "אין שיעורים" : a.count == 1 ? "שיעור אחד" : "\(a.count) שיעורים", sub: a.isEmpty ? "זמן טוב לקבוע" : "\(Money.plain((h * 10).rounded() / 10)) שעות לימוד", art: "welcome")
     }

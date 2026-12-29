@@ -6,7 +6,7 @@ enum Tab: Int, CaseIterable {
     var icon: String { ["sun.max.fill", "calendar", "shekelsign.circle.fill", "person.2.fill"][rawValue] }
 }
 enum Sheet: Identifiable, Hashable {
-    case lesson(String), new(String), newPaid, repeatLesson(String), pay(String), settle(String), student(String), newStudent(String), stats(String), settings, backup
+    case lesson(String), new(String), newPaid, repeatLesson(String), pay(String), settle(String), payment(String), fixPay(String), wrap(String), student(String), newStudent(String), stats(String), settings, backup
     var id: Self { self }
 }
 @MainActor final class UI: ObservableObject {
@@ -272,11 +272,14 @@ struct SheetHost: View {
             Ink.bg.ignoresSafeArea()
             switch sheet {
             case .lesson(let id): if let l = store.doc.lesson(id) { LessonEditor(l, isNew: false) } else { Gone() }
-            case .new(let day): LessonEditor(store.fresh(day), isNew: true)
-            case .newPaid: LessonEditor({ var l = store.fresh(store.today); l.paid = true; return l }(), isNew: true, payment: true)
+            case .new(let day): LessonEditor(store.fresh(day), isNew: true, auto: true)
+            case .newPaid: PaymentSheet()
             case .repeatLesson(let id): if let l = store.doc.lesson(id) { LessonEditor(store.similar(l), isNew: true) } else { Gone() }
-            case .pay(let id): if let l = store.doc.lesson(id) { PaySheet(l) } else { Gone() }
-            case .settle(let id): if let s = store.doc.student(id) { SettleSheet(s: s) } else { Gone() }
+            case .pay(let id): if let l = store.doc.lesson(id) { PaymentSheet(sid: l.sid, picked: [l.id]) } else { Gone() }
+            case .payment(let id): if let p = store.doc.pays.first(where: { $0.id == id }) { PaymentSheet(edit: p) } else { Gone() }
+            case .fixPay(let id): if let l = store.doc.lesson(id) { PaymentSheet(old: l, pay: store.opened(l).1) } else { Gone() }
+            case .wrap(let id): if let l = store.doc.lesson(id) { WrapSheet(l) } else { Gone() }
+            case .settle(let id): if let s = store.doc.student(id) { PaymentSheet(sid: s.id, picked: Set(store.unpaid.filter { $0.sid == s.id }.map(\.id))) } else { Gone() }
             case .student(let id): if let s = store.doc.student(id) { StudentEditor(s) } else { Gone() }
             case .newStudent(let n): StudentEditor(Student(name: n), isNew: true)
             case .stats(let id): if let s = store.doc.student(id) { StudentPage(s: s) } else { Gone() }
@@ -289,10 +292,10 @@ struct SheetHost: View {
 }
 
 extension Store {
-    /// The next free hour: from now for today, from 16:00 for another day
+    /// An hour inside his teaching hours when they are known. Otherwise the next quarter hour, or 16:00 on another day.
     func fresh(_ day: String) -> Lesson {
         let from = day == today ? Day.minutes(Day.time(now)) : 16 * 60
-        let t = doc.freeTime(day, from: from, length: 60) ?? min(from, 1379)
+        let t = doc.suggest(day, sid: "", length: 60, now: now)?.time ?? doc.freeTime(day, from: from, length: 60) ?? min(from, 1379)
         return Lesson(sid: "", date: day, time: Day.clock(t), end: Day.clock(t + 60))
     }
     /// Same student, hour and place, a week later
@@ -302,7 +305,6 @@ extension Store {
         n.cp = l.cp
         return n
     }
-    func celebratePaid(_ l: Lesson) { cheer(name(l), Money.value(l.amount) ?? 0) }
     func cheer(_ name: String, _ amount: Double) {
         let c = Cheer(name: name, amount: amount)
         withAnimation(.easeOut(duration: 0.2)) { celebrate = c }
