@@ -225,22 +225,7 @@ struct Celebration: View {
             Color.black.opacity(0.45).ignoresSafeArea()
             if !still {
                 TimelineView(.animation) { tl in
-                    Canvas { g, size in
-                        let t = tl.date.timeIntervalSince(t0)
-                        for i in 0..<46 {
-                            let a: Double = Double(i) * 2.399
-                            let v: Double = 190 + Double((i * 53) % 190)
-                            let spread: Double = cos(a) * v * min(t, 2.2) * 0.85
-                            let fall: Double = sin(a) * v * t * 0.8 + 330 * t * t
-                            let x: CGFloat = size.width / 2 + CGFloat(spread)
-                            let y: CGFloat = size.height / 2 - 40 + CGFloat(fall)
-                            var c = g
-                            c.opacity = max(0, 1 - t / 1.6)
-                            c.translateBy(x: x, y: y); c.rotate(by: .radians(t * (3 + Double(i % 5)) + a))
-                            c.fill(Path(roundedRect: CGRect(x: -4, y: -6, width: 8, height: 12), cornerRadius: 2),
-                                   with: .color([Color(rgb: 0x00D9C0), watchOrange, Color(rgb: 0x5B3BE0), Color(rgb: 0xFBF0E3), Color(rgb: 0xFFC04D)][i % 5]))
-                        }
-                    }
+                    Canvas { g, size in confetti(&g, size, tl.date.timeIntervalSince(t0)) }
                 }.ignoresSafeArea().allowsHitTesting(false)
             }
             VStack(spacing: 14) {
@@ -255,6 +240,25 @@ struct Celebration: View {
             withAnimation(.spring(duration: 0.85, bounce: 0.28)) { ring = 1 }
         }
         .sensoryFeedback(.success, trigger: ring)
+    }
+}
+
+extension Celebration {
+    private static let colors: [Color] = [Color(rgb: 0x00D9C0), Color(rgb: 0xFF5A2B), Color(rgb: 0x5B3BE0), Color(rgb: 0xFBF0E3), Color(rgb: 0xFFC04D)]
+    fileprivate func confetti(_ g: inout GraphicsContext, _ size: CGSize, _ t: Double) {
+        let piece = Path(roundedRect: CGRect(x: -4, y: -6, width: 8, height: 12), cornerRadius: 2)
+        for i in 0..<46 {
+            let a: Double = Double(i) * 2.399
+            let v: Double = 190 + Double((i * 53) % 190)
+            let spread: Double = cos(a) * v * min(t, 2.2) * 0.85
+            let fall: Double = sin(a) * v * t * 0.8 + 330 * t * t
+            let spin: Double = t * (3 + Double(i % 5)) + a
+            var c = g
+            c.opacity = max(0, 1 - t / 1.6)
+            c.translateBy(x: size.width / 2 + CGFloat(spread), y: size.height / 2 - 40 + CGFloat(fall))
+            c.rotate(by: .radians(spin))
+            c.fill(piece, with: .color(Celebration.colors[i % 5]))
+        }
     }
 }
 
