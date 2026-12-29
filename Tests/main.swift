@@ -53,6 +53,12 @@ let back = Doc.restore(a, over: m, at: 1790500000000)
 check(back.student("s1") != nil && back.lessons.count == a.lessons.count, "restore brings everything back")
 check(Doc.merge(back, m).student("s1") != nil, "a restore also wins on the other device")
 
+var intro = Lesson(id: "f1", sid: "s1", date: "2026-08-01", time: "10:00", end: "11:00", mode: "home"); intro.fm = true
+check(d.listPrice(intro) == 100 && d.isFirst(intro), "first meeting has its own price")
+intro.end = "12:00"; check(d.listPrice(intro) == 230, "only the first hour is reduced")
+intro.mode = "zoom"; check(d.listPrice(intro) == 200, "zoom has its own first price")
+check(!d.isFirst(Lesson(id: "f2", sid: "s1", date: "2026-12-01", time: "10:00")), "a later lesson is not a first meeting")
+check(Doc.valid("fh", "") && Doc.valid("fh", "95.5") && !Doc.valid("fh", "x"), "first price can be empty or a number")
 check(Day.gap("2026-03-26", "2026-03-28") == 2 && Day.add("2026-12-31", 1) == "2027-01-01", "days across clock change and year")
 check(Day.sunday(of: "2026-12-29") == "2026-12-27", "week starts on Sunday")
 check(Day.range("16:00", "17:00").contains("16:00–17:00"), "time range")

@@ -6,7 +6,7 @@ enum Tab: Int, CaseIterable {
     var icon: String { ["sun.max.fill", "calendar", "shekelsign.circle.fill", "person.2.fill"][rawValue] }
 }
 enum Sheet: Identifiable, Hashable {
-    case lesson(String), new(String), newPaid, repeatLesson(String), pay(String), settle(String), student(String), stats(String), settings, backup
+    case lesson(String), new(String), newPaid, repeatLesson(String), pay(String), settle(String), student(String), newStudent(String), stats(String), settings, backup
     var id: Self { self }
 }
 @MainActor final class UI: ObservableObject {
@@ -14,6 +14,13 @@ enum Sheet: Identifiable, Hashable {
     @Published var sheet: Sheet?
     @Published var day = Day.today()
     @Published var month = Day.today()
+
+    /// The one button that adds, according to the open screen
+    func add(_ store: Store) {
+        if tab == .stu || store.doc.students.isEmpty { sheet = .newStudent("") }
+        else { sheet = tab == .pay ? .newPaid : .new(tab == .cal ? day : store.today) }
+    }
+    var addTitle: String { tab == .stu ? "תלמיד חדש" : tab == .pay ? "תשלום חדש" : "שיעור חדש" }
 }
 
 struct RootView: View {
@@ -45,7 +52,7 @@ struct RootView: View {
                     TabBar()
                 }
             }
-            .overlay(alignment: .bottom) { ToastLine(bottom: wide ? 30 : 100) }
+            .overlay(alignment: .bottom) { ToastLine(bottom: wide ? 30 : 108) }
             .overlay { if let l = store.celebrate { Celebration(text: "שולם!", sub: l.name + (l.amount > 0 ? " · " + Money.shekel(l.amount) : "")).transition(.opacity).onTapGesture { withAnimation { store.celebrate = nil } } } }
         }
         .id(fs)
@@ -105,38 +112,46 @@ struct TabBar: View {
     @EnvironmentObject var ui: UI
     @State private var drag: CGFloat?
     // Laid out left to right with the order reversed, so that touch positions are plain screen positions.
-    private let order: [Tab] = [.stu, .pay, .cal, .home]
+    // The middle place belongs to the plus.
+    private let order: [Tab?] = [.stu, .pay, nil, .cal, .home]
     var body: some View {
         GeometryReader { g in
-            let w = (g.size.width - 8) / 4
-            let here = CGFloat(order.firstIndex(of: ui.tab) ?? 3)
+            let w = (g.size.width - 8) / 5
+            let here = CGFloat(order.firstIndex(of: ui.tab) ?? 4)
             ZStack(alignment: .leading) {
                 RoundedRectangle(cornerRadius: 23, style: .continuous).fill(Ink.accent.opacity(0.17))
                     .overlay(RoundedRectangle(cornerRadius: 23, style: .continuous).strokeBorder(Ink.accent.opacity(0.3)))
                     .frame(width: w).offset(x: 4 + (drag ?? here) * w).padding(.vertical, 4)
                 HStack(spacing: 0) {
-                    ForEach(order, id: \.self) { t in
-                        VStack(spacing: 3) {
-                            Image(systemName: t.icon).font(.system(size: 20, weight: .medium)).symbolEffect(.bounce, value: ui.tab == t).frame(height: 24)
-                                .overlay(alignment: .topTrailing) { if t == .pay { Badge(n: store.unpaid.count).offset(x: 14, y: -6) } }
-                            He(t.title).font(.he(12, ui.tab == t ? .bold : .regular)).lineLimit(1).minimumScaleFactor(0.8)
-                        }.foregroundStyle(ui.tab == t ? Ink.accent : Ink.mute).frame(width: w, height: 62).contentShape(Rectangle())
-                            .accessibilityElement(children: .combine).accessibilityAddTraits(ui.tab == t ? [.isButton, .isSelected] : .isButton)
-                            .accessibilityAction { pick(t) }
+                    ForEach(0..<5, id: \.self) { i in
+                        if let t = order[i] {
+                            VStack(spacing: 3) {
+                                Image(systemName: t.icon).font(.system(size: 20, weight: .medium)).symbolEffect(.bounce, value: ui.tab == t).frame(height: 24)
+                                    .overlay(alignment: .topTrailing) { if t == .pay { Badge(n: store.unpaid.count).offset(x: 14, y: -6) } }
+                                He(t.title).font(.he(12, ui.tab == t ? .bold : .regular)).lineLimit(1).minimumScaleFactor(0.7)
+                            }.foregroundStyle(ui.tab == t ? Ink.accent : Ink.mute).frame(width: w, height: 62).contentShape(Rectangle())
+                                .accessibilityElement(children: .combine).accessibilityAddTraits(ui.tab == t ? [.isButton, .isSelected] : .isButton)
+                                .accessibilityAction { pick(t) }
+                        } else { Color.clear.frame(width: w, height: 62) }
                     }
                 }.padding(.horizontal, 4)
             }
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0).onChanged { v in
                 guard drag != nil || abs(v.translation.width) > 8 else { return }
-                let x = max(0, min(3, (v.location.x - 4) / w - 0.5))
+                let x = max(0, min(4, (v.location.x - 4) / w - 0.5))
                 withAnimation(.interactiveSpring) { drag = x }
-                let t = order[Int(x.rounded())]
-                if t != ui.tab { withAnimation(.easeOut(duration: 0.16)) { ui.tab = t } }
+                if let t = order[Int(x.rounded())], t != ui.tab { withAnimation(.easeOut(duration: 0.16)) { ui.tab = t } }
             }.onEnded { v in
-                if drag == nil { pick(order[max(0, min(3, Int((v.location.x - 4) / w)))]) }
+                if drag == nil, let t = order[max(0, min(4, Int((v.location.x - 4) / w)))] { pick(t) }
                 withAnimation(.spring(duration: 0.3)) { drag = nil }
             })
+            .overlay {
+                Button { ui.add(store) } label: {
+                    Image(systemName: "plus").font(.system(size: 26, weight: .bold)).foregroundStyle(Ink.onAccent).frame(width: 62, height: 62)
+                        .background(Ink.accent.gradient, in: Circle()).overlay(Circle().strokeBorder(Ink.bg, lineWidth: 4)).shadow(color: Ink.accent.opacity(0.35), radius: 10, y: 4)
+                }.buttonStyle(PressStyle()).offset(y: -12).accessibilityLabel(ui.addTitle)
+            }
         }
         .environment(\.layoutDirection, .leftToRight)
         .frame(height: 62).frame(maxWidth: 520)
@@ -177,7 +192,7 @@ struct Rail: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 10) {
-                Image(systemName: "calendar.badge.clock").font(.system(size: 22, weight: .semibold)).foregroundStyle(Ink.accent)
+                Image("Logo").resizable().frame(width: 38, height: 38).clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                 He("שיעורים").font(.he(24, .black))
             }.padding(.horizontal, 14).padding(.top, 22).padding(.bottom, 18)
             ForEach(Tab.allCases, id: \.self) { t in
@@ -191,6 +206,7 @@ struct Rail: View {
                 }.buttonStyle(PressStyle()).accessibilityAddTraits(ui.tab == t ? .isSelected : [])
             }
             Spacer()
+            Big(ui.addTitle, icon: "plus") { ui.add(store) }.padding(.horizontal, 4).padding(.bottom, 8)
             if peer.state != .off { PeerLine().padding(.horizontal, 14) }
             Button { ui.sheet = .settings } label: {
                 HStack(spacing: 12) { Image(systemName: "gearshape.fill").frame(width: 28); He("הגדרות"); Spacer() }.font(.he(17, .medium)).foregroundStyle(Ink.mute).padding(.horizontal, 14).frame(height: 50).contentShape(Rectangle())
@@ -227,14 +243,6 @@ struct Head: View {
             if !wide {
                 Button { ui.sheet = .settings } label: { Image(systemName: "gearshape.fill").font(.system(size: 18)).foregroundStyle(Ink.mute).frame(width: 46, height: 46).background(Ink.card, in: Circle()) }.buttonStyle(PressStyle()).accessibilityLabel("הגדרות")
             }
-            if ui.tab != .stu {
-                Button {
-                    if store.doc.students.isEmpty { store.say("קודם הוסף תלמיד"); withAnimation(.snappy) { ui.tab = .stu } }
-                    else { ui.sheet = ui.tab == .pay ? .newPaid : .new(ui.tab == .cal ? ui.day : store.today) }
-                } label: {
-                    Image(systemName: "plus").font(.system(size: 21, weight: .bold)).foregroundStyle(Ink.onAccent).frame(width: 46, height: 46).background(Ink.accent.gradient, in: Circle())
-                }.buttonStyle(PressStyle()).accessibilityLabel(ui.tab == .pay ? "תשלום חדש" : "שיעור חדש")
-            }
         }.padding(.top, 16).overlay(alignment: .topLeading) { He("בס״ד").font(.he(12)).foregroundStyle(Ink.mute) }
     }
 }
@@ -254,6 +262,7 @@ struct SheetHost: View {
             case .pay(let id): if let l = store.doc.lesson(id) { PaySheet(l) } else { Gone() }
             case .settle(let id): if let s = store.doc.student(id) { SettleSheet(s: s) } else { Gone() }
             case .student(let id): if let s = store.doc.student(id) { StudentEditor(s) } else { Gone() }
+            case .newStudent(let n): StudentEditor(Student(name: n), isNew: true)
             case .stats(let id): if let s = store.doc.student(id) { StudentPage(s: s) } else { Gone() }
             case .settings: SettingsView()
             case .backup: SettingsView(.backup)

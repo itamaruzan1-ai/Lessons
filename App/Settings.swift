@@ -23,9 +23,9 @@ struct SettingsView: View {
     private let before = [(0, "ללא"), (5, "5 דק׳"), (10, "10 דק׳"), (15, "רבע שעה"), (30, "חצי שעה"), (60, "שעה"), (120, "שעתיים"), (1440, "יום")]
 
     enum Page: String, CaseIterable, Hashable {
-        case bell = "תזכורות", live = "ספירה לאחור חיה", link = "חיבור אייפון ואייפד", backup = "גיבוי ושחזור", looks = "מראה", colors = "צבעים"
-        var icon: String { switch self { case .bell: "bell.badge.fill"; case .live: "timer"; case .link: "link"; case .backup: "externaldrive.fill"; case .looks: "paintbrush.fill"; case .colors: "paintpalette.fill" } }
-        var tone: UInt32 { switch self { case .bell: 0xC23B3B; case .live: 0xC2571A; case .link: 0x3F6FD8; case .backup: 0x3B8745; case .looks: 0x8E4EC6; case .colors: 0xB83A6B } }
+        case bell = "תזכורות", intro = "מחיר מפגש ראשון", live = "ספירה לאחור חיה", link = "חיבור אייפון ואייפד", backup = "גיבוי ושחזור", looks = "מראה", colors = "צבעים"
+        var icon: String { switch self { case .bell: "bell.badge.fill"; case .intro: "gift.fill"; case .live: "timer"; case .link: "link"; case .backup: "externaldrive.fill"; case .looks: "paintbrush.fill"; case .colors: "paintpalette.fill" } }
+        var tone: UInt32 { switch self { case .bell: 0xC23B3B; case .intro: 0x0E8F8A; case .live: 0xC2571A; case .link: 0x3F6FD8; case .backup: 0x3B8745; case .looks: 0x8E4EC6; case .colors: 0xB83A6B } }
     }
     @State private var path: [Page]
     init(_ p: Page? = nil) { _path = State(initialValue: p.map { [$0] } ?? []) }
@@ -57,12 +57,15 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private func page(_ p: Page) -> some View {
-        switch p { case .bell: reminders; case .live: live; case .link: link; case .backup: backup; case .looks: looks; case .colors: colors }
+        switch p { case .bell: reminders; case .intro: intro; case .live: live; case .link: link; case .backup: backup; case .looks: looks; case .colors: colors }
     }
     /// What is set now, and whether it needs attention
     private func state(_ p: Page) -> (String, Bool) {
         switch p {
         case .bell: return !allowed ? ("ההתראות כבויות באייפון", true) : (store.doc.before == 0 ? "בלי תזכורת לפני שיעור" : "\(Day.span(store.doc.before)) לפני כל שיעור", false)
+        case .intro:
+            let h = store.doc.firstPrice("home"), z = store.doc.firstPrice("zoom")
+            return (h == 0 && z == 0 ? "כבוי" : [h > 0 ? "\(Money.shekel(h)) בבית" : nil, z > 0 ? "\(Money.shekel(z)) זום" : nil].compactMap { $0 }.joined(separator: " · "), false)
         case .live: return (liveOn ? "\(liveLead) דק׳ לפני השיעור" : "כבויה", false)
         case .link: switch peer.state { case .off: return ("לא מחובר", false); case .searching: return ("מחפש את המכשיר השני", false); case .connected(let n): return ("מחובר ל\(n)", false) }
         case .backup: return backupFailed ? ("הגיבוי האחרון נכשל", true) : savedAt == 0 ? ("עוד לא נשמר גיבוי", true) : ("גיבוי אחרון \(Day.short(Day.key(Date(timeIntervalSince1970: savedAt))))", Date().timeIntervalSince1970 - savedAt > 14 * 86400)
@@ -95,6 +98,14 @@ struct SettingsView: View {
             }
             Toggle(isOn: $askPaid) { He("בסוף שיעור לשאול אם שולם").font(.he(17)) }.tint(Ink.green).onChange(of: askPaid) { Task { await store.settle() } }
             note("בלחיצה ארוכה על ההתראה אפשר לסמן ביט, מזומן או פייבוקס בלי לפתוח את האפליקציה.")
+    }
+
+    @ViewBuilder private var intro: some View {
+        HStack(spacing: 10) {
+            Field(title: "בבית (₪)", text: Binding(get: { store.doc.setting("fh") }, set: { store.set("fh", $0) }), keys: .decimalPad)
+            Field(title: "זום (₪)", text: Binding(get: { store.doc.setting("fz") }, set: { store.set("fz", $0) }), keys: .decimalPad)
+        }
+        note("בשיעור הראשון של תלמיד חדש המחיר הזה נבחר לבד, ואפשר לכבות אותו באותו מסך. בשיעור ארוך יותר הוא חל רק על השעה הראשונה. שדה ריק מבטל.")
     }
 
     @ViewBuilder private var live: some View {
@@ -218,7 +229,7 @@ struct Welcome: View {
             Ink.bg.ignoresSafeArea()
             ScrollView {
                 VStack(spacing: 20) {
-                    ZStack { Sky(hour: 10); Image(systemName: "calendar.badge.clock").font(.system(size: 74, weight: .semibold)).foregroundStyle(.white) }.frame(height: 210).clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous)).rise(0)
+                    ZStack { Sky(hour: 10); Image("Logo").resizable().frame(width: 124, height: 124).clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous)).shadow(color: .black.opacity(0.3), radius: 16, y: 8) }.frame(height: 210).clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous)).rise(0)
                     He("השיעורים שלך, במכשיר שלך").font(.he(28, .black)).multilineTextAlignment(.center).rise(1)
                     He("הכל נשמר כאן, בלי שרת ובלי חשבון. אם יש לך גיבוי מהאתר, טען אותו עכשיו.").font(.he(17)).foregroundStyle(Ink.mute).multilineTextAlignment(.center).rise(2)
                     ImportButton(done: finish) { HStack(spacing: 8) { Image(systemName: "square.and.arrow.down"); He("טעינת גיבוי מהאתר") }.font(.he(18, .bold)).frame(maxWidth: .infinity, minHeight: 54).background(Ink.accent, in: RoundedRectangle(cornerRadius: 17, style: .continuous)).foregroundStyle(Ink.onAccent) }.buttonStyle(PressStyle()).rise(3)

@@ -5,7 +5,6 @@ struct StudentsView: View {
     @EnvironmentObject var ui: UI
     let wide: Bool
     @State private var name = ""
-    @FocusState private var focus: Bool
 
     var body: some View {
         let q = name.trimmingCharacters(in: .whitespaces)
@@ -14,27 +13,14 @@ struct StudentsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Head(title: "תלמידים", wide: wide)
-                HStack(spacing: 8) {
-                    TextField("חיפוש או שם תלמיד חדש", text: $name).font(.he(17)).focused($focus).submitLabel(.done).onSubmit(add)
-                        .padding(.horizontal, 14).frame(height: 50).background(Ink.card2, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-                    Button(action: add) { He("הוסף").font(.he(17, .bold)).padding(.horizontal, 20).frame(height: 50).background(Ink.accent, in: RoundedRectangle(cornerRadius: 15, style: .continuous)).foregroundStyle(Ink.onAccent) }.buttonStyle(PressStyle()).disabled(q.isEmpty).opacity(q.isEmpty ? 0.45 : 1)
-                }
-                if all.isEmpty { Empty(icon: "person.badge.plus", title: "עוד אין תלמידים", text: "הוסף תלמיד כאן, או טען גיבוי מהאתר דרך ההגדרות") }
+                if all.count > 6 { SearchBox(text: $name) }
+                if a.isEmpty && !q.isEmpty { Big("הוסף את \(q)", icon: "plus", tint: Ink.accent.opacity(0.16), on: Ink.accent) { ui.sheet = .newStudent(q); name = "" } }
+                if all.isEmpty { Empty(icon: "person.badge.plus", title: "עוד אין תלמידים", text: "לחץ על + למטה, או טען גיבוי מהאתר דרך ההגדרות") }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: wide ? 2 : 1), spacing: 10) {
                     ForEach(Array(a.enumerated()), id: \.element.id) { i, s in row(s).rise(i) }
                 }
             }.padding(.horizontal, wide ? 26 : 16).padding(.bottom, 120)
         }.scrollIndicators(.hidden).scrollDismissesKeyboard(.immediately)
-    }
-
-    private func add() {
-        let n = name.trimmingCharacters(in: .whitespaces)
-        guard !n.isEmpty else { return }
-        if store.doc.students.contains(where: { $0.name == n }) { store.say("כבר יש תלמיד בשם הזה"); return }
-        let s = Student(name: n)
-        withAnimation(.snappy) { store.put(s) }
-        name = ""; focus = false
-        ui.sheet = .student(s.id)
     }
 
     private func row(_ s: Student) -> some View {
@@ -58,6 +44,17 @@ struct StudentsView: View {
                 Image(systemName: "chevron.forward").font(.system(size: 13, weight: .bold)).foregroundStyle(Ink.mute)
             }.padding(13)
         }
+    }
+}
+
+struct SearchBox: View {
+    @Binding var text: String
+    var body: some View {
+        HStack(spacing: 9) {
+            Image(systemName: "magnifyingglass").foregroundStyle(Ink.mute)
+            Input(text: $text, hint: "חיפוש תלמיד").frame(height: 48)
+            if !text.isEmpty { Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Ink.mute).frame(width: 40, height: 44) }.accessibilityLabel("ניקוי") }
+        }.padding(.horizontal, 14).background(Ink.card2, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
     }
 }
 
@@ -131,8 +128,9 @@ struct StudentEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var s: Student
     @State private var ask = false
-    private let first: Student
-    init(_ s: Student) {
+    private let first: Student, isNew: Bool, saved: (Student) -> Void
+    init(_ s: Student, isNew: Bool = false, saved: @escaping (Student) -> Void = { _ in }) {
+        self.isNew = isNew; self.saved = saved
         var x = s
         // The old general price is shown in both fields, as on the site
         if x.ph.isEmpty { x.ph = x.price }; if x.pz.isEmpty { x.pz = x.price }
@@ -141,11 +139,12 @@ struct StudentEditor: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
-                SheetTitle("תלמיד") { dismiss() }
+                SheetTitle(isNew ? "תלמיד חדש" : "תלמיד") { dismiss() }
                 Field(title: "שם", text: $s.name)
                 Card { VStack(spacing: 12) {
                     He("מחירון לשיעור").font(.he(17, .bold)).frame(maxWidth: .infinity, alignment: .leading)
                     HStack(spacing: 10) { Field(title: "בבית (₪)", text: $s.ph, keys: .decimalPad); Field(title: "זום (₪)", text: $s.pz, keys: .decimalPad) }
+                    if (s.ph.isEmpty && s.pz.isEmpty), let u = usual { Button { withAnimation(.snappy) { s.ph = u.0; s.pz = u.1 } } label: { He("כמו אצל רוב התלמידים: ₪\(u.0) בבית, ₪\(u.1) זום").font(.he(15, .bold)).foregroundStyle(Ink.accent).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading) }.buttonStyle(PressStyle()) }
                     Label2("מיקום רגיל"); Choice(value: $s.dm, options: [("home", "פרונטלי בבית"), ("zoom", "זום")])
                 } }
                 Field(title: "כיתה", text: $s.grade)
@@ -157,7 +156,7 @@ struct StudentEditor: View {
                     TextField("", text: $s.notes, axis: .vertical).lineLimit(4...12).font(.he(17)).padding(14).background(Ink.card2, in: RoundedRectangle(cornerRadius: 13, style: .continuous)).accessibilityLabel("רקע")
                 }
                 Big("שמור", icon: "checkmark") { save() }
-                Button("מחיקת התלמיד", role: .destructive) { ask = true }.font(.he(16, .medium)).foregroundStyle(Ink.red).frame(minHeight: 44)
+                if !isNew { Button("מחיקת התלמיד", role: .destructive) { ask = true }.font(.he(16, .medium)).foregroundStyle(Ink.red).frame(minHeight: 44) }
             }.padding(20)
         }
         .scrollDismissesKeyboard(.interactively).interactiveDismissDisabled(s != first)
@@ -165,15 +164,25 @@ struct StudentEditor: View {
             Button("מחק", role: .destructive) { dismiss(); store.removeStudent(first.id); store.say("נמחק") }
         }
     }
+    /// The most common price of each kind
+    private var usual: (String, String)? {
+        func top(_ m: String) -> String? {
+            let a = store.doc.students.map { $0.rate(m) }.filter { $0 > 0 }
+            return Dictionary(grouping: a) { $0 }.max { ($0.value.count, $0.key) < ($1.value.count, $1.key) }.map { Money.plain($0.key) }
+        }
+        guard let h = top("home"), let z = top("zoom") else { return nil }
+        return (h, z)
+    }
     private var count: Int { store.doc.lessons.filter { $0.sid == first.id }.count }
     private func save() {
         s.name = s.name.trimmingCharacters(in: .whitespaces)
         guard !s.name.isEmpty else { store.say("חסר שם"); return }
+        if isNew && store.doc.students.contains(where: { $0.name == s.name }) { store.say("כבר יש תלמיד בשם הזה"); return }
         for p in [s.ph, s.pz] where !p.isEmpty && Money.value(p) == nil { store.say("המחיר לא תקין"); return }
         s.zl = s.zl.trimmingCharacters(in: .whitespacesAndNewlines)
         if !s.zl.isEmpty && !s.zl.contains("://") { s.zl = "https://" + s.zl }
         s.price = ""
-        store.put(s); dismiss(); store.say("נשמר")
+        withAnimation(.snappy) { store.put(s) }; saved(s); dismiss(); store.say(isNew ? "\(s.name) נוסף" : "נשמר")
     }
 }
 

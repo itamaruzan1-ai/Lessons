@@ -22,10 +22,10 @@ struct HomeView: View {
                 Head(title: greeting, wide: wide)
                 if wide {
                     HStack(alignment: .top, spacing: 22) {
-                        VStack(spacing: 14) { Hero(l: next); todayList; debt; backup }.frame(maxWidth: .infinity)
+                        VStack(spacing: 14) { Hero(l: next); todayList; debt; again; backup }.frame(maxWidth: .infinity)
                         VStack(alignment: .leading, spacing: 10) { ahead }.frame(maxWidth: .infinity)
                     }
-                } else { Hero(l: next); todayList; tomorrow; debt; backup }
+                } else { Hero(l: next); todayList; tomorrow; debt; again; backup }
             }.padding(.horizontal, wide ? 26 : 16).padding(.bottom, 110)
         }.scrollIndicators(.hidden)
     }
@@ -47,6 +47,28 @@ struct HomeView: View {
         if !a.isEmpty {
             let sum = a.reduce(0) { $0 + store.doc.cost($1) }
             line("shekelsign.circle.fill", Ink.red, a.count == 1 ? "שיעור אחד ממתין לתשלום" : "\(a.count) שיעורים ממתינים לתשלום", sum > 0 ? Money.shekel(sum) : "") { withAnimation(.spring(duration: 0.34)) { ui.tab = .pay } }.rise(4)
+        }
+    }
+
+    /// Students of the last two weeks who have nothing planned
+    @ViewBuilder private var again: some View {
+        let from = Day.add(store.today, -14)
+        let ahead = Set(store.doc.lessons.filter { !$0.cx && $0.finish > store.now }.map(\.sid))
+        let a = store.ordered.reversed().filter { !$0.cx && $0.date >= from && !ahead.contains($0.sid) && store.doc.student($0.sid) != nil }
+            .reduce(into: [Lesson]()) { r, l in if !r.contains(where: { $0.sid == l.sid }) { r.append(l) } }
+        if !a.isEmpty {
+            VStack(alignment: .leading, spacing: 9) {
+                He("לקבוע שוב?").font(.he(18, .bold))
+                ForEach(a.prefix(3)) { l in
+                    Button { ui.sheet = .repeatLesson(l.id) } label: {
+                        HStack(spacing: 12) {
+                            Avatar(name: store.name(l), size: 40)
+                            VStack(alignment: .leading, spacing: 0) { He(store.name(l)).font(.he(17, .bold)).foregroundStyle(Ink.text); He("קודם: יום \(Day.names[Day.weekday(l.date)]) \(Day.short(l.date)) ב-\(l.time)").font(.he(14)).foregroundStyle(Ink.mute) }
+                            Spacer(); Image(systemName: "calendar.badge.plus").font(.system(size: 20, weight: .medium)).foregroundStyle(Ink.accent)
+                        }.padding(12).background(Ink.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous)).contentShape(Rectangle())
+                    }.buttonStyle(PressStyle())
+                }
+            }.rise(5)
         }
     }
 

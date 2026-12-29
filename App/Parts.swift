@@ -72,10 +72,13 @@ struct Field: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             He(title).font(.he(14)).foregroundStyle(Ink.mute)
-            TextField("", text: $text).font(.he(17)).keyboardType(keys).multilineTextAlignment(ltr ? .trailing : .leading)
-                .autocorrectionDisabled(ltr).textInputAutocapitalization(ltr ? .never : .sentences)
-                .padding(.horizontal, 14).frame(minHeight: 48)
-                .background(Ink.card2, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+            Group {
+                if keys == .decimalPad { PriceInput(text: $text) }
+                else {
+                    Input(text: $text, keys: keys, ltr: ltr).padding(.horizontal, 14).frame(minHeight: 50)
+                        .background(Ink.card2, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                }
+            }
                 .accessibilityLabel(title)
         }
     }
@@ -116,6 +119,7 @@ struct LessonRow: View {
         var p = [String]()
         if showDate { p.append(l.hours) }
         p.append(l.isZoom ? "זום" : "בבית")
+        if l.fm && !l.cx { p.append("מפגש ראשון") }
         if l.cx { p.append("בוטל") } else if l.units == 2 { p.append("כפול") } else if l.units > 2 { p.append("\(l.units) שיעורים") }
         if l.paid && !l.cx && !l.method.isEmpty { p.append(l.method) }
         return p.joined(separator: " · ")

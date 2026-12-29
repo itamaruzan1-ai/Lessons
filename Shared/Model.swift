@@ -90,12 +90,14 @@ struct Lesson: Codable, Equatable, Identifiable, Hashable {
     var cx = false
     var paid = false
     var amount = "", method = "", note = ""
+    /// First meeting with this student, at the introductory price (new in the app)
+    var fm = false
 
     init(id: String = UUID().uuidString.lowercased(), sid: String, date: String, time: String, end: String = "", mode: String = "home") {
         self.id = id; self.sid = sid; self.date = date; self.time = time; self.end = end; self.mode = mode
     }
 
-    enum CodingKeys: String, CodingKey { case id, u, sid, date, time, end, mode, cp, cx, paid, amount, method, note }
+    enum CodingKeys: String, CodingKey { case id, u, sid, date, time, end, mode, cp, cx, paid, amount, method, note, fm }
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
@@ -106,11 +108,12 @@ struct Lesson: Codable, Equatable, Identifiable, Hashable {
         end = c.loose(.end)
         mode = c.loose(.mode) == "zoom" ? "zoom" : "home"
         cp = c.loose(.cp); cx = c.flag(.cx); paid = c.flag(.paid)
-        amount = c.loose(.amount); method = c.loose(.method); note = c.loose(.note)
+        amount = c.loose(.amount); method = c.loose(.method); note = c.loose(.note); fm = c.flag(.fm)
     }
 
     var isZoom: Bool { mode == "zoom" }
     var place: String { isZoom ? "זום" : "פרונטלי בבית" }
+    var startKey: String { date + " " + time }
     var hours: String { Day.range(time, endTime) }
     var endTime: String { end.isEmpty ? Day.clock(Day.minutes(time) + 60) : end }
     /// Minutes. A missing or reversed end counts as one hour, as on the site.
@@ -133,7 +136,7 @@ struct Doc: Codable, Equatable {
     var cv: [String: Int64] = [:]
     var set: [String: String] = [:]
 
-    static let defaults = ["rm": "08:00", "rb": "60", "ch": "3", "cz": "7", "cc": "8"]
+    static let defaults = ["rm": "08:00", "rb": "60", "ch": "3", "cz": "7", "cc": "8", "fh": "100", "fz": "90"]
     init() {}
 
     private struct Key: CodingKey {
@@ -177,6 +180,7 @@ struct Doc: Codable, Equatable {
         switch k {
         case "rm": return v.isEmpty || Day.isTime(v)
         case "rb": guard let n = Int(v) else { return false }; return n == 0 || (5...40320).contains(n)
+        case "fh", "fz": return v.isEmpty || (Money.value(v).map { $0 >= 0 } ?? false)
         default: guard let n = Int(v) else { return false }; return (1...11).contains(n)
         }
     }
@@ -190,7 +194,14 @@ struct Doc: Codable, Equatable {
 
     // MARK: Prices and status
 
-    func listPrice(_ l: Lesson) -> Double { Double(l.units) * (student(l.sid)?.rate(l.mode) ?? 0) }
+    /// Zero when no introductory price is set
+    func firstPrice(_ mode: String) -> Double { Money.value(setting(mode == "zoom" ? "fz" : "fh")) ?? 0 }
+    /// Only the first hour of a first meeting gets the introductory price
+    func listPrice(_ l: Lesson) -> Double {
+        let rate = student(l.sid)?.rate(l.mode) ?? 0, intro = firstPrice(l.mode)
+        return l.fm && intro > 0 ? intro + Double(l.units - 1) * rate : Double(l.units) * rate
+    }
+    func isFirst(_ l: Lesson) -> Bool { !l.sid.isEmpty && !lessons.contains { $0.id != l.id && $0.sid == l.sid && !$0.cx && $0.startKey < l.startKey } }
     func cost(_ l: Lesson) -> Double { l.cx ? 0 : Money.value(l.cp) ?? listPrice(l) }
     func status(_ l: Lesson, now: Date = Date()) -> LessonStatus {
         l.cx ? .canceled : l.paid ? .paid : l.finish <= now ? .unpaid : .soon
