@@ -143,7 +143,7 @@ struct LessonRow: View {
             }.buttonStyle(PressStyle())
             if st == .unpaid {
                 Button { ui.sheet = .pay(l.id) } label: {
-                    He(store.doc.cost(l) > 0 ? "שולם \(Money.shekel(store.doc.cost(l)))" : "שולם").font(.he(15, .bold)).lineLimit(1)
+                    He(store.doc.cost(l) > 0 ? "שולם? \(Money.shekel(store.doc.cost(l)))" : "שולם?").font(.he(15, .bold)).lineLimit(1)
                         .padding(.horizontal, 13).frame(minHeight: 44).background(Ink.accent.opacity(0.17), in: Capsule()).foregroundStyle(Ink.accent)
                 }.buttonStyle(PressStyle()).accessibilityLabel("סימון כשולם")
             } else if st == .paid {
