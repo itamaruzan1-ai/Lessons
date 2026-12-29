@@ -21,18 +21,24 @@ struct PaymentsView: View {
     }
 
     @ViewBuilder private func list(_ wait: [Lesson], _ paid: [Lesson]) -> some View {
-        Choice(value: $done, options: [(false, "ממתינים (\(wait.count))"), (true, "שולמו (\(paid.count))")])
+        Choice(value: $done, options: [(false, "ממתינים"), (true, "שולמו")])
         if !done {
             if wait.isEmpty { Empty(icon: "checkmark.seal.fill", title: "הכל שולם 🎉", text: "אין שיעורים שממתינים לתשלום") }
             else {
                 Card { HStack(alignment: .firstTextBaseline) {
-                    He("סה״כ לפי מחיר לשיעור").font(.he(15)).foregroundStyle(Ink.mute); Spacer()
+                    He("סה״כ ממתין לתשלום").font(.he(15)).foregroundStyle(Ink.mute); Spacer()
                     He(Money.shekel(wait.reduce(0) { $0 + store.doc.cost($1) })).font(.he(27, .black)).foregroundStyle(Ink.red).contentTransition(.numericText())
                 } }
-                ForEach(Array(wait.enumerated()), id: \.element.id) { i, l in LessonRow(l: l, showDate: true).rise(i).transition(.move(edge: .leading).combined(with: .opacity)) }
+                ForEach(Array(debts(wait).enumerated()), id: \.element.id) { i, d in DebtCard(d: d, open: open == d.id) { withAnimation(.snappy(duration: 0.3)) { open = open == d.id ? "" : d.id } }.rise(i).transition(.move(edge: .leading).combined(with: .opacity)) }
             }
         } else if paid.isEmpty { Empty(icon: "tray", title: "עוד אין תשלומים", text: "שיעור שתסמן כשולם יופיע כאן") }
         else { ledger(paid) }
+    }
+
+    /// The largest debt first
+    private func debts(_ wait: [Lesson]) -> [Debt] {
+        Dictionary(grouping: wait, by: \.sid).map { Debt(id: $0.key, lessons: $0.value, sum: $0.value.reduce(0) { $0 + store.doc.cost($1) }) }
+            .sorted { ($0.sum, $1.id) > ($1.sum, $0.id) }
     }
 
     @ViewBuilder private func ledger(_ paid: [Lesson]) -> some View {
@@ -95,6 +101,82 @@ struct PaymentsView: View {
                 He("לפי חודש השיעור, בשקלים").font(.he(13)).foregroundStyle(Ink.mute)
             }
         }
+    }
+}
+
+struct Debt: Identifiable { var id: String, lessons: [Lesson], sum: Double }
+
+/// One student, everything he owes, and the two things one does about it
+struct DebtCard: View {
+    @EnvironmentObject var store: Store
+    @EnvironmentObject var ui: UI
+    let d: Debt, open: Bool, toggle: () -> Void
+
+    var body: some View {
+        let s = store.doc.student(d.id), name = s?.name ?? "תלמיד נמחק"
+        Card(pad: 14) {
+            VStack(spacing: 12) {
+                Button(action: toggle) {
+                    HStack(spacing: 12) {
+                        Avatar(name: name)
+                        VStack(alignment: .leading, spacing: 0) {
+                            He(name).font(.he(18, .bold)).lineLimit(1)
+                            He(d.lessons.count == 1 ? "\(Day.full(d.lessons[0].date))" : "\(d.lessons.count) שיעורים, מ-\(Day.short(d.lessons[0].date))").font(.he(14)).foregroundStyle(Ink.mute)
+                        }
+                        Spacer(minLength: 4)
+                        He(d.sum > 0 ? Money.shekel(d.sum) : "ללא מחיר").font(.he(d.sum > 0 ? 22 : 15, .black)).foregroundStyle(d.sum > 0 ? Ink.red : Ink.mute).contentTransition(.numericText())
+                        Image(systemName: "chevron.down").font(.system(size: 13, weight: .bold)).foregroundStyle(Ink.mute).rotationEffect(.degrees(open ? 180 : 0))
+                    }.contentShape(Rectangle())
+                }.buttonStyle(PressStyle())
+                if open { VStack(spacing: 0) { ForEach(d.lessons) { l in Rectangle().fill(Ink.line).frame(height: 1); LessonRow(l: l, showDate: true, named: false) } } }
+                HStack(spacing: 9) {
+                    Button { ui.sheet = d.lessons.count == 1 || s == nil ? .pay(d.lessons[0].id) : .settle(d.id) } label: { label(d.lessons.count == 1 ? "שילם" : "שילם הכל", "checkmark", Ink.green, Ink.onAccent) }.buttonStyle(PressStyle())
+                    if let s { remind(s) }
+                }
+            }
+        }
+    }
+
+    private func label(_ t: String, _ icon: String, _ tint: Color, _ on: Color) -> some View {
+        HStack(spacing: 7) { Image(systemName: icon); He(t) }.font(.he(16, .bold)).lineLimit(1).frame(maxWidth: .infinity, minHeight: 46).background(tint, in: RoundedRectangle(cornerRadius: 14, style: .continuous)).foregroundStyle(on)
+    }
+    /// Opens WhatsApp with a ready message. Nothing is sent until he presses send there.
+    @ViewBuilder private func remind(_ s: Student) -> some View {
+        let student = Phone.whatsapp(s.phone, text: message(s)), parent = Phone.whatsapp(s.pph, text: message(s))
+        let face = label("תזכורת", "message.fill", Ink.card2, Ink.text)
+        if let student, let parent {
+            Menu { Link("אל \(s.parent.isEmpty ? "ההורה" : s.parent)", destination: parent); Link("אל התלמיד", destination: student) } label: { face }
+        } else if let u = parent ?? student { Link(destination: u) { face }.buttonStyle(PressStyle()) }
+    }
+    private func message(_ s: Student) -> String {
+        let days = d.lessons.map { Day.short($0.date) }.joined(separator: ", ")
+        let what = d.lessons.count == 1 ? "על השיעור של \(s.name) בתאריך \(days)" : "על \(d.lessons.count) שיעורים של \(s.name) (\(days))"
+        return "היי, תזכורת קטנה לגבי התשלום \(what)" + (d.sum > 0 ? ", סה״כ \(Money.plain(d.sum)) ש״ח" : "") + ". תודה!"
+    }
+}
+
+struct SettleSheet: View {
+    @EnvironmentObject var store: Store
+    @Environment(\.dismiss) private var dismiss
+    let s: Student
+    @State private var method = ""
+    var body: some View {
+        let a = store.unpaid.filter { $0.sid == s.id }, sum = a.reduce(0) { $0 + store.doc.cost($1) }, blank = a.filter { store.doc.cost($0) == 0 }.count
+        ScrollView {
+            VStack(spacing: 18) {
+                Avatar(name: s.name, size: 60)
+                VStack(spacing: 0) { He(s.name).font(.he(23, .black)); He(Money.shekel(sum)).font(.he(40, .black)).foregroundStyle(Ink.green) }
+                Card { VStack(spacing: 9) { ForEach(a) { l in HStack { He("\(Day.full(l.date)) · \(l.hours)").font(.he(15)); Spacer(); He(store.doc.cost(l) > 0 ? Money.shekel(store.doc.cost(l)) : "ללא מחיר").font(.he(16, .bold)) } } } }
+                if blank > 0 { He(blank == 1 ? "שיעור אחד יסומן כשולם בלי סכום" : "\(blank) שיעורים יסומנו כשולמו בלי סכום").font(.he(14)).foregroundStyle(Ink.orange) }
+                VStack(spacing: 8) { Label2("אופן תשלום"); MethodChips(method: $method) }
+                Big(a.count == 1 ? "סמן כשולם" : "סמן \(a.count) שיעורים כשולמו", icon: "checkmark", tint: Ink.green) {
+                    dismiss()
+                    withAnimation(.snappy) { store.payAll(a.map(\.id), method: method) }
+                    store.cheer(s.name, sum)
+                }.disabled(a.isEmpty)
+                He("שילם סכום אחר? פתח את הרשימה בכרטיס שלו וסמן כל שיעור בנפרד.").font(.he(14)).foregroundStyle(Ink.mute).multilineTextAlignment(.center)
+            }.padding(22).padding(.top, 10)
+        }.presentationDragIndicator(.visible)
     }
 }
 

@@ -19,7 +19,9 @@ struct ShotsView: View {
         func sheet(_ n: String, _ s: Sheet, _ h: CGFloat = 1000) async {
             await shot("\(out)/sheet-\(n).png", CGSize(width: 393, height: h), SheetHost(sheet: s).environmentObject(UI()).environment(\.layoutDirection, .rightToLeft).environment(\.locale, Locale(identifier: "he_IL")).preferredColorScheme(.dark))
         }
-        await sheet("edit", .lesson("a0"), 1100); await sheet("new", .new(day)); await sheet("pay", .pay("p0")); await sheet("student", .student("s0"), 1150); await sheet("stats", .stats("s0")); await sheet("settings", .settings, 2300)
+        await sheet("edit", .lesson("a0"), 1100); await sheet("new", .new(day)); await sheet("pay", .pay("p0")); await sheet("student", .student("s0"), 1150); await sheet("stats", .stats("s0")); await sheet("settings", .settings); await sheet("settle", .settle("s4"))
+        for p in SettingsView.Page.allCases { await shot("\(out)/set-\(p.icon).png", phone, SettingsView(p).environment(\.layoutDirection, .rightToLeft).environment(\.locale, Locale(identifier: "he_IL")).preferredColorScheme(.dark)) }
+        await shot("\(out)/month.png", phone, ZStack { Ink.bg; CalendarView(wide: false, full: true).environmentObject({ let u = UI(); u.tab = .cal; return u }()) }.foregroundStyle(Ink.text).environment(\.layoutDirection, .rightToLeft).preferredColorScheme(.dark))
         await shot("\(out)/welcome.png", phone, Welcome {}.environment(\.layoutDirection, .rightToLeft).preferredColorScheme(.dark))
         await shot("\(out)/paid.png", phone, Celebration(text: "שולם!", sub: "דניאל · ₪130").environment(\.layoutDirection, .rightToLeft).preferredColorScheme(.dark))
         let t0 = Date()
@@ -64,7 +66,7 @@ struct ShotsView: View {
         }
         add("a0", 0, 0, "16:00", 60); add("a1", 1, 0, "17:30", 90); add("a2", 2, 0, "13:00", 60)
         add("b0", 3, 1, "16:00", 60); add("b1", 4, 3, "18:00", 120); add("b2", 0, 7, "16:00", 60); add("b3", 1, 9, "17:00", 60)
-        add("p0", 3, -2, "16:00", 60); add("p1", 4, -4, "18:00", 120)
+        add("p0", 3, -2, "16:00", 60); add("p1", 4, -4, "18:00", 120); add("p2", 4, -11, "18:00", 60)
         for i in 0..<34 { add("h\(i)", i % 5, -5 - i * 4, "\(15 + i % 4):00", i % 3 == 0 ? 120 : 60, paid: true) }
         return d
     }

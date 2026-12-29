@@ -11,7 +11,8 @@ final class Store: ObservableObject {
     @Published var toast: String?
     /// Lesson to open after a tap on a notification or a widget
     @Published var openLesson: String?
-    @Published var celebrate: Lesson?
+    struct Cheer: Equatable { var id = UUID(); var name: String, amount: Double }
+    @Published var celebrate: Cheer?
     @Published var loadProblem: String?
 
     private var clock: Int64 = 0
@@ -117,6 +118,18 @@ final class Store: ObservableObject {
         if !method.isEmpty { l.method = method }
         put([l])
         return l
+    }
+
+    /// Marks several lessons as paid, each with its own price
+    func payAll(_ ids: [String], method: String) {
+        var list = [Lesson]()
+        for id in ids {
+            guard var l = doc.lesson(id), !l.cx, !l.paid else { continue }
+            let c = doc.cost(l)
+            l.paid = true; l.method = method; l.amount = c > 0 ? Money.plain(c) : ""
+            list.append(l)
+        }
+        put(list)
     }
 
     func importFile(_ d: Doc, replace: Bool) {

@@ -49,14 +49,13 @@ struct StudentsView: View {
                         Avatar(name: s.name, size: 48)
                         VStack(alignment: .leading, spacing: 1) {
                             He(s.name).font(.he(18, .bold)).lineLimit(1)
-                            He([s.grade, price].filter { !$0.isEmpty }.joined(separator: " · ")).font(.he(14)).foregroundStyle(Ink.mute).lineLimit(1)
-                            if debt > 0 { He("ממתין \(Money.shekel(debt))").font(.he(14, .bold)).foregroundStyle(Ink.red) }
-                            else { He(mine.count == 1 ? "שיעור אחד" : "\(mine.count) שיעורים").font(.he(14)).foregroundStyle(Ink.mute) }
+                            He(s.grade.isEmpty ? price : s.grade).font(.he(14)).foregroundStyle(Ink.mute).lineLimit(1)
                         }
                         Spacer(minLength: 0)
+                        if debt > 0 { He(Money.shekel(debt)).font(.he(16, .bold)).foregroundStyle(Ink.red).accessibilityLabel("ממתין לתשלום \(Money.shekel(debt))") }
                     }.contentShape(Rectangle())
                 }.buttonStyle(PressStyle())
-                Button { ui.sheet = .student(s.id) } label: { Image(systemName: "pencil").font(.system(size: 17, weight: .semibold)).foregroundStyle(Ink.accent).frame(width: 46, height: 46).background(Ink.card2, in: Circle()) }.buttonStyle(PressStyle()).accessibilityLabel("עריכת \(s.name)")
+                Image(systemName: "chevron.forward").font(.system(size: 13, weight: .bold)).foregroundStyle(Ink.mute)
             }.padding(13)
         }
     }
@@ -78,17 +77,18 @@ struct StudentPage: View {
                 }.padding(.top, 22)
                 contacts
                 HStack(spacing: 10) {
+                    Big("שיעור חדש", icon: "plus") { ui.sheet = mine.last.map { .repeatLesson($0.id) } ?? .new(store.today) }
+                    Big("עריכה", icon: "pencil", tint: Ink.card2, on: Ink.text) { ui.sheet = .student(s.id) }
+                }
+                if !s.notes.isEmpty { Card { VStack(alignment: .leading, spacing: 5) { Label2("רקע, מה לומדים, קשיים"); He(s.notes).font(.he(16)).textSelection(.enabled) } } }
+                Card { HStack { He("מחיר לשיעור").font(.he(15)).foregroundStyle(Ink.mute); Spacer(); He([s.rate("home") > 0 ? "\(Money.shekel(s.rate("home"))) בבית" : nil, s.rate("zoom") > 0 ? "\(Money.shekel(s.rate("zoom"))) זום" : nil].compactMap { $0 }.joined(separator: " · ").ifEmpty("לא הוגדר")).font(.he(16, .bold)) } }
+                HStack(spacing: 10) {
                     fact("סה״כ שולם", Money.shekel(mine.filter { $0.paid && !$0.cx }.compactMap { Money.value($0.amount) }.reduce(0, +)))
                     fact("שיעורים שהיו", "\(past.count)")
                 }
                 HStack(spacing: 10) { fact("אורך נפוץ", usual(past)); fact("בשבוע בממוצע", weekly(past)) }
-                if !s.notes.isEmpty { Card { VStack(alignment: .leading, spacing: 5) { Label2("רקע, מה לומדים, קשיים"); He(s.notes).font(.he(16)).textSelection(.enabled) } } }
-                HStack(spacing: 10) {
-                    Big("שיעור חדש", icon: "plus") { ui.sheet = mine.last.map { .repeatLesson($0.id) } ?? .new(store.today) }
-                    Big("עריכה", icon: "pencil", tint: Ink.card2, on: Ink.text) { ui.sheet = .student(s.id) }
-                }
                 if !mine.isEmpty {
-                    VStack(alignment: .leading, spacing: 9) { He("כל השיעורים").font(.he(19, .bold)); LazyVStack(spacing: 9) { ForEach(mine.reversed()) { LessonRow(l: $0, showDate: true) } } }
+                    VStack(alignment: .leading, spacing: 9) { He("כל השיעורים").font(.he(19, .bold)); LazyVStack(spacing: 9) { ForEach(mine.reversed()) { LessonRow(l: $0, showDate: true, named: false) } } }
                 }
             }.padding(20)
         }.presentationDragIndicator(.visible)
@@ -184,3 +184,5 @@ struct SheetTitle: View {
         HStack { He(t).font(.he(24, .black)); Spacer(); Button(action: close) { Image(systemName: "xmark").font(.system(size: 15, weight: .bold)).foregroundStyle(Ink.mute).frame(width: 44, height: 44).background(Ink.card2, in: Circle()) }.buttonStyle(PressStyle()).accessibilityLabel("סגור") }
     }
 }
+
+extension String { func ifEmpty(_ o: String) -> String { isEmpty ? o : self } }

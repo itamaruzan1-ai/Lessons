@@ -21,36 +21,64 @@ struct SettingsView: View {
 
     private let before = [(0, "ללא"), (5, "5 דק׳"), (10, "10 דק׳"), (15, "רבע שעה"), (30, "חצי שעה"), (60, "שעה"), (120, "שעתיים"), (1440, "יום")]
 
+    enum Page: String, CaseIterable, Hashable {
+        case bell = "תזכורות", live = "ספירה לאחור חיה", link = "חיבור אייפון ואייפד", backup = "גיבוי ושחזור", looks = "מראה", colors = "צבעים"
+        var icon: String { switch self { case .bell: "bell.badge.fill"; case .live: "timer"; case .link: "link"; case .backup: "externaldrive.fill"; case .looks: "paintbrush.fill"; case .colors: "paintpalette.fill" } }
+        var tone: UInt32 { switch self { case .bell: 0xC23B3B; case .live: 0xC2571A; case .link: 0x3F6FD8; case .backup: 0x3B8745; case .looks: 0x8E4EC6; case .colors: 0xB83A6B } }
+    }
+    @State private var path: [Page]
+    init(_ p: Page? = nil) { _path = State(initialValue: p.map { [$0] } ?? []) }
+
     var body: some View {
-        ScrollView {
-            VStack(spacing: 18) {
-                SheetTitle("הגדרות") { dismiss() }
-                looks; reminders; live; colors; link; backup
-                He("גרסה \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") · הכל נשמר במכשיר").font(.he(13)).foregroundStyle(Ink.mute).padding(.bottom, 20)
-            }.padding(20)
+        NavigationStack(path: $path) {
+            ScrollView {
+                VStack(spacing: 10) {
+                    ForEach(Page.allCases, id: \.self) { p in
+                        NavigationLink(value: p) {
+                            HStack(spacing: 13) {
+                                Image(systemName: p.icon).font(.system(size: 17, weight: .semibold)).foregroundStyle(.white).frame(width: 40, height: 40).background(Color(rgb: p.tone).gradient, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                VStack(alignment: .leading, spacing: 0) { He(p.rawValue).font(.he(18, .bold)).foregroundStyle(Ink.text); He(state(p).0).font(.he(14)).foregroundStyle(state(p).1 ? Ink.orange : Ink.mute).lineLimit(1) }
+                                Spacer(); Image(systemName: "chevron.forward").font(.system(size: 13, weight: .bold)).foregroundStyle(Ink.mute)
+                            }.padding(13).background(Ink.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous)).contentShape(Rectangle())
+                        }.buttonStyle(PressStyle())
+                    }
+                    He("גרסה \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") · הכל נשמר במכשיר").font(.he(13)).foregroundStyle(Ink.mute).padding(.top, 10)
+                }.padding(20)
+            }
+            .background(Ink.bg).navigationTitle("הגדרות").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("סיום") { dismiss() } } }
+            .navigationDestination(for: Page.self) { p in
+                ScrollView { Card { VStack(alignment: .leading, spacing: 14) { page(p) } }.padding(20) }
+                    .scrollDismissesKeyboard(.interactively).background(Ink.bg).navigationTitle(p.rawValue).navigationBarTitleDisplayMode(.inline)
+            }
         }
-        .scrollDismissesKeyboard(.interactively)
         .task { shareFile = Backup.export(store.doc); allowed = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus != .denied }
     }
 
-    private func section<C: View>(_ t: String, _ icon: String, @ViewBuilder _ c: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 9) {
-            Label(t, systemImage: icon).font(.he(17, .bold)).foregroundStyle(Ink.accent)
-            Card { VStack(alignment: .leading, spacing: 14) { c() } }
+    @ViewBuilder private func page(_ p: Page) -> some View {
+        switch p { case .bell: reminders; case .live: live; case .link: link; case .backup: backup; case .looks: looks; case .colors: colors }
+    }
+    /// What is set now, and whether it needs attention
+    private func state(_ p: Page) -> (String, Bool) {
+        switch p {
+        case .bell: return !allowed ? ("ההתראות כבויות באייפון", true) : (store.doc.before == 0 ? "בלי תזכורת לפני שיעור" : "\(Day.span(store.doc.before)) לפני כל שיעור", false)
+        case .live: return (liveOn ? "\(liveLead) דק׳ לפני השיעור" : "כבויה", false)
+        case .link: switch peer.state { case .off: return ("לא מחובר", false); case .searching: return ("מחפש את המכשיר השני", false); case .connected(let n): return ("מחובר ל\(n)", false) }
+        case .backup: return backupFailed ? ("הגיבוי האחרון נכשל", true) : backupName.isEmpty ? ("לא נבחרה תיקייה", true) : ("כל יום, בתיקייה \(backupName)", false)
+        case .looks: return (theme == "light" ? "בהיר" : theme == "auto" ? "אוטומטי" : "כהה", false)
+        case .colors: return ("בווידג׳טים וב-Dynamic Island", false)
         }
     }
+
     private func note(_ t: String) -> some View { He(t).font(.he(14)).foregroundStyle(Ink.mute).fixedSize(horizontal: false, vertical: true) }
 
-    private var looks: some View {
-        section("מראה", "paintbrush.fill") {
+    @ViewBuilder private var looks: some View {
             Choice(value: $theme, options: [("dark", "כהה"), ("light", "בהיר"), ("auto", "אוטומטי")])
             VStack(spacing: 6) { Label2("גודל טקסט"); Choice(value: $fs, options: [(0.9, "קטן"), (1.0, "רגיל"), (1.15, "גדול"), (1.3, "ענק")]) }
             Field(title: "השם בברכה", text: $owner)
-        }
     }
 
-    private var reminders: some View {
-        section("תזכורות", "bell.badge.fill") {
+    @ViewBuilder private var reminders: some View {
             if !allowed {
                 Button { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } } label: { Label("ההתראות כבויות. לחץ כדי להפעיל בהגדרות האייפון", systemImage: "bell.slash.fill").font(.he(15, .bold)).foregroundStyle(Ink.red).multilineTextAlignment(.leading) }
             }
@@ -66,11 +94,9 @@ struct SettingsView: View {
             }
             Toggle(isOn: $askPaid) { He("בסוף שיעור לשאול אם שולם").font(.he(17)) }.tint(Ink.green).onChange(of: askPaid) { Task { await store.settle() } }
             note("בלחיצה ארוכה על ההתראה אפשר לסמן ביט, מזומן או פייבוקס בלי לפתוח את האפליקציה.")
-        }
     }
 
-    private var live: some View {
-        section("ספירה לאחור חיה", "timer") {
+    @ViewBuilder private var live: some View {
             Toggle(isOn: $liveOn) { He("\u{200F}Dynamic Island ומסך הנעילה").font(.he(17)) }.tint(Ink.green).onChange(of: liveOn) { Task { await LiveLessons.update(store.doc) } }
             if liveOn {
                 row("מתי תופיע") { Picker("מתי תופיע", selection: $liveLead) { ForEach([10, 15, 30, 45, 60, 90], id: \.self) { He("\($0) דק׳ לפני").tag($0) } }.onChange(of: liveLead) { Task { await LiveLessons.restart(store.doc) } } }
@@ -78,13 +104,10 @@ struct SettingsView: View {
                 if #available(iOS 26.0, *) { note("מתוזמנת מראש לשיעורים הקרובים. פתח את האפליקציה פעם בכמה ימים כדי שגם הבאים יתוזמנו.") }
                 else { note("בגרסת iOS הזו היא מתחילה רק כשפותחים את האפליקציה סמוך לשיעור. מ-iOS 26 היא עולה לבד. ההתראות הרגילות עובדות בכל מקרה.") }
             }
-        }
     }
 
-    private var colors: some View {
-        section("צבעי שיעורים", "paintpalette.fill") {
+    @ViewBuilder private var colors: some View {
             swatches("ch", "שיעור בבית"); swatches("cz", "שיעור בזום"); swatches("cc", "שיעור שבוטל")
-        }
     }
     private func swatches(_ k: String, _ t: String) -> some View {
         VStack(alignment: .leading, spacing: 7) {
@@ -99,8 +122,7 @@ struct SettingsView: View {
         }
     }
 
-    private var link: some View {
-        section("חיבור אייפון ואייפד", "link") {
+    @ViewBuilder private var link: some View {
             if peer.code.isEmpty {
                 note("החיבור ישיר בין המכשירים, מוצפן ובלי שרת. צור קוד במכשיר אחד והקלד אותו בשני.")
                 Big("יצירת קוד", icon: "key.fill") { peer.pair(PeerSync.make()) }
@@ -114,11 +136,9 @@ struct SettingsView: View {
                 note("הסנכרון קורה כששני המכשירים קרובים והאפליקציה פתוחה בשניהם.")
                 Button("ניתוק") { peer.unpair() }.font(.he(16, .medium)).foregroundStyle(Ink.red).frame(minHeight: 44)
             }
-        }
     }
 
-    private var backup: some View {
-        section("גיבוי ושחזור", "externaldrive.fill") {
+    @ViewBuilder private var backup: some View {
             Button { picking = true } label: {
                 HStack { VStack(alignment: .leading, spacing: 1) { He("תיקיית גיבוי אוטומטי").font(.he(17, .medium)).foregroundStyle(Ink.text); He(backupName.isEmpty ? "לא נבחרה" : backupName).font(.he(14)).foregroundStyle(backupName.isEmpty ? Ink.orange : Ink.mute) }; Spacer(); He(backupName.isEmpty ? "בחירה" : "החלפה").font(.he(16, .bold)) }.contentShape(Rectangle())
             }.fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { r in
@@ -130,7 +150,6 @@ struct SettingsView: View {
             Rectangle().fill(Ink.line).frame(height: 1)
             if let u = shareFile { ShareLink(item: u) { Label("ייצוא גיבוי עכשיו", systemImage: "square.and.arrow.up").font(.he(17, .medium)).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading) } }
             ImportButton { Label("טעינת גיבוי (גם מהאתר)", systemImage: "square.and.arrow.down").font(.he(17, .medium)).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading) }
-        }
     }
 
     private func row<C: View>(_ t: String, @ViewBuilder _ c: () -> C) -> some View { HStack { He(t).font(.he(17)); Spacer(); c() }.frame(minHeight: 40) }

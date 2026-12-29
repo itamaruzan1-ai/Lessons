@@ -100,68 +100,66 @@ struct Avatar: View {
 }
 
 extension LessonStatus {
-    var color: Color { switch self { case .paid: Ink.green; case .unpaid: Ink.red; case .soon: Ink.orange; case .canceled: Ink.mute } }
+    var color: Color { switch self { case .paid: Ink.green; case .unpaid: Ink.red; case .soon: Ink.mute; case .canceled: Ink.line } }
     var title: String { switch self { case .paid: "שולם"; case .unpaid: "לא שולם"; case .soon: "צפוי"; case .canceled: "בוטל" } }
 }
 
+/// Hour first, then the name. Colour says one thing only: green is paid, red is waiting for payment.
 struct LessonRow: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var ui: UI
     let l: Lesson
     var showDate = false
+    var named = true
 
     private var detail: String {
-        var p = [showDate ? l.place : l.hours]
-        if !showDate { p.append(l.place) }
+        var p = [String]()
+        if showDate { p.append(l.hours) }
+        p.append(l.isZoom ? "זום" : "בבית")
         if l.cx { p.append("בוטל") } else if l.units == 2 { p.append("כפול") } else if l.units > 2 { p.append("\(l.units) שיעורים") }
         if l.paid && !l.cx && !l.method.isEmpty { p.append(l.method) }
-        let rest = p.joined(separator: " · ")
-        return showDate ? "\(Day.full(l.date)) · \(l.hours)\n\(rest)" : rest
+        return p.joined(separator: " · ")
     }
 
     var body: some View {
-        let st = store.status(l), tint = store.tint(l)
+        let st = store.status(l)
         HStack(spacing: 10) {
             Button { ui.sheet = .lesson(l.id) } label: {
                 HStack(spacing: 12) {
-                    Image(systemName: l.isZoom ? "video.fill" : "house.fill").font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
-                        .frame(width: 40, height: 40).background(tint.gradient, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    VStack(spacing: 0) {
+                        He(showDate ? Day.short(l.date) : l.time).font(.he(20, .black)).foregroundStyle(l.cx ? Ink.mute : Ink.text)
+                        He(showDate ? "יום \(Day.letters[Day.weekday(l.date)])" : l.endTime).font(.he(14)).foregroundStyle(Ink.mute)
+                    }.monospacedDigit().lineLimit(1).minimumScaleFactor(0.7).frame(width: 60 * max(1, Face.scale))
+                    Capsule().fill(st == .soon ? Ink.line : st.color).frame(width: 4, height: 40)
                     VStack(alignment: .leading, spacing: 1) {
-                        He(store.name(l)).font(.he(18, .bold)).foregroundStyle(Ink.text).strikethrough(l.cx).lineLimit(1)
-                        He(detail).font(.he(14)).foregroundStyle(Ink.mute).lineLimit(2).multilineTextAlignment(.leading)
+                        if named { He(store.name(l)).font(.he(18, .bold)).foregroundStyle(Ink.text).strikethrough(l.cx).lineLimit(1) }
+                        HStack(spacing: 5) {
+                            Image(systemName: l.isZoom ? "video.fill" : "house.fill").font(.system(size: 11))
+                            He(detail).font(.he(14)).lineLimit(1).minimumScaleFactor(0.8)
+                        }.foregroundStyle(Ink.mute)
                     }
                     Spacer(minLength: 0)
                 }.contentShape(Rectangle())
             }.buttonStyle(PressStyle())
             if st == .unpaid {
                 Button { ui.sheet = .pay(l.id) } label: {
-                    VStack(spacing: 0) {
-                        He("שולם?").font(.he(15, .bold))
-                        if store.doc.cost(l) > 0 { He(Money.shekel(store.doc.cost(l))).font(.he(12, .medium)) }
-                    }.padding(.horizontal, 12).frame(minHeight: 44).background(Ink.accent, in: RoundedRectangle(cornerRadius: 13, style: .continuous)).foregroundStyle(Ink.onAccent)
-                }.buttonStyle(PressStyle())
+                    He(store.doc.cost(l) > 0 ? "שולם \(Money.shekel(store.doc.cost(l)))" : "שולם").font(.he(15, .bold)).lineLimit(1)
+                        .padding(.horizontal, 13).frame(minHeight: 44).background(Ink.accent.opacity(0.17), in: Capsule()).foregroundStyle(Ink.accent)
+                }.buttonStyle(PressStyle()).accessibilityLabel("סימון כשולם")
             } else if st == .paid {
                 HStack(spacing: 4) {
                     Image(systemName: "checkmark.circle.fill")
                     if let a = Money.value(l.amount) { He(Money.shekel(a)) }
                 }.font(.he(15, .bold)).foregroundStyle(Ink.green).accessibilityLabel("שולם")
             }
-            if st == .soon, let s = store.doc.student(l.sid) {
-                if l.isZoom, let u = URL(string: s.zl), !s.zl.isEmpty { IconLink(url: u, icon: "video.fill", tint: Ink.palette("7"), label: "פתח זום") }
-                if let u = Phone.whatsapp(s.anyPhone) { IconLink(url: u, icon: "message.fill", tint: Color(rgb: 0x1FA855), label: "וואטסאפ") }
-            }
         }
-        .padding(.vertical, 11).padding(.horizontal, 13)
-        .background {
-            RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Ink.card)
-                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(tint.opacity(l.cx ? 0.05 : 0.12)))
-                .overlay(alignment: .leading) { Rectangle().fill(st.color).frame(width: 4) }
-                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        }
-        .opacity(l.cx ? 0.7 : 1)
+        .padding(.vertical, 11).padding(.leading, 8).padding(.trailing, 13)
+        .background(Ink.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .opacity(l.cx ? 0.65 : 1)
         .contextMenu {
             Button { ui.sheet = .lesson(l.id) } label: { Label("עריכה", systemImage: "pencil") }
             Button { ui.sheet = .repeatLesson(l.id) } label: { Label("קביעת שיעור דומה", systemImage: "plus.square.on.square") }
+            if let u = Phone.whatsapp(store.doc.student(l.sid)?.anyPhone ?? "") { Link(destination: u) { Label("וואטסאפ", systemImage: "message") } }
             if st == .unpaid || st == .soon { Button { ui.sheet = .pay(l.id) } label: { Label("סימון כשולם", systemImage: "checkmark.circle") } }
         }
     }

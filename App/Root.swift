@@ -2,11 +2,11 @@ import SwiftUI
 
 enum Tab: Int, CaseIterable {
     case home, cal, pay, stu
-    var title: String { ["בית", "לוח שנה", "תשלומים", "תלמידים"][rawValue] }
-    var icon: String { ["house.fill", "calendar", "shekelsign.circle.fill", "person.2.fill"][rawValue] }
+    var title: String { ["היום", "לוח", "תשלומים", "תלמידים"][rawValue] }
+    var icon: String { ["sun.max.fill", "calendar", "shekelsign.circle.fill", "person.2.fill"][rawValue] }
 }
 enum Sheet: Identifiable, Hashable {
-    case lesson(String), new(String), newPaid, repeatLesson(String), pay(String), student(String), stats(String), settings
+    case lesson(String), new(String), newPaid, repeatLesson(String), pay(String), settle(String), student(String), stats(String), settings
     var id: Self { self }
 }
 @MainActor final class UI: ObservableObject {
@@ -45,7 +45,7 @@ struct RootView: View {
                 }
             }
             .overlay(alignment: .bottom) { ToastLine(bottom: wide ? 30 : 100) }
-            .overlay { if let l = store.celebrate { Celebration(text: "שולם!", sub: "\(store.name(l))\(Money.value(l.amount).map { " · " + Money.shekel($0) } ?? "")").transition(.opacity).onTapGesture { withAnimation { store.celebrate = nil } } } }
+            .overlay { if let l = store.celebrate { Celebration(text: "שולם!", sub: l.name + (l.amount > 0 ? " · " + Money.shekel(l.amount) : "")).transition(.opacity).onTapGesture { withAnimation { store.celebrate = nil } } } }
         }
         .id(fs)
         .foregroundStyle(Ink.text).tint(Ink.accent)
@@ -84,18 +84,6 @@ struct RootView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .transition(.opacity)
-        .overlay(alignment: .bottomTrailing) {
-            if ui.tab == .home || ui.tab == .pay {
-                Button {
-                    if store.doc.students.isEmpty { store.say("קודם הוסף תלמיד"); withAnimation(.snappy) { ui.tab = .stu } }
-                    else { ui.sheet = ui.tab == .pay ? .newPaid : .new(store.today) }
-                } label: {
-                    Image(systemName: "plus").font(.system(size: 25, weight: .semibold)).foregroundStyle(Ink.onAccent).frame(width: 60, height: 60)
-                        .background(Ink.accent.gradient, in: Circle()).shadow(color: Ink.accent.opacity(0.4), radius: 14, y: 6)
-                }.buttonStyle(PressStyle()).accessibilityLabel(ui.tab == .pay ? "תשלום חדש" : "שיעור חדש")
-                    .padding(.trailing, 20).padding(.bottom, wide ? 26 : 92).transition(.scale.combined(with: .opacity))
-            }
-        }
     }
 }
 
@@ -215,16 +203,25 @@ struct PeerLine: View {
     }
 }
 
-/// Title line on top of every screen
+/// Title line on top of every screen, with the buttons that are always in the same place
 struct Head: View {
+    @EnvironmentObject var store: Store
     @EnvironmentObject var ui: UI
     let title: String, wide: Bool
     var body: some View {
-        HStack(alignment: .center) {
-            He(title).font(.he(wide ? 30 : 26, .black)).lineLimit(1).minimumScaleFactor(0.65).accessibilityAddTraits(.isHeader)
-            Spacer()
+        HStack(alignment: .center, spacing: 10) {
+            He(title).font(.he(wide ? 30 : 26, .black)).lineLimit(1).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
             if !wide {
-                Button { ui.sheet = .settings } label: { Image(systemName: "gearshape.fill").font(.system(size: 19)).foregroundStyle(Ink.mute).frame(width: 44, height: 44).background(Ink.card, in: Circle()) }.buttonStyle(PressStyle()).accessibilityLabel("הגדרות")
+                Button { ui.sheet = .settings } label: { Image(systemName: "gearshape.fill").font(.system(size: 18)).foregroundStyle(Ink.mute).frame(width: 46, height: 46).background(Ink.card, in: Circle()) }.buttonStyle(PressStyle()).accessibilityLabel("הגדרות")
+            }
+            if ui.tab != .stu {
+                Button {
+                    if store.doc.students.isEmpty { store.say("קודם הוסף תלמיד"); withAnimation(.snappy) { ui.tab = .stu } }
+                    else { ui.sheet = ui.tab == .pay ? .newPaid : .new(ui.tab == .cal ? ui.day : store.today) }
+                } label: {
+                    Image(systemName: "plus").font(.system(size: 21, weight: .bold)).foregroundStyle(Ink.onAccent).frame(width: 46, height: 46).background(Ink.accent.gradient, in: Circle())
+                }.buttonStyle(PressStyle()).accessibilityLabel(ui.tab == .pay ? "תשלום חדש" : "שיעור חדש")
             }
         }.padding(.top, 16).overlay(alignment: .topLeading) { He("בס״ד").font(.he(12)).foregroundStyle(Ink.mute) }
     }
@@ -243,6 +240,7 @@ struct SheetHost: View {
             case .newPaid: LessonEditor({ var l = store.fresh(store.today); l.paid = true; return l }(), isNew: true, payment: true)
             case .repeatLesson(let id): if let l = store.doc.lesson(id) { LessonEditor(store.similar(l), isNew: true) } else { Gone() }
             case .pay(let id): if let l = store.doc.lesson(id) { PaySheet(l) } else { Gone() }
+            case .settle(let id): if let s = store.doc.student(id) { SettleSheet(s: s) } else { Gone() }
             case .student(let id): if let s = store.doc.student(id) { StudentEditor(s) } else { Gone() }
             case .stats(let id): if let s = store.doc.student(id) { StudentPage(s: s) } else { Gone() }
             case .settings: SettingsView()
@@ -261,8 +259,10 @@ extension Store {
         n.cp = l.cp
         return n
     }
-    func celebratePaid(_ l: Lesson) {
-        withAnimation(.easeOut(duration: 0.2)) { celebrate = l }
-        Task { try? await Task.sleep(nanoseconds: 1_700_000_000); if celebrate?.id == l.id { withAnimation { celebrate = nil } } }
+    func celebratePaid(_ l: Lesson) { cheer(name(l), Money.value(l.amount) ?? 0) }
+    func cheer(_ name: String, _ amount: Double) {
+        let c = Cheer(name: name, amount: amount)
+        withAnimation(.easeOut(duration: 0.2)) { celebrate = c }
+        Task { try? await Task.sleep(nanoseconds: 1_700_000_000); if celebrate == c { withAnimation { celebrate = nil } } }
     }
 }
