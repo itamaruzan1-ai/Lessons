@@ -250,9 +250,11 @@ struct Head: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var ui: UI
     let title: String, wide: Bool
+    var hour: Double? = nil
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
             He(title).font(.he(wide ? 29 : 25, .bold)).lineLimit(1).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
+            if let hour { HourSign(hour: hour) }
             Spacer(minLength: 0)
             if !wide {
                 Button { ui.sheet = .settings } label: { Image(systemName: "gearshape.fill").font(.system(size: 18)).foregroundStyle(Ink.mute).frame(width: 46, height: 46).panel(radius: 23) }.buttonStyle(PressStyle()).accessibilityLabel("הגדרות")

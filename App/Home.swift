@@ -11,7 +11,7 @@ struct HomeView: View {
     private var greeting: String {
         let h = Day.cal.component(.hour, from: store.now)
         let g = h >= 5 && h < 12 ? "בוקר טוב" : h >= 12 && h < 17 ? "צהריים טובים" : h >= 17 && h < 22 ? "ערב טוב" : "לילה טוב"
-        return owner.isEmpty ? g : "\(g), \(owner) 👋"
+        return owner.isEmpty ? g : "\(g), \(owner)"
     }
 
     private var next: Lesson? { store.ordered.first { !$0.cx && $0.finish > store.now } }
@@ -19,7 +19,7 @@ struct HomeView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Head(title: greeting, wide: wide)
+                Head(title: greeting, wide: wide, hour: Double(Day.minutes(Day.time(store.now))) / 60)
                 if wide {
                     HStack(alignment: .top, spacing: 22) {
                         VStack(spacing: 14) { Hero(l: next); todayList; debt; again; WeekCard(); backup }.frame(maxWidth: .infinity)

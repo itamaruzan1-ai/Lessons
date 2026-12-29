@@ -325,6 +325,21 @@ extension Celebration {
     }
 }
 
+/// The small sign beside the greeting, from the same art and the same hours as the sky below it
+struct HourSign: View {
+    let hour: Double
+    var body: some View {
+        let low = hour >= 17 && hour < 19.5, early = hour >= 5 && hour < 12, noon = hour >= 12 && hour < 17
+        ZStack {
+            if early || noon { Image("sun").resizable().scaledToFit().frame(width: early ? 32 : 36, height: early ? 32 : 36).offset(x: early ? 3 : 0, y: early ? -3 : 0) }
+            else if low { Image("sun-low").resizable().scaledToFit().frame(width: 32, height: 32).offset(y: -2) }
+            else { Image("moon").resizable().scaledToFit().frame(width: 34, height: 34).shadow(color: Color(rgb: 0xFFE9B0).opacity(0.45), radius: 6) }
+            if early { Image("cloud-2").resizable().scaledToFit().frame(width: 38).offset(x: -5, y: 9) }
+            if low { Image("cloud-2").resizable().scaledToFit().frame(width: 42).colorMultiply(Color(rgb: 0xFFB0CC)).offset(y: 10) }
+        }.frame(width: 40, height: 40).environment(\.layoutDirection, .leftToRight).accessibilityHidden(true)
+    }
+}
+
 /// The illustrator's sky of the current hour, in layers: the empty sky, sun or moon, and clouds that sail each at its own pace
 struct Sky: View {
     let hour: Double
