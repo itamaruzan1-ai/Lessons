@@ -9,7 +9,7 @@ permissions:
 jobs:
   retry:
     # Only builds that GitHub never started, and not for ever
-    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt < 12
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt < 48
     runs-on: ubuntu-latest
     steps:
       - env:
