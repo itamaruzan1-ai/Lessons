@@ -23,7 +23,7 @@ struct ShotsView: View {
         for p in SettingsView.Page.allCases { await shot("\(out)/set-\(p.icon).png", phone, SettingsView(p).environment(\.layoutDirection, .rightToLeft).environment(\.locale, Locale(identifier: "he_IL")).preferredColorScheme(.dark)) }
         await shot("\(out)/month.png", phone, ZStack { Ink.bg; CalendarView(wide: false, full: true).environmentObject({ let u = UI(); u.tab = .cal; return u }()) }.foregroundStyle(Ink.text).environment(\.layoutDirection, .rightToLeft).preferredColorScheme(.dark))
         await shot("\(out)/welcome.png", phone, Welcome {}.environment(\.layoutDirection, .rightToLeft).preferredColorScheme(.dark))
-        for (h, n) in [(6.5, "morning"), (12, "day"), (17.5, "evening"), (22, "night")] { store.demo(sample(day), now: Day.date(day, Day.clock(Int(h * 60)))); let ui = UI(); await shot("\(out)/sky-\(n).png", CGSize(width: 393, height: 520), RootView(ui: ui)) }
+        for (h, n) in [(6.5, "morning"), (12, "day"), (17.5, "evening"), (17.0, "evening2"), (18.25, "evening3"), (19.5, "night2"), (7.9, "morning2"), (22, "night")] { store.demo(sample(day), now: Day.date(day, Day.clock(Int(h * 60)))); let ui = UI(); await shot("\(out)/sky-\(n).png", CGSize(width: 393, height: 520), RootView(ui: ui)) }
         store.demo(sample(day), now: Day.date(day, "16:23")); await shot("\(out)/running.png", phone, RootView(ui: UI()))
         store.demo(Doc(), now: Day.date(day, "12:00")); for t in Tab.allCases { let ui = UI(); ui.tab = t; await shot("\(out)/empty-\(t.rawValue).png", phone, RootView(ui: ui)) }
         store.demo(sample(day), now: now)
@@ -31,16 +31,18 @@ struct ShotsView: View {
         let t0 = Date()
         let g = Glance(items: [.init(id: "1", name: "דניאל", start: t0.addingTimeInterval(1500), end: t0.addingTimeInterval(5100), zoom: false, color: 0x8E24AA), .init(id: "2", name: "נועה", start: t0.addingTimeInterval(6000), end: t0.addingTimeInterval(9600), zoom: true, color: 0x039BE5)], unpaid: 2)
         let faces = VStack(spacing: 16) {
-            NextFace(g: g, now: t0, wide: false).padding(16).frame(width: 158, height: 158).background(Ink.card, in: RoundedRectangle(cornerRadius: 24))
-            NextFace(g: g, now: t0, wide: true).padding(16).frame(width: 338, height: 158).background(Ink.card, in: RoundedRectangle(cornerRadius: 24))
-            DayFace(g: g, now: t0, rows: 2).padding(16).frame(width: 338, height: 158).background(Ink.card, in: RoundedRectangle(cornerRadius: 24))
-            LiveCard(name: "דניאל", place: "בבית", start: t0.addingTimeInterval(1500), end: t0.addingTimeInterval(5100), color: Color(rgb: 0x8E24AA), zoom: false, phase: .soon) { EmptyView() }.frame(width: 361).background(.black, in: RoundedRectangle(cornerRadius: 24))
-            LiveCard(name: "דניאל", place: "בבית", start: t0.addingTimeInterval(-1300), end: t0.addingTimeInterval(2300), color: Color(rgb: 0x8E24AA), zoom: false, phase: .running) { He("שולם").font(.he(15, .bold)).foregroundStyle(.black).frame(maxWidth: .infinity, minHeight: 38).background(Color(rgb: 0x3DBB7E), in: Capsule()) }.frame(width: 361).background(.black, in: RoundedRectangle(cornerRadius: 24))
+            NextFace(g: g, now: t0, wide: false).padding(16).frame(width: 158, height: 158).environment(\.colorScheme, .dark).background(Ink.night, in: RoundedRectangle(cornerRadius: 24))
+            NextFace(g: g, now: t0, wide: true).padding(16).frame(width: 338, height: 158).environment(\.colorScheme, .dark).background(Ink.night, in: RoundedRectangle(cornerRadius: 24))
+            DayFace(g: g, now: t0, rows: 2).padding(16).frame(width: 338, height: 158).environment(\.colorScheme, .dark).background(Ink.night, in: RoundedRectangle(cornerRadius: 24))
+            LiveCard(name: "דניאל", place: "בבית", start: t0.addingTimeInterval(1500), end: t0.addingTimeInterval(5100), color: Color(rgb: 0x1FDCC4), zoom: false, phase: .soon) { EmptyView() }.frame(width: 361).background(Color(rgb: 0x110B52), in: RoundedRectangle(cornerRadius: 24))
+            LiveCard(name: "דניאל", place: "בבית", start: t0.addingTimeInterval(-1300), end: t0.addingTimeInterval(2300), color: Color(rgb: 0x1FDCC4), zoom: false, phase: .running) { He("שולם").font(.he(15, .bold)).foregroundStyle(.black).frame(maxWidth: .infinity, minHeight: 38).background(Color(rgb: 0x3DBB7E), in: Capsule()) }.frame(width: 361).background(Color(rgb: 0x110B52), in: RoundedRectangle(cornerRadius: 24))
             HStack { ForEach([25.0, 27, 58], id: \.self) { LiveStopwatch(start: t0.addingTimeInterval(-1300), end: t0.addingTimeInterval(2300), phase: .running, size: $0, time: false) } }.padding(8).background(.black, in: Capsule())
         }.padding(16).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(rgb: 0x3A4A66)).environment(\.layoutDirection, .rightToLeft).environment(\.locale, Locale(identifier: "he_IL")).preferredColorScheme(.dark)
         await shot("\(out)/widgets.png", phone, faces)
         UserDefaults.standard.set("light", forKey: "theme")
         for t in [Tab.home, .cal] { let ui = UI(); ui.tab = t; await shot("\(out)/light-\(t.rawValue).png", phone, RootView(ui: ui)) }
+        UserDefaults.standard.set("dark", forKey: "theme")
+        await shot("\(out)/home-long.png", CGSize(width: 393, height: 1250), RootView(ui: UI()))
         try? "done".write(toFile: "\(out)/done.txt", atomically: true, encoding: .utf8)
         exit(0)
     }

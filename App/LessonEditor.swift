@@ -68,7 +68,7 @@ struct LessonEditor: View {
         VStack(alignment: .leading, spacing: 10) {
             if !l.sid.isEmpty {
                 Button { pickStudent.toggle() } label: {
-                    HStack(spacing: 12) { Avatar(name: s?.name ?? "?", size: 50); He(s?.name ?? "תלמיד נמחק").font(.he(23, .black)); Spacer(); He(pickStudent ? "סגור" : "החלפה").font(.he(15, .medium)).foregroundStyle(Ink.accent) }.contentShape(Rectangle())
+                    HStack(spacing: 12) { Avatar(id: l.sid, size: 50); He(s?.name ?? "תלמיד נמחק").font(.he(23, .black)); Spacer(); He(pickStudent ? "סגור" : "החלפה").font(.he(15, .medium)).foregroundStyle(Ink.accent) }.contentShape(Rectangle())
                 }.buttonStyle(PressStyle())
             } else { He("עם מי השיעור?").font(.he(18, .bold)) }
             if pickStudent { picker }
@@ -92,8 +92,8 @@ struct LessonEditor: View {
             }.buttonStyle(PressStyle()).accessibilityLabel("תלמיד חדש")
             ForEach(a) { x in
                 Button { choose(x) } label: {
-                    VStack(spacing: 5) { Avatar(name: x.name, size: 50); He(x.name).font(.he(15, x.id == l.sid ? .bold : .medium)).foregroundStyle(Ink.text).lineLimit(1).minimumScaleFactor(0.7) }
-                        .padding(.vertical, 9).padding(.horizontal, 3).frame(maxWidth: .infinity).background(x.id == l.sid ? Ink.accent.opacity(0.2) : Ink.card, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+                    VStack(spacing: 5) { Avatar(id: x.id, size: 50); He(x.name).font(.he(15, x.id == l.sid ? .bold : .medium)).foregroundStyle(Ink.text).lineLimit(1).minimumScaleFactor(0.7) }
+                        .padding(.vertical, 9).padding(.horizontal, 3).frame(maxWidth: .infinity).panel(x.id == l.sid ? Ink.accent : nil, radius: 17)
                 }.buttonStyle(PressStyle()).accessibilityAddTraits(x.id == l.sid ? .isSelected : [])
             }
         }

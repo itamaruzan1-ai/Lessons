@@ -25,7 +25,7 @@ struct SettingsView: View {
     enum Page: String, CaseIterable, Hashable {
         case bell = "תזכורות", intro = "מחיר מפגש ראשון", live = "ספירה לאחור חיה", link = "חיבור אייפון ואייפד", backup = "גיבוי ושחזור", looks = "מראה", colors = "צבעים"
         var icon: String { switch self { case .bell: "bell.badge.fill"; case .intro: "gift.fill"; case .live: "timer"; case .link: "link"; case .backup: "externaldrive.fill"; case .looks: "paintbrush.fill"; case .colors: "paintpalette.fill" } }
-        var tone: UInt32 { switch self { case .bell: 0xC23B3B; case .intro: 0x0E8F8A; case .live: 0xC2571A; case .link: 0x3F6FD8; case .backup: 0x3B8745; case .looks: 0x8E4EC6; case .colors: 0xB83A6B } }
+        var tone: UInt32 { switch self { case .bell: 0xDE4F26; case .intro: 0x0F9F8E; case .live: 0xB87800; case .link: 0x2F74E8; case .backup: 0x1389B3; case .looks: 0x6242E0; case .colors: 0xCC3D7A } }
     }
     @State private var path: [Page]
     init(_ p: Page? = nil) { _path = State(initialValue: p.map { [$0] } ?? []) }
@@ -40,7 +40,7 @@ struct SettingsView: View {
                                 Image(systemName: p.icon).font(.system(size: 17, weight: .semibold)).foregroundStyle(.white).frame(width: 40, height: 40).background(Color(rgb: p.tone).gradient, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                                 VStack(alignment: .leading, spacing: 0) { He(p.rawValue).font(.he(18, .bold)).foregroundStyle(Ink.text); He(state(p).0).font(.he(14)).foregroundStyle(state(p).1 ? Ink.orange : Ink.mute).lineLimit(1) }
                                 Spacer(); Image(systemName: "chevron.forward").font(.system(size: 13, weight: .bold)).foregroundStyle(Ink.mute)
-                            }.padding(13).background(Ink.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous)).contentShape(Rectangle())
+                            }.padding(13).panel(radius: 18).contentShape(Rectangle())
                         }.buttonStyle(PressStyle())
                     }
                     He("גרסה \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") · הכל נשמר במכשיר").font(.he(13)).foregroundStyle(Ink.mute).padding(.top, 10)
@@ -70,7 +70,7 @@ struct SettingsView: View {
         case .link: switch peer.state { case .off: return ("לא מחובר", false); case .searching: return ("מחפש את המכשיר השני", false); case .connected(let n): return ("מחובר ל\(n)", false) }
         case .backup: return backupFailed ? ("הגיבוי האחרון נכשל", true) : savedAt == 0 ? ("עוד לא נשמר גיבוי", true) : ("גיבוי אחרון \(Day.short(Day.key(Date(timeIntervalSince1970: savedAt))))", Date().timeIntervalSince1970 - savedAt > 14 * 86400)
         case .looks: return (theme == "light" ? "בהיר" : theme == "auto" ? "אוטומטי" : "כהה", false)
-        case .colors: return ("בווידג׳טים וב-Dynamic Island", false)
+        case .colors: return ("בווידג׳טים", false)
         }
     }
 

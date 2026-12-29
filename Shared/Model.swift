@@ -56,10 +56,12 @@ struct Student: Codable, Equatable, Identifiable, Hashable {
     var notes = ""
     /// Permanent Zoom link (new in the app)
     var zl = ""
+    /// Personal colour, an index as text (new in the app)
+    var tone = ""
 
     init(id: String = UUID().uuidString.lowercased(), name: String) { self.id = id; self.name = name }
 
-    enum CodingKeys: String, CodingKey { case id, u, name, grade, phone, parent, pph, ph, pz, price, dm, notes, zl }
+    enum CodingKeys: String, CodingKey { case id, u, name, grade, phone, parent, pph, ph, pz, price, dm, notes, zl, tone }
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
@@ -68,7 +70,7 @@ struct Student: Codable, Equatable, Identifiable, Hashable {
         grade = c.loose(.grade); phone = c.loose(.phone); parent = c.loose(.parent); pph = c.loose(.pph)
         ph = c.loose(.ph); pz = c.loose(.pz); price = c.loose(.price)
         dm = c.loose(.dm) == "zoom" ? "zoom" : "home"
-        notes = c.loose(.notes); zl = c.loose(.zl)
+        notes = c.loose(.notes); zl = c.loose(.zl); tone = c.loose(.tone)
     }
 
     func rate(_ mode: String) -> Double {
@@ -256,6 +258,20 @@ struct Doc: Codable, Equatable {
         for t in del.values { m = max(m, t) }
         for t in cv.values { m = max(m, t) }
         return m
+    }
+
+    static let tones = 14
+    /// Gives a colour to whoever has none: the least used one. Same data gives the same colours on both devices,
+    /// and the edit time stays as it was, so this never beats a real edit.
+    func colored() -> Doc {
+        guard students.contains(where: { $0.tone.isEmpty }) else { return self }
+        var used = [Int](repeating: 0, count: Doc.tones), d = self
+        for s in students { if let n = Int(s.tone), used.indices.contains(n) { used[n] += 1 } }
+        for i in d.students.indices.sorted(by: { d.students[$0].id < d.students[$1].id }) where d.students[i].tone.isEmpty {
+            let n = used.indices.min { (used[$0], $0) < (used[$1], $1) }!
+            d.students[i].tone = "\(n)"; used[n] += 1
+        }
+        return d
     }
 
     // MARK: Merge (same rules as the site: the newer edit wins, a deletion wins a tie)

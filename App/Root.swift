@@ -10,7 +10,9 @@ enum Sheet: Identifiable, Hashable {
     var id: Self { self }
 }
 @MainActor final class UI: ObservableObject {
-    @Published var tab = Tab.home
+    @Published var tab = Tab.home { willSet { forward = newValue.rawValue > tab.rawValue } }
+    private(set) var forward = true
+    func go(_ t: Tab) { withAnimation(.spring(duration: 0.38, bounce: 0.14)) { tab = t } }
     @Published var sheet: Sheet?
     @Published var day = Day.today()
     @Published var month = Day.today()
@@ -44,7 +46,8 @@ struct RootView: View {
             let wide = geo.size.width >= 740
             ZStack(alignment: .bottom) {
                 Ink.bg.ignoresSafeArea()
-                RadialGradient(colors: [Ink.accent.opacity(0.16), .clear], center: .topLeading, startRadius: 0, endRadius: 420).ignoresSafeArea()
+                RadialGradient(colors: [Color(rgb: 0x4A35FF).opacity(0.24), .clear], center: .topLeading, startRadius: 0, endRadius: 460).ignoresSafeArea()
+                RadialGradient(colors: [Color(rgb: 0x12CDB6).opacity(0.1), .clear], center: .bottomTrailing, startRadius: 0, endRadius: 420).ignoresSafeArea()
                 if wide {
                     HStack(spacing: 0) { Rail(); page(true) }
                 } else {
@@ -101,8 +104,8 @@ struct RootView: View {
             case .stu: StudentsView(wide: wide)
             }
         }
+        .id(ui.tab).transition(.asymmetric(insertion: .opacity.combined(with: .offset(x: ui.forward ? -34 : 34)), removal: .opacity))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .transition(.opacity)
     }
 }
 
@@ -119,8 +122,7 @@ struct TabBar: View {
             let w = (g.size.width - 8) / 5
             let here = CGFloat(order.firstIndex(of: ui.tab) ?? 4)
             ZStack(alignment: .leading) {
-                RoundedRectangle(cornerRadius: 23, style: .continuous).fill(Ink.accent.opacity(0.17))
-                    .overlay(RoundedRectangle(cornerRadius: 23, style: .continuous).strokeBorder(Ink.accent.opacity(0.3)))
+                RoundedRectangle(cornerRadius: 23, style: .continuous).fill(Ink.accent.opacity(0.19))
                     .frame(width: w).offset(x: 4 + (drag ?? here) * w).padding(.vertical, 4)
                 HStack(spacing: 0) {
                     ForEach(0..<5, id: \.self) { i in
@@ -148,21 +150,18 @@ struct TabBar: View {
             })
             .overlay {
                 Button { ui.add(store) } label: {
-                    Image(systemName: "plus").font(.system(size: 23, weight: .bold)).foregroundStyle(Ink.onAccent).frame(width: 50, height: 50)
-                        .background(Ink.accent.gradient, in: Circle()).frame(width: 60, height: 62).contentShape(Rectangle())
+                    Image(systemName: "plus").font(.system(size: 23, weight: .bold)).foregroundStyle(.white).frame(width: 50, height: 50)
+                        .background(Ink.plus, in: Circle()).overlay(Circle().strokeBorder(LinearGradient(colors: [.white.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom))).shadow(color: Color(rgb: 0x1B7BE0).opacity(0.45), radius: 8, y: 3).frame(width: 60, height: 62).contentShape(Rectangle())
                 }.buttonStyle(PressStyle()).accessibilityLabel(ui.addTitle)
             }
         }
         .environment(\.layoutDirection, .leftToRight)
         .frame(height: 62).frame(maxWidth: 520)
-        .background(Ink.card.opacity(0.55), in: RoundedRectangle(cornerRadius: 27, style: .continuous))
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 27, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 27, style: .continuous).strokeBorder(Ink.line))
-        .shadow(color: .black.opacity(0.22), radius: 16, y: 6)
+        .modifier(Glass(radius: 27))
         .padding(.horizontal, 14).padding(.bottom, 4)
         .sensoryFeedback(.selection, trigger: ui.tab)
     }
-    private func pick(_ t: Tab) { withAnimation(.spring(duration: 0.34, bounce: 0.2)) { ui.tab = t } }
+    private func pick(_ t: Tab) { ui.go(t) }
 }
 
 /// A short message. Shown over the screen, or over the open sheet.
@@ -177,10 +176,25 @@ struct ToastLine: View {
     }
 }
 
+/// Apple's own glass on iOS 26, and thin material before it
+struct Glass: ViewModifier {
+    let radius: CGFloat
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        if #available(iOS 26.0, macCatalyst 26.0, *) {
+            content.glassEffect(.regular.interactive(), in: shape)
+        } else {
+            content.background(.ultraThinMaterial, in: shape)
+                .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.3), .white.opacity(0.05)], startPoint: .top, endPoint: .bottom)))
+                .shadow(color: .black.opacity(0.22), radius: 16, y: 6)
+        }
+    }
+}
+
 struct Badge: View {
     let n: Int
     var body: some View {
-        if n > 0 { He("\(n)").font(.he(11 / Face.scale, .bold)).foregroundStyle(.white).padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18).background(Color(rgb: 0xD93F3F), in: Capsule()).contentTransition(.numericText()) }
+        if n > 0 { He("\(n)").font(.he(11 / Face.scale, .bold)).foregroundStyle(.white).padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18).background(Color(rgb: 0xC9431A), in: Capsule()).contentTransition(.numericText()) }
     }
 }
 
@@ -202,7 +216,7 @@ struct Rail: View {
                         He(t.title).font(.he(18, ui.tab == t ? .bold : .medium))
                         Spacer(); if t == .pay { Badge(n: store.unpaid.count) }
                     }.foregroundStyle(ui.tab == t ? Ink.accent : Ink.text).padding(.horizontal, 14).frame(height: 52).contentShape(Rectangle())
-                        .background { if ui.tab == t { RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Ink.accent.opacity(0.16)).matchedGeometryEffect(id: "rail", in: space) } }
+                        .background { if ui.tab == t { RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Ink.accent.opacity(0.19)).matchedGeometryEffect(id: "rail", in: space) } }
                 }.buttonStyle(PressStyle()).accessibilityAddTraits(ui.tab == t ? .isSelected : [])
             }
             Spacer()
@@ -238,10 +252,10 @@ struct Head: View {
     let title: String, wide: Bool
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
-            He(title).font(.he(wide ? 30 : 26, .black)).lineLimit(1).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
+            He(title).font(.he(wide ? 29 : 25, .bold)).lineLimit(1).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
             if !wide {
-                Button { ui.sheet = .settings } label: { Image(systemName: "gearshape.fill").font(.system(size: 18)).foregroundStyle(Ink.mute).frame(width: 46, height: 46).background(Ink.card, in: Circle()) }.buttonStyle(PressStyle()).accessibilityLabel("הגדרות")
+                Button { ui.sheet = .settings } label: { Image(systemName: "gearshape.fill").font(.system(size: 18)).foregroundStyle(Ink.mute).frame(width: 46, height: 46).panel(radius: 23) }.buttonStyle(PressStyle()).accessibilityLabel("הגדרות")
             }
         }.padding(.top, 16).overlay(alignment: .topLeading) { He("בס״ד").font(.he(12)).foregroundStyle(Ink.mute) }
     }

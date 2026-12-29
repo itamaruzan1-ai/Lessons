@@ -6,9 +6,19 @@ on:
 permissions:
   contents: write
 jobs:
+  ping:
+    if: github.ref == 'refs/heads/draft'
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo ok
   build:
-    runs-on: macos-15
-    timeout-minutes: 25
+    # GitHub may be short of one kind of Mac: ask for all of them, any one is enough
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-15, macos-26, macos-15-intel, macos-26-intel]
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - name: Pick newest Xcode
@@ -50,7 +60,7 @@ jobs:
           mkdir -p shots
           BIN=$(find build/Build/Products -path '*maccatalyst/LessonsShots.app/Contents/MacOS/LessonsShots')
           LESSONS_SHOTS="$PWD/shots" "$BIN" > run.log 2>&1 & P=$!
-          for i in $(seq 150); do [ -f shots/done.txt ] && break; kill -0 $P 2>/dev/null || break; sleep 1; done
+          for i in $(seq 240); do [ -f shots/done.txt ] && break; kill -0 $P 2>/dev/null || break; sleep 1; done
           kill $P 2>/dev/null || true; tail -5 run.log; ls shots; zip -qr shots.zip shots
       - name: Publish
         uses: softprops/action-gh-release@v2

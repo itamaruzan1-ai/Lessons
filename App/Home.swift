@@ -11,7 +11,7 @@ struct HomeView: View {
     private var greeting: String {
         let h = Day.cal.component(.hour, from: store.now)
         let g = h >= 5 && h < 12 ? "בוקר טוב" : h >= 12 && h < 17 ? "צהריים טובים" : h >= 17 && h < 21 ? "ערב טוב" : "לילה טוב"
-        return owner.isEmpty ? g : "\(g) \(owner) היקר"
+        return owner.isEmpty ? g : "\(g), \(owner) 👋"
     }
 
     private var next: Lesson? { store.ordered.first { !$0.cx && $0.finish > store.now } }
@@ -22,10 +22,10 @@ struct HomeView: View {
                 Head(title: greeting, wide: wide)
                 if wide {
                     HStack(alignment: .top, spacing: 22) {
-                        VStack(spacing: 14) { Hero(l: next); todayList; debt; again; backup }.frame(maxWidth: .infinity)
+                        VStack(spacing: 14) { Hero(l: next); todayList; debt; again; WeekCard(); backup }.frame(maxWidth: .infinity)
                         VStack(alignment: .leading, spacing: 10) { ahead }.frame(maxWidth: .infinity)
                     }
-                } else { Hero(l: next); todayList; tomorrow; debt; again; backup }
+                } else { Hero(l: next); todayList; tomorrow; debt; again; WeekCard().rise(6); backup }
             }.padding(.horizontal, wide ? 26 : 16).padding(.bottom, 110)
         }.scrollIndicators(.hidden)
     }
@@ -38,7 +38,7 @@ struct HomeView: View {
                 Spacer(minLength: 4)
                 He(side).font(.he(16, .bold)).foregroundStyle(tint)
                 Image(systemName: "chevron.forward").font(.system(size: 12, weight: .bold)).foregroundStyle(Ink.mute)
-            }.padding(.horizontal, 14).frame(minHeight: 54).background(Ink.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous)).contentShape(Rectangle())
+            }.padding(.horizontal, 14).frame(minHeight: 54).panel(radius: 18).contentShape(Rectangle())
         }.buttonStyle(PressStyle())
     }
 
@@ -46,7 +46,18 @@ struct HomeView: View {
         let a = store.unpaid
         if !a.isEmpty {
             let sum = a.reduce(0) { $0 + store.doc.cost($1) }
-            line("shekelsign.circle.fill", Ink.red, a.count == 1 ? "שיעור אחד ממתין לתשלום" : "\(a.count) שיעורים ממתינים לתשלום", sum > 0 ? Money.shekel(sum) : "") { withAnimation(.spring(duration: 0.34)) { ui.tab = .pay } }.rise(4)
+            Button { ui.go(.pay) } label: {
+                HStack(spacing: 13) {
+                    Image("empty-payments").resizable().scaledToFit().frame(width: 62, height: 58).shadow(color: .black.opacity(0.3), radius: 6, y: 4)
+                    VStack(alignment: .leading, spacing: 0) {
+                        He("ממתין לתשלום").font(.he(15)).foregroundStyle(Ink.mute)
+                        He(a.count == 1 ? "שיעור אחד" : "\(a.count) שיעורים").font(.he(18, .bold)).foregroundStyle(Ink.text)
+                    }
+                    Spacer(minLength: 4)
+                    if sum > 0 { He(Money.shekel(sum)).font(.he(27, .black)).foregroundStyle(Ink.coral).lineLimit(1).minimumScaleFactor(0.6).contentTransition(.numericText()) }
+                    Image(systemName: "chevron.forward").font(.system(size: 13, weight: .bold)).foregroundStyle(Ink.mute)
+                }.padding(.horizontal, 14).padding(.vertical, 11).panel(Ink.coral, radius: 22).contentShape(Rectangle())
+            }.buttonStyle(PressStyle()).rise(4)
         }
     }
 
@@ -59,15 +70,17 @@ struct HomeView: View {
         if !a.isEmpty {
             VStack(alignment: .leading, spacing: 9) {
                 He("לקבוע שוב?").font(.he(18, .bold))
-                ForEach(a.prefix(3)) { l in
-                    Button { ui.sheet = .repeatLesson(l.id) } label: {
+                VStack(spacing: 0) {
+                    ForEach(Array(a.prefix(3).enumerated()), id: \.element.id) { i, l in
+                        if i > 0 { Rectangle().fill(Ink.line).frame(height: 1).padding(.leading, 70) }
                         HStack(spacing: 12) {
-                            Avatar(name: store.name(l), size: 40)
-                            VStack(alignment: .leading, spacing: 0) { He(store.name(l)).font(.he(17, .bold)).foregroundStyle(Ink.text); He("קודם: יום \(Day.names[Day.weekday(l.date)]) \(Day.short(l.date)) ב-\(l.time)").font(.he(14)).foregroundStyle(Ink.mute) }
-                            Spacer(); Image(systemName: "calendar.badge.plus").font(.system(size: 20, weight: .medium)).foregroundStyle(Ink.accent)
-                        }.padding(12).background(Ink.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous)).contentShape(Rectangle())
-                    }.buttonStyle(PressStyle())
-                }
+                            Avatar(id: l.sid, size: 44)
+                            VStack(alignment: .leading, spacing: 0) { He(store.name(l)).font(.he(17, .bold)).lineLimit(1); He("יום \(Day.names[Day.weekday(l.date)]) ב-\(l.time)").font(.he(14)).foregroundStyle(Ink.mute) }
+                            Spacer(minLength: 4)
+                            Button { ui.sheet = .repeatLesson(l.id) } label: { He("קבע שיעור").font(.he(15, .bold)).foregroundStyle(Ink.accent).padding(.horizontal, 15).frame(minHeight: 38).background(Ink.accent.opacity(0.17), in: Capsule()).frame(minHeight: 44).contentShape(Rectangle()) }.buttonStyle(PressStyle()).accessibilityLabel("קבע שיעור עם \(store.name(l))")
+                        }.padding(.horizontal, 14).padding(.vertical, 9)
+                    }
+                }.panel(radius: 22)
             }.rise(5)
         }
     }
@@ -84,7 +97,7 @@ struct HomeView: View {
     @ViewBuilder private var tomorrow: some View {
         let d = Day.add(store.today, 1), a = store.ordered.filter { $0.date == d && !$0.cx }
         if let f = a.first, f.id != next?.id || a.count > 1 {
-            line("moon.stars.fill", Ink.accent, a.count == 1 ? "מחר שיעור אחד" : "מחר \(a.count) שיעורים", "מ-\(f.time)") { ui.day = d; ui.month = d; withAnimation(.spring(duration: 0.34)) { ui.tab = .cal } }.rise(3)
+            line("moon.stars.fill", Ink.accent, a.count == 1 ? "מחר שיעור אחד" : "מחר \(a.count) שיעורים", "מ-\(f.time)") { ui.day = d; ui.month = d; ui.go(.cal) }.rise(3)
         }
     }
 
@@ -131,39 +144,46 @@ struct Hero: View {
 
     var body: some View {
         let c = Day.cal.dateComponents([.hour, .minute], from: store.now)
-        VStack(alignment: .leading, spacing: 14) {
-            He("יום \(Day.names[Day.weekday(store.today)]), \(Day.short(store.today))").font(.he(15, .medium)).foregroundStyle(.white.opacity(0.92)).padding(.trailing, 70)
+        VStack(alignment: .leading, spacing: 10) {
+            He("יום \(Day.names[Day.weekday(store.today)]), \(Day.short(store.today))").font(.he(15, .medium)).foregroundStyle(.white.opacity(0.92)).padding(.trailing, 170)
             if let l { lesson(l) } else {
                 HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) { He("אין שיעורים קרובים").font(.he(26, .black)).fixedSize(horizontal: false, vertical: true); He("לחיצה על + קובעת שיעור חדש").font(.he(15)) }
                     Spacer(minLength: 0)
-                    Image("empty-today").resizable().scaledToFit().frame(width: 128).accessibilityHidden(true)
-                }.padding(.top, 46)
+                    Image("empty-today").resizable().scaledToFit().frame(width: 132).accessibilityHidden(true)
+                }.padding(.top, 34)
             }
         }
         .foregroundStyle(.white).padding(18).frame(maxWidth: .infinity, alignment: .leading)
         .background { Sky(hour: Double(c.hour ?? 12) + Double(c.minute ?? 0) / 60) }
         .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .shadow(color: .black.opacity(0.22), radius: 16, y: 7).rise(0)
+        // The shadow belongs to a plain shape behind, not to the moving sky
+        .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Color(rgb: 0x120B66)).shadow(color: .black.opacity(0.28), radius: 14, y: 7))
+        .rise(0)
     }
 
     @ViewBuilder private func lesson(_ l: Lesson) -> some View {
         let now = store.now, running = l.start <= now, today = l.date == store.today
         let toGo = Int(((running ? l.finish : l.start).timeIntervalSince(now) / 60).rounded(.up))
-        // The ring fills during the last two hours before the lesson, and then during the lesson
-        let part = running ? now.timeIntervalSince(l.start) / max(60, l.finish.timeIntervalSince(l.start)) : 1 - min(1, Double(toGo) / 120)
+        // The ring fills during the last twelve hours before the lesson, and then during the lesson
+        let part = running ? now.timeIntervalSince(l.start) / max(60, l.finish.timeIntervalSince(l.start)) : max(0.04, 1 - min(1, Double(toGo) / 720))
         let s = store.doc.student(l.sid)
         Button { ui.sheet = .lesson(l.id) } label: {
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 0) {
                     He(running ? "מתקיים עכשיו" : "השיעור הבא").font(.he(15, .medium)).foregroundStyle(.white.opacity(0.92))
                     He(store.name(l)).font(.he(31, .black)).lineLimit(1).minimumScaleFactor(0.6)
-                    He("\(today ? "" : Day.near(l.date, now: now) + " " + Day.short(l.date) + " · ")\(l.hours) · \(l.isZoom ? "זום" : "בבית")").font(.he(17, .medium)).lineLimit(1).minimumScaleFactor(0.75)
+                    if !today { He("\(Day.near(l.date, now: now)) \(Day.short(l.date))").font(.he(16, .medium)) }
+                    HStack(spacing: 7) {
+                        He(l.hours).font(.he(18, .bold))
+                        PlaceArt(zoom: l.isZoom, size: 30)
+                        He(l.isZoom ? "זום" : "בבית").font(.he(17, .medium))
+                    }.lineLimit(1).minimumScaleFactor(0.75)
                 }
                 Spacer(minLength: 0)
                 Group {
                     if running {
-                        Stopwatch(size: 112) {
+                        Stopwatch(size: 116) {
                             Circle().stroke(Color(rgb: 0xE9DCC9), lineWidth: 6)
                             Circle().trim(from: 0, to: max(0.01, 1 - part)).stroke(watchOrange, style: StrokeStyle(lineWidth: 6, lineCap: .round)).rotationEffect(.degrees(-90)).animation(.easeInOut(duration: 0.8), value: part)
                         } label: {
@@ -174,22 +194,22 @@ struct Hero: View {
                         }
                     } else {
                         ZStack {
-                            Circle().fill(.black.opacity(0.34))
-                            Circle().stroke(.white.opacity(0.25), lineWidth: 6).padding(3)
-                            if part > 0 {
-                                Circle().trim(from: 0, to: max(0.02, part)).stroke(Color(rgb: 0xFFC04D), style: StrokeStyle(lineWidth: 6, lineCap: .round)).padding(3)
-                                    .rotationEffect(.degrees(-90)).animation(.easeInOut(duration: 0.8), value: part)
-                            }
+                            Circle().fill(.ultraThinMaterial).environment(\.colorScheme, .dark)
+                            Circle().fill(Color(rgb: 0x07063A).opacity(0.38))
+                            Circle().strokeBorder(LinearGradient(colors: [.white.opacity(0.6), .white.opacity(0.08)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+                            Circle().stroke(.white.opacity(0.17), lineWidth: 7).padding(8)
+                            Circle().trim(from: 0, to: part).stroke(LinearGradient(colors: [Color(rgb: 0x7DFFEC), Color(rgb: 0x12D9C2)], startPoint: .top, endPoint: .bottom), style: StrokeStyle(lineWidth: 7, lineCap: .round)).padding(8)
+                                .rotationEffect(.degrees(-90)).shadow(color: Color(rgb: 0x1FF0D8).opacity(0.9), radius: 6).animation(.easeInOut(duration: 0.8), value: part)
                             VStack(spacing: -2) {
                                 He("בעוד").font(.he(11 / Face.scale, .medium))
                                 He(short(l, toGo)).font(.he(20 / Face.scale, .black)).contentTransition(.numericText())
                                 if toGo < 60 { He("דק׳").font(.he(11 / Face.scale, .medium)) }
-                            }.lineLimit(1).minimumScaleFactor(0.6).padding(12)
-                        }.frame(width: 88, height: 88).environment(\.layoutDirection, .leftToRight)
+                            }.lineLimit(1).minimumScaleFactor(0.6).padding(19)
+                        }.frame(width: 100, height: 100).environment(\.layoutDirection, .leftToRight)
                     }
                 }.accessibilityElement(children: .ignore).accessibilityLabel(running ? "נגמר בעוד \(Day.span(toGo))" : "בעוד \(Day.span(toGo))")
             }.contentShape(Rectangle())
-        }.buttonStyle(PressStyle()).padding(.top, running ? 30 : 40)
+        }.buttonStyle(PressStyle()).padding(.top, running ? 12 : 16)
         HStack(spacing: 9) {
             if l.isZoom, let z = s?.zl, !z.isEmpty, let u = URL(string: z) { pill("פתח זום", "video.fill", u) }
             if let u = Phone.whatsapp(s?.anyPhone ?? "") { pill("וואטסאפ", "message.fill", u) }
@@ -203,6 +223,44 @@ struct Hero: View {
         return n == 1 ? "יום" : n == 2 ? "יומיים" : "\(n) ימים"
     }
     private func pill(_ t: String, _ icon: String, _ u: URL) -> some View {
-        Link(destination: u) { HStack(spacing: 6) { Image(systemName: icon).font(.system(size: 14)); He(t) }.font(.he(15, .bold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 44).background(.black.opacity(0.3), in: Capsule()) }.buttonStyle(PressStyle())
+        Link(destination: u) { HStack(spacing: 6) { Image(systemName: icon).font(.system(size: 14)); He(t) }.font(.he(15, .bold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 44).background(.white.opacity(0.15), in: Capsule()).overlay(Capsule().strokeBorder(.white.opacity(0.18))) }.buttonStyle(PressStyle())
+    }
+}
+
+/// The current week in three numbers and seven bars. The money stays hidden until he taps it.
+struct WeekCard: View {
+    @EnvironmentObject var store: Store
+    @State private var shown = false
+    var body: some View {
+        let w = store.week, top = max(1, w.days.max() ?? 1), now = Day.weekday(store.today)
+        if w.lessons > 0 {
+            VStack(alignment: .leading, spacing: 14) {
+                He("השבוע שלי").font(.he(18, .bold))
+                HStack(alignment: .top, spacing: 8) {
+                    number("שעות", Money.plain((w.hours * 10).rounded() / 10), Ink.accent)
+                    number("שיעורים", "\(w.lessons)", Ink.accent)
+                    Button { withAnimation(.snappy) { shown.toggle() } } label: {
+                        VStack(alignment: .leading, spacing: 0) {
+                            HStack(spacing: 5) { He("שולם השבוע"); Image(systemName: shown ? "eye.slash" : "eye").font(.system(size: 11, weight: .bold)) }.font(.he(14)).foregroundStyle(Ink.mute)
+                            He(shown ? Money.shekel(w.paid) : "₪ • • •").font(.he(24, .black)).foregroundStyle(Ink.green).lineLimit(1).minimumScaleFactor(0.5).contentTransition(.numericText())
+                        }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                    }.buttonStyle(PressStyle()).accessibilityLabel(shown ? "שולם השבוע \(Money.shekel(w.paid))" : "הצגת ההכנסות")
+                }
+                if shown && w.waiting > 0 { He("ועוד \(Money.shekel(w.waiting)) על שיעורים שעוד לא שולמו").font(.he(14)).foregroundStyle(Ink.coral) }
+                HStack(alignment: .bottom, spacing: 9) {
+                    ForEach(0..<7, id: \.self) { i in
+                        VStack(spacing: 5) {
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .fill(w.days[i] == 0 ? AnyShapeStyle(Ink.card2) : i == now ? AnyShapeStyle(Ink.plus) : AnyShapeStyle(Ink.accent.opacity(i < now ? 0.75 : 0.35)))
+                                .frame(height: max(7, 58 * w.days[i] / top))
+                            He(Day.letters[i]).font(.he(13, i == now ? .bold : .regular)).foregroundStyle(i == now ? Ink.text : Ink.mute)
+                        }.frame(maxWidth: .infinity).accessibilityElement(children: .ignore).accessibilityLabel("יום \(Day.names[i]), \(Money.plain(w.days[i])) שעות")
+                    }
+                }.frame(height: 84, alignment: .bottom)
+            }.padding(16).panel(radius: 22)
+        }
+    }
+    private func number(_ t: String, _ v: String, _ c: Color) -> some View {
+        VStack(alignment: .leading, spacing: 0) { He(t).font(.he(14)).foregroundStyle(Ink.mute); He(v).font(.he(24, .black)).lineLimit(1).contentTransition(.numericText()) }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }
