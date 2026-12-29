@@ -17,7 +17,7 @@ check(d.students.count == 2 && d.lessons.count == 2, "reads a site backup")
 check(d.before == 30 && d.setting("ch") == "3", "reads settings")
 check(d.students[0].rate("home") == 130 && d.students[0].rate("zoom") == 110, "own prices")
 check(d.students[1].rate("home") == 120, "falls back to the general price")
-check(d.lesson("l1")!.units == 2 && d.listPrice(d.lesson("l1")!) == 220, "90 minutes count as a double lesson")
+check(d.listPrice(d.lesson("l1")!) == 165, "90 minutes cost one and a half hours")
 check(d.lesson("l1")!.amount == "220", "numeric amount")
 check(d.lesson("l2")!.endTime == "11:00", "missing end is one hour")
 check(d.status(d.lesson("l2")!, now: Day.date("2026-09-22", "10:59")) == .soon, "still running")
@@ -64,6 +64,57 @@ intro.end = "12:00"; check(d.listPrice(intro) == 230, "only the first hour is re
 intro.mode = "zoom"; check(d.listPrice(intro) == 200, "zoom has its own first price")
 check(!d.isFirst(Lesson(id: "f2", sid: "s1", date: "2026-12-01", time: "10:00")), "a later lesson is not a first meeting")
 check(Doc.valid("fh", "") && Doc.valid("fh", "95.5") && !Doc.valid("fh", "x"), "first price can be empty or a number")
+var busy = Doc(); busy.lessons = [Lesson(id: "b1", sid: "s", date: "2026-12-29", time: "17:00", end: "18:00"), Lesson(id: "b2", sid: "s", date: "2026-12-29", time: "18:30", end: "19:30")]
+check(busy.freeTime("2026-12-29", from: 16 * 60 + 40, length: 60) == 19 * 60 + 30, "the whole lesson must fit")
+check(busy.freeTime("2026-12-29", from: 15 * 60 + 40, length: 60) == 15 * 60 + 45, "next quarter hour when it is free")
+check(busy.freeTime("2026-12-29", from: 23 * 60, length: 60) == nil, "nothing after the end of the day")
+// Payments
+func money(_ v: [Pay]) -> Doc {
+    var x = Doc(); var s = Student(id: "p", name: "נועה"); s.ph = "100"; x.students = [s]
+    x.lessons = (1...3).map { Lesson(id: "m\($0)", sid: "p", date: "2026-12-0\($0)", time: "16:00", end: "17:00") } + [Lesson(id: "m9", sid: "p", date: "2026-12-20", time: "16:00", end: "17:00")]
+    x.pays = v; return x
+}
+let noon = Day.date("2026-12-10", "12:00")
+func pay(_ id: String, _ a: Double, _ ls: [String] = []) -> Pay { Pay(id: id, sid: "p", date: "2026-12-05", amount: a, ls: ls) }
+var w = money([pay("a", 40, ["m2"])]), bk = w.book(noon)
+check(w.due(w.lesson("m2")!, bk) == 60 && w.status(w.lesson("m2")!, now: noon) == .unpaid, "a part payment leaves the rest")
+check(w.due(w.lesson("m1")!, bk) == 100, "and goes to the lesson it was given for")
+w = money([pay("a", 250, ["m1", "m2", "m3"])]); bk = w.book(noon)
+check(w.covered(w.lesson("m2")!, bk) && w.due(w.lesson("m3")!, bk) == 50 && bk.parts["a"]!.count == 3, "one payment over several lessons")
+w = money([pay("a", 360, ["m3"])]); bk = w.book(noon)
+check(["m1", "m2", "m3"].allSatisfy { w.covered(w.lesson($0)!, bk) } && bk.credit["p"] == 60 && bk.got["m9"] == nil, "the surplus covers old debts, then waits")
+bk = w.book(Day.date("2026-12-21", "12:00"))
+check(w.due(w.lesson("m9")!, bk) == 40 && bk.credit["p"] == nil, "and is used by the next lesson once it was held")
+w = money([pay("a", 100, ["m9"])]); bk = w.book(noon)
+check(w.covered(w.lesson("m9")!, bk) && w.due(w.lesson("m1")!, bk) == 100, "a lesson can be paid ahead")
+w.lessons[3].cx = true; bk = w.book(noon)
+check(w.covered(w.lesson("m1")!, bk), "money of a canceled lesson moves to an open one")
+w = money([pay("a", 100, ["m1"]), pay("b", 100, ["m2"])]); w.pays[0].date = "2026-12-09"; bk = w.book(noon)
+check(w.due(w.lesson("m1")!, bk) == 0 && w.due(w.lesson("m2")!, bk) == 0 && w.due(w.lesson("m3")!, bk) == 100, "each payment stays with its lesson")
+check(try Doc.read(w.json()) == w.sorted(), "payments are written and read")
+var other = w; other.pays.removeAll { $0.id == "a" }; other.del["a"] = 5
+check(Doc.merge(w, other) == Doc.merge(other, w) && Doc.merge(w, other).pays.count == 1, "a deleted payment stays deleted on both devices")
+check(Doc.merge(Doc.restore(w, over: other, at: 9), other).pays.count == 2, "a restore brings payments back")
+
+// What really happened
+var real = Lesson(id: "r", sid: "p", date: "2026-12-08", time: "17:00", end: "18:00")
+real.ts = "17:07"; check(real.finish == Day.date("2026-12-08", "18:07") && w.listPrice(real) == 100, "a late start moves the end, not the price")
+real.ts = ""; real.te = "18:25"; check(real.taught == 85 && w.listPrice(real) == 100, "longer, charged as planned")
+real.ba = true; check(w.listPrice(real) == 142, "longer, charged by the minute")
+real.ts = "18:30"; check(real.finish > real.start, "an end before the start is ignored")
+
+// Teaching hours
+var hab = Doc(); hab.students = [Student(id: "p", name: "נועה")]
+check(hab.suggest("2026-12-29", sid: "", length: 60, now: Day.date("2026-12-27", "10:00")) == nil, "nothing is guessed without history")
+hab.lessons = (1...4).flatMap { w -> [Lesson] in let d = Day.add("2026-12-29", -7 * w); return [Lesson(id: "x\(w)", sid: "p", date: d, time: "17:00", end: "18:00"), Lesson(id: "y\(w)", sid: "q", date: d, time: "15:00", end: "16:00")] }
+let sun = Day.date("2026-12-27", "10:00")
+check(hab.suggest("2026-12-29", sid: "p", length: 60, now: sun)! == (17 * 60, .habit), "the student's usual hour comes first")
+check(hab.suggest("2026-12-29", sid: "", length: 60, now: sun)! == (15 * 60, .free), "a free hour inside the usual hours")
+check(hab.suggest("2026-12-29", sid: "", length: 60, now: Day.date("2026-12-29", "19:00")) == nil, "nothing late at night")
+check(hab.suggest("2026-12-30", sid: "", length: 60, now: sun) == nil, "every weekday is learned by itself")
+hab.set["w2"] = "off"; check(hab.window("2026-12-29", today: "2026-12-27") == .off, "a day off wins over what was learned")
+hab.set["w2"] = "09:00-12:00"; check(hab.suggest("2026-12-29", sid: "", length: 60, now: sun)!.time == 540, "fixed hours win too")
+check(Doc.valid("w1", "16:00-20:00") && !Doc.valid("w1", "20:00-16:00") && Doc.valid("w1", ""), "hours are checked")
 check(Day.gap("2026-03-26", "2026-03-28") == 2 && Day.add("2026-12-31", 1) == "2027-01-01", "days across clock change and year")
 check(Day.sunday(of: "2026-12-29") == "2026-12-27", "week starts on Sunday")
 check(Day.range("16:00", "17:00").contains("16:00–17:00"), "time range")

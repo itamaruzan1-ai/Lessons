@@ -44,7 +44,7 @@ struct Choice<T: Hashable>: View {
                     }
                         .foregroundStyle(value == v ? Ink.text : Ink.mute)
                         .frame(maxWidth: .infinity, minHeight: 42).contentShape(Rectangle())
-                        .background { if value == v { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Ink.card).shadow(color: .black.opacity(0.18), radius: 4, y: 1).matchedGeometryEffect(id: "thumb", in: space) } }
+                        .background { if value == v { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Ink.accent.opacity(0.24)).overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Ink.accent.opacity(0.75), lineWidth: 1.5)).matchedGeometryEffect(id: "thumb", in: space) } }
                 }.buttonStyle(.plain).accessibilityAddTraits(value == v ? .isSelected : [])
             }
         }
@@ -157,7 +157,7 @@ struct LessonRow: View {
         if showDate { p.append(l.hours) }
         p.append(l.isZoom ? "זום" : "בבית")
         if l.fm && !l.cx { p.append("מפגש ראשון") }
-        if l.cx { p.append("בוטל") } else if l.units == 2 { p.append("כפול") } else if l.units > 2 { p.append("\(l.units) שיעורים") }
+        if l.cx { p.append("בוטל") } else if l.taught != 60 { p.append(Day.long(l.taught)) }
         if l.paid && !l.cx && !l.method.isEmpty { p.append(l.method) }
         return p.joined(separator: " · ")
     }
@@ -184,13 +184,13 @@ struct LessonRow: View {
             }.buttonStyle(PressStyle())
             if st == .unpaid {
                 Button { ui.sheet = .pay(l.id) } label: {
-                    He(store.doc.cost(l) > 0 ? "שולם? \(Money.shekel(store.doc.cost(l)))" : "שולם?").font(.he(15, .bold)).lineLimit(1)
+                    He(store.due(l) > 0 ? (store.received(l) > 0 ? "נשאר \(Money.shekel(store.due(l)))" : "שולם? \(Money.shekel(store.due(l)))") : "שולם?").font(.he(15, .bold)).lineLimit(1)
                         .padding(.horizontal, 13).frame(minHeight: 44).background(Ink.coral.opacity(0.17), in: Capsule()).foregroundStyle(Ink.coral)
                 }.buttonStyle(PressStyle()).accessibilityLabel("סימון כשולם")
             } else if st == .paid {
                 HStack(spacing: 4) {
                     Image(systemName: "checkmark.circle.fill")
-                    if let a = Money.value(l.amount) { He(Money.shekel(a)) }
+                    if store.received(l) > 0 { He(Money.shekel(store.received(l))) }
                 }.font(.he(15, .bold)).foregroundStyle(Ink.green).accessibilityLabel("שולם")
             }
         }
@@ -201,8 +201,17 @@ struct LessonRow: View {
             Button { ui.sheet = .lesson(l.id) } label: { Label("עריכה", systemImage: "pencil") }
             Button { ui.sheet = .repeatLesson(l.id) } label: { Label("קביעת שיעור דומה", systemImage: "plus.square.on.square") }
             if let u = Phone.whatsapp(store.doc.student(l.sid)?.anyPhone ?? "") { Link(destination: u) { Label("וואטסאפ", systemImage: "message") } }
-            if st == .unpaid || st == .soon { Button { ui.sheet = .pay(l.id) } label: { Label("סימון כשולם", systemImage: "checkmark.circle") } }
+            if st == .unpaid || st == .soon { Button { ui.sheet = .pay(l.id) } label: { Label("רישום תשלום", systemImage: "checkmark.circle") } }
         }
+    }
+}
+
+/// The official WhatsApp glyph from its brand kit, or a system symbol
+struct Glyph: View {
+    let name: String, size: CGFloat
+    var body: some View {
+        if name == "whatsapp" { Image("whatsapp").renderingMode(.template).resizable().scaledToFit().frame(width: size * 1.25, height: size * 1.25) }
+        else { Image(systemName: name).font(.system(size: size, weight: .semibold)) }
     }
 }
 
@@ -210,7 +219,7 @@ struct IconLink: View {
     let url: URL, icon: String, tint: Color, label: String
     var body: some View {
         Link(destination: url) {
-            Image(systemName: icon).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white).frame(width: 40, height: 40).background(tint.gradient, in: Circle())
+            Glyph(name: icon, size: 16).foregroundStyle(.white).frame(width: 40, height: 40).background(tint.gradient, in: Circle())
                 .frame(minWidth: 44, minHeight: 44)
         }.accessibilityLabel(label)
     }
@@ -244,6 +253,44 @@ struct Rise: ViewModifier {
             .onAppear { withAnimation(.spring(duration: 0.45, bounce: 0.18).delay(Double(min(order, 9)) * 0.035)) { shown = true } }
     }
 }
+/// The plus of the bar, small, for text that speaks about it
+struct PlusSign: View {
+    let size: CGFloat
+    var body: some View {
+        Image(systemName: "plus").font(.system(size: size * 0.5, weight: .bold)).foregroundStyle(.white).frame(width: size, height: size)
+            .background(Ink.plus, in: Circle()).overlay(Circle().strokeBorder(.white.opacity(0.35)))
+    }
+}
+
+/// The secondary action: clear glass-like teal, quieter than the plus
+struct TealPill: ViewModifier {
+    var radius: CGFloat = 22
+    func body(content: Content) -> some View {
+        content.foregroundStyle(Ink.text)
+            .background(Ink.green.opacity(0.22), in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Ink.green.opacity(0.75), lineWidth: 1.2))
+    }
+}
+
+/// Title and close stay on top, the main button stays at the bottom, above the keyboard
+struct Pinned<Bottom: View>: ViewModifier {
+    let title: String, sub: String, close: () -> Void
+    @ViewBuilder var bottom: Bottom
+    func body(content: Content) -> some View {
+        content
+            .safeAreaInset(edge: .top, spacing: 0) {
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 0) { He(title).font(.he(23, .black)); if !sub.isEmpty { He(sub).font(.he(15, .bold)).foregroundStyle(Ink.green).lineLimit(1) } }
+                    Spacer()
+                    Button(action: close) { Image(systemName: "xmark").font(.system(size: 15, weight: .bold)).foregroundStyle(Ink.mute).frame(width: 44, height: 44).background(Ink.card2, in: Circle()) }.buttonStyle(PressStyle()).accessibilityLabel("סגור")
+                }.padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 10).background(Ink.bg.opacity(0.97)).animation(.snappy(duration: 0.25), value: sub)
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                bottom.padding(.horizontal, 20).padding(.vertical, 10).background(LinearGradient(colors: [Ink.bg.opacity(0), Ink.bg.opacity(0.96), Ink.bg], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
+            }
+    }
+}
+
 extension View { func rise(_ n: Int) -> some View { modifier(Rise(order: n)) } }
 
 /// A full tick, a ring and confetti when a lesson is marked as paid
@@ -296,6 +343,21 @@ extension Celebration {
     }
 }
 
+/// The small sign beside the greeting, from the same art and the same hours as the sky below it
+struct HourSign: View {
+    let hour: Double
+    var body: some View {
+        let low = hour >= 17 && hour < 19.5, early = hour >= 5 && hour < 12, noon = hour >= 12 && hour < 17
+        ZStack {
+            if early || noon { Image("sun").resizable().scaledToFit().frame(width: early ? 32 : 36, height: early ? 32 : 36).offset(x: early ? 3 : 0, y: early ? -3 : 0) }
+            else if low { Image("sun-low").resizable().scaledToFit().frame(width: 32, height: 32).offset(y: -2) }
+            else { Image("moon").resizable().scaledToFit().frame(width: 34, height: 34).shadow(color: Color(rgb: 0xFFE9B0).opacity(0.45), radius: 6) }
+            if early { Image("cloud-2").resizable().scaledToFit().frame(width: 38).offset(x: -5, y: 9) }
+            if low { Image("cloud-2").resizable().scaledToFit().frame(width: 42).colorMultiply(Color(rgb: 0xFFB0CC)).offset(y: 10) }
+        }.frame(width: 40, height: 40).environment(\.layoutDirection, .leftToRight).accessibilityHidden(true)
+    }
+}
+
 /// The illustrator's sky of the current hour, in layers: the empty sky, sun or moon, and clouds that sail each at its own pace
 struct Sky: View {
     let hour: Double
@@ -305,13 +367,14 @@ struct Sky: View {
     private var look: Look {
         switch hour {
         case 5..<8: return Look(sky: "sky-morning", body: "sun-low", size: 54, tint: Color(rgb: 0xFFDCE8), glow: Color(rgb: 0xFFC27A))
-        case 8..<16.5: return Look(sky: "sky-day", body: "sun", size: 70, tint: .white, glow: Color(rgb: 0xFFE27A))
-        case 16.5..<19: return Look(sky: "sky-evening", body: "sun-low", size: 54, tint: Color(rgb: 0xFFB0CC), glow: Color(rgb: 0xFF8A4D))
+        case 8..<17: return Look(sky: "sky-day", body: "sun", size: 70, tint: .white, glow: Color(rgb: 0xFFE27A))
+        case 17..<19.5: return Look(sky: "sky-evening", body: "sun-low", size: 54, tint: Color(rgb: 0xFFB0CC), glow: Color(rgb: 0xFF8A4D))
         default: return Look(sky: "sky-night", body: "moon", size: 50, tint: Color(rgb: 0x9C92E0), glow: Color(rgb: 0xFFE9B0), night: true)
         }
     }
+    /// Small and high, so that the sun stays in view and the ring stays clear.
     /// name, width, height on the card, seconds for one crossing, starting point, strength
-    private static let clouds: [(String, Double, Double, Double, Double, Double)] = [("cloud-3", 74, 82, 105, 0.72, 1), ("cloud-2", 116, 26, 140, 0.33, 1), ("cloud-1", 146, 56, 185, 0.74, 1), ("cloud-1", 250, 118, 260, 0.52, 0.2)]
+    private static let clouds: [(String, Double, Double, Double, Double, Double)] = [("cloud-3", 58, 62, 105, 0.72, 1), ("cloud-2", 92, 20, 140, 0.2, 1), ("cloud-1", 116, 40, 185, 0.5, 1), ("cloud-1", 200, 112, 260, 0.52, 0.2)]
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 30, paused: still || Store.demo)) { tl in

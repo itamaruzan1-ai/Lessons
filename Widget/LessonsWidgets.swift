@@ -91,48 +91,60 @@ private struct DayView: View {
 struct LessonLive: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: LessonAttributes.self) { c in
-            let a = c.attributes, p = a.phase(c.state, stale: c.isStale)
-            LiveCard(name: a.name, place: a.place, start: a.start, end: a.end, color: Color(rgb: 0x1FDCC4), zoom: a.place == "זום", phase: p) { buttons(a, p) }
+            let a = c.attributes, from = a.from(c.state), to = a.to(c.state), p = a.phase(c.state, stale: c.isStale)
+            LiveCard(name: a.name, place: a.place, start: from, end: to, color: Color(rgb: 0x1FDCC4), zoom: a.place == "זום", phase: p) { buttons(a, c.state, p) }
                 .modifier(Hebrew()).activityBackgroundTint(Color(rgb: 0x110B52).opacity(0.88)).activitySystemActionForegroundColor(.white)
                 .widgetURL(URL(string: "uzanlessons://lesson/" + a.lesson))
         } dynamicIsland: { c in
-            let a = c.attributes, p = a.phase(c.state, stale: c.isStale), tint = Color(rgb: 0x1FDCC4)
+            let a = c.attributes, from = a.from(c.state), to = a.to(c.state), p = a.phase(c.state, stale: c.isStale), tint = Color(rgb: 0x1FDCC4)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     Group {
-                        if p == .soon { PlaceArt(zoom: a.place == "זום", size: 46) } else { LiveStopwatch(start: a.start, end: a.end, phase: p, size: 58, time: false) }
+                        if p == .soon { PlaceArt(zoom: a.place == "זום", size: 38).frame(width: 46, height: 52) } else { LiveStopwatch(start: from, end: to, phase: p, size: 58, time: false) }
                     }.padding(.leading, 4)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    LiveTimer(start: a.start, end: a.end, phase: p).font(.he(22, .bold)).multilineTextAlignment(.trailing).foregroundStyle(p == .soon ? Color(rgb: 0x3DEBD5) : Color(rgb: 0xFF8A62)).frame(width: 78, height: 46, alignment: .trailing).padding(.trailing, 4)
+                    VStack(spacing: -1) {
+                        He(p == .soon ? "מתחיל בעוד" : p == .running ? "נותרו לסיום" : "השיעור").font(.he(12, .medium)).foregroundStyle(.white.opacity(0.88)).lineLimit(1).minimumScaleFactor(0.8)
+                        LiveTimer(start: from, end: to, phase: p).font(.he(27, .black)).multilineTextAlignment(.center).foregroundStyle(p == .soon ? liveTeal : liveOrange).lineLimit(1).minimumScaleFactor(0.6)
+                    }.frame(width: 94, height: 56)
                 }
                 DynamicIslandExpandedRegion(.center) {
                     VStack(spacing: 0) {
-                        He(a.name).font(.he(19, .bold)).lineLimit(1)
-                        He("\(Day.range(a.start, a.end)) · \(a.place)").font(.he(13)).foregroundStyle(.white.opacity(0.75)).lineLimit(1).minimumScaleFactor(0.7)
+                        He(a.name).font(.he(20, .black)).lineLimit(1).minimumScaleFactor(0.7)
+                        He(Day.range(from, to)).font(.he(16, .bold)).monospacedDigit().foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
                     }.modifier(Hebrew())
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(spacing: 9) { if p == .soon { LiveBar(start: a.start, end: a.end, phase: p, color: tint) }; buttons(a, p) }.padding(.top, 4).modifier(Hebrew())
+                    VStack(spacing: 9) { if p == .soon { LiveBar(start: from, end: to, phase: p, color: tint) }; buttons(a, c.state, p) }.padding(.top, 4).modifier(Hebrew())
                 }
             } compactLeading: {
-                if p == .soon { PlaceArt(zoom: a.place == "זום", size: 24) } else { LiveStopwatch(start: a.start, end: a.end, phase: p, size: 27, time: false) }
+                if p == .soon { PlaceArt(zoom: a.place == "זום", size: 24) } else { LiveStopwatch(start: from, end: to, phase: p, size: 27, time: false) }
             } compactTrailing: {
-                LiveTimer(start: a.start, end: a.end, phase: p).font(.he(14, .bold)).multilineTextAlignment(.center).foregroundStyle(p == .soon ? Color(rgb: 0x3DEBD5) : Color(rgb: 0xFF8A62)).frame(width: 52)
+                LiveTimer(start: from, end: to, phase: p, hours: false).font(.he(15, .black)).multilineTextAlignment(.center).foregroundStyle(p == .soon ? liveTeal : liveOrange).lineLimit(1).minimumScaleFactor(0.7).frame(width: 52)
             } minimal: {
-                if p == .soon { PlaceArt(zoom: a.place == "זום", size: 22) } else { LiveStopwatch(start: a.start, end: a.end, phase: p, size: 25, time: false) }
+                // Beside music only this small circle is left, so the time comes before any picture
+                if p == .over { Image(systemName: "checkmark").font(.system(size: 13, weight: .black)).foregroundStyle(liveOrange) }
+                else { LiveTimer(start: from, end: to, phase: p, hours: false).font(.he(13, .black)).multilineTextAlignment(.center).foregroundStyle(p == .soon ? liveTeal : liveOrange).lineLimit(1).minimumScaleFactor(0.7).frame(width: 38) }
             }.keylineTint(tint).widgetURL(URL(string: "uzanlessons://lesson/" + a.lesson))
         }
     }
 
-    @ViewBuilder private func buttons(_ a: LessonAttributes, _ p: LivePhase) -> some View {
-        HStack(spacing: 9) {
-            if p != .over, let u = URL(string: a.zoom), !a.zoom.isEmpty {
-                Link(destination: u) { Label("פתח זום", systemImage: "video.fill").font(.he(15, .bold)).frame(maxWidth: .infinity, minHeight: 38).background(.white.opacity(0.16), in: Capsule()) }
+    @ViewBuilder private func buttons(_ a: LessonAttributes, _ s: LessonAttributes.ContentState, _ p: LivePhase) -> some View {
+        HStack(spacing: 7) {
+            if p != .over, !a.zoom.isEmpty, let u = URL(string: a.zoom) {
+                Link(destination: u) {
+                    Group { if p == .soon { Label("פתח זום", systemImage: "video.fill").frame(maxWidth: .infinity) } else { Image(systemName: "video.fill").frame(width: 42) } }
+                        .font(.he(15, .bold)).frame(minHeight: 36).background(.white.opacity(0.16), in: Capsule())
+                }.accessibilityLabel("פתח זום")
             }
-            if p != .soon {
-                Button(intent: LivePaidIntent(a.lesson)) { Label("שולם", systemImage: "checkmark").font(.he(15, .bold)).foregroundStyle(Color(rgb: 0x0B1220)).frame(maxWidth: .infinity, minHeight: 38).background(Color(rgb: 0x1FDCC4), in: Capsule()) }.buttonStyle(.plain)
-            }
+            // Money is asked about only after the end
+            if p == .running { Button(intent: LiveTimeIntent(a.lesson, "end")) { face("סיים שיעור", .white, .white.opacity(0.16)) }.buttonStyle(.plain) }
+            if p == .over && s.paid != true { Button(intent: LivePaidIntent(a.lesson)) { face("שולם", Color(rgb: 0x0B1220), Color(rgb: 0x1FDCC4)) }.buttonStyle(.plain) }
+            if p != .soon { Button(intent: LiveTimeIntent(a.lesson, "more")) { face("עוד 15 דק׳", .white, .white.opacity(0.16)) }.buttonStyle(.plain) }
         }
+    }
+    private func face(_ t: String, _ ink: Color, _ fill: Color) -> some View {
+        He(t).font(.he(15, .bold)).foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 36).background(fill, in: Capsule())
     }
 }

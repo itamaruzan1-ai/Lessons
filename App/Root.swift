@@ -2,11 +2,11 @@ import SwiftUI
 
 enum Tab: Int, CaseIterable {
     case home, cal, pay, stu
-    var title: String { ["היום", "לוח", "תשלומים", "תלמידים"][rawValue] }
-    var icon: String { ["sun.max.fill", "calendar", "shekelsign.circle.fill", "person.2.fill"][rawValue] }
+    var title: String { ["בית", "לוח", "תשלומים", "תלמידים"][rawValue] }
+    var icon: String { ["house.fill", "calendar", "shekelsign.circle.fill", "person.2.fill"][rawValue] }
 }
 enum Sheet: Identifiable, Hashable {
-    case lesson(String), new(String), newPaid, repeatLesson(String), pay(String), settle(String), student(String), newStudent(String), stats(String), settings, backup
+    case lesson(String), new(String), newPaid, repeatLesson(String), pay(String), settle(String), payment(String), fixPay(String), wrap(String), student(String), newStudent(String), stats(String), settings, backup
     var id: Self { self }
 }
 @MainActor final class UI: ObservableObject {
@@ -122,7 +122,10 @@ struct TabBar: View {
             let w = (g.size.width - 8) / 5
             let here = CGFloat(order.firstIndex(of: ui.tab) ?? 4)
             ZStack(alignment: .leading) {
-                RoundedRectangle(cornerRadius: 23, style: .continuous).fill(Ink.accent.opacity(0.19))
+                // A drop of glass around the open tab
+                RoundedRectangle(cornerRadius: 23, style: .continuous).fill(LinearGradient(colors: [Ink.accent.opacity(0.42), Ink.accent.opacity(0.18)], startPoint: .top, endPoint: .bottom))
+                    .overlay(RoundedRectangle(cornerRadius: 23, style: .continuous).strokeBorder(LinearGradient(colors: [.white.opacity(0.6), .white.opacity(0.06), Ink.accent.opacity(0.5)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.2))
+                    .shadow(color: Ink.accent.opacity(0.35), radius: 8, y: 2)
                     .frame(width: w).offset(x: 4 + (drag ?? here) * w).padding(.vertical, 4)
                 HStack(spacing: 0) {
                     ForEach(0..<5, id: \.self) { i in
@@ -182,9 +185,9 @@ struct Glass: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         if #available(iOS 26.0, macCatalyst 26.0, *) {
-            content.glassEffect(.regular.interactive(), in: shape)
+            content.glassEffect(.regular.tint(Ink.bg.opacity(0.62)).interactive(), in: shape)
         } else {
-            content.background(.ultraThinMaterial, in: shape)
+            content.background(Ink.bg.opacity(0.62), in: shape).background(.ultraThinMaterial, in: shape)
                 .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.3), .white.opacity(0.05)], startPoint: .top, endPoint: .bottom)))
                 .shadow(color: .black.opacity(0.22), radius: 16, y: 6)
         }
@@ -223,7 +226,7 @@ struct Rail: View {
             Big(ui.addTitle, icon: "plus") { ui.add(store) }.padding(.horizontal, 4).padding(.bottom, 8)
             if peer.state != .off { PeerLine().padding(.horizontal, 14) }
             Button { ui.sheet = .settings } label: {
-                HStack(spacing: 12) { Image(systemName: "gearshape.fill").frame(width: 28); He("הגדרות"); Spacer() }.font(.he(17, .medium)).foregroundStyle(Ink.mute).padding(.horizontal, 14).frame(height: 50).contentShape(Rectangle())
+                HStack(spacing: 12) { GearSign(size: 32); He("הגדרות"); Spacer() }.font(.he(17, .medium)).foregroundStyle(Ink.mute).padding(.horizontal, 14).frame(height: 50).contentShape(Rectangle())
             }.buttonStyle(PressStyle()).padding(.bottom, 12)
         }
         .padding(.horizontal, 10).frame(width: 214 * max(1, Face.scale * 0.95))
@@ -250,12 +253,14 @@ struct Head: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var ui: UI
     let title: String, wide: Bool
+    var hour: Double? = nil
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
             He(title).font(.he(wide ? 29 : 25, .bold)).lineLimit(1).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
+            if let hour { HourSign(hour: hour) }
             Spacer(minLength: 0)
             if !wide {
-                Button { ui.sheet = .settings } label: { Image(systemName: "gearshape.fill").font(.system(size: 18)).foregroundStyle(Ink.mute).frame(width: 46, height: 46).panel(radius: 23) }.buttonStyle(PressStyle()).accessibilityLabel("הגדרות")
+                Button { ui.sheet = .settings } label: { GearSign().panel(radius: 23) }.buttonStyle(PressStyle())
             }
         }.padding(.top, 16).overlay(alignment: .topLeading) { He("בס״ד").font(.he(12)).foregroundStyle(Ink.mute) }
     }
@@ -270,16 +275,19 @@ struct SheetHost: View {
             Ink.bg.ignoresSafeArea()
             switch sheet {
             case .lesson(let id): if let l = store.doc.lesson(id) { LessonEditor(l, isNew: false) } else { Gone() }
-            case .new(let day): LessonEditor(store.fresh(day), isNew: true)
-            case .newPaid: LessonEditor({ var l = store.fresh(store.today); l.paid = true; return l }(), isNew: true, payment: true)
+            case .new(let day): LessonEditor(store.fresh(day), isNew: true, auto: true)
+            case .newPaid: PaymentSheet()
             case .repeatLesson(let id): if let l = store.doc.lesson(id) { LessonEditor(store.similar(l), isNew: true) } else { Gone() }
-            case .pay(let id): if let l = store.doc.lesson(id) { PaySheet(l) } else { Gone() }
-            case .settle(let id): if let s = store.doc.student(id) { SettleSheet(s: s) } else { Gone() }
+            case .pay(let id): if let l = store.doc.lesson(id) { PaymentSheet(sid: l.sid, picked: [l.id]) } else { Gone() }
+            case .payment(let id): if let p = store.doc.pays.first(where: { $0.id == id }) { PaymentSheet(edit: p) } else { Gone() }
+            case .fixPay(let id): if let l = store.doc.lesson(id) { PaymentSheet(old: l, pay: store.opened(l).1) } else { Gone() }
+            case .wrap(let id): if let l = store.doc.lesson(id) { WrapSheet(l) } else { Gone() }
+            case .settle(let id): if let s = store.doc.student(id) { PaymentSheet(sid: s.id, picked: Set(store.unpaid.filter { $0.sid == s.id }.map(\.id))) } else { Gone() }
             case .student(let id): if let s = store.doc.student(id) { StudentEditor(s) } else { Gone() }
             case .newStudent(let n): StudentEditor(Student(name: n), isNew: true)
             case .stats(let id): if let s = store.doc.student(id) { StudentPage(s: s) } else { Gone() }
             case .settings: SettingsView()
-            case .backup: SettingsView(.backup)
+            case .backup: SettingsView()
             }
         }.foregroundStyle(Ink.text).tint(Ink.accent).overlay(alignment: .bottom) { ToastLine(bottom: 26) }
     }
@@ -287,7 +295,12 @@ struct SheetHost: View {
 }
 
 extension Store {
-    func fresh(_ day: String) -> Lesson { Lesson(sid: "", date: day, time: "16:00", end: "17:00") }
+    /// An hour inside his teaching hours when they are known. Otherwise the next quarter hour, or 16:00 on another day.
+    func fresh(_ day: String) -> Lesson {
+        let from = day == today ? Day.minutes(Day.time(now)) : 16 * 60
+        let t = doc.suggest(day, sid: "", length: 60, now: now)?.time ?? doc.freeTime(day, from: from, length: 60) ?? min(from, 1379)
+        return Lesson(sid: "", date: day, time: Day.clock(t), end: Day.clock(t + 60))
+    }
     /// Same student, hour and place, a week later
     func similar(_ l: Lesson) -> Lesson {
         var n = Lesson(sid: l.sid, date: Day.add(l.date, 7), time: l.time, end: l.endTime, mode: l.mode)
@@ -295,7 +308,6 @@ extension Store {
         n.cp = l.cp
         return n
     }
-    func celebratePaid(_ l: Lesson) { cheer(name(l), Money.value(l.amount) ?? 0) }
     func cheer(_ name: String, _ amount: Double) {
         let c = Cheer(name: name, amount: amount)
         withAnimation(.easeOut(duration: 0.2)) { celebrate = c }

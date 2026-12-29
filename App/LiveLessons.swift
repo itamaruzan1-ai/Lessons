@@ -21,18 +21,23 @@ enum LiveLessons {
     private static func attributes(_ l: Lesson, _ doc: Doc) -> LessonAttributes {
         let s = doc.student(l.sid)
         return LessonAttributes(lesson: l.id, name: s?.name ?? "תלמיד", place: l.isZoom ? "זום" : "בבית", zoom: l.isZoom ? (s?.zl ?? "") : "",
-                                start: l.start, end: l.finish, color: Store.shared.rgb(l))
+                                start: l.planStart, end: l.planEnd, color: Store.shared.rgb(l))
     }
     private static func same(_ a: LessonAttributes, _ b: LessonAttributes) -> Bool {
-        a.lesson == b.lesson && a.name == b.name && a.place == b.place && a.zoom == b.zoom && a.start == b.start && a.end == b.end && a.color == b.color
+        a.lesson == b.lesson && a.name == b.name && a.place == b.place && a.zoom == b.zoom && a.color == b.color
     }
 
     private static func run(_ doc: Doc) async {
         let d = UserDefaults.standard, now = Date()
+        let book = doc.book(now)
+        /// The whole truth about one lesson, as the island needs it
+        func state(_ l: Lesson) -> LessonAttributes.ContentState {
+            .init(began: l.start <= now, start: l.start, end: l.finish, paid: doc.covered(l, book))
+        }
         let on = d.object(forKey: "liveOn") as? Bool ?? true
         let lead = Double(d.object(forKey: "liveLead") as? Int ?? 30) * 60
         // After the end it stays for ten minutes, for marking the payment
-        let wanted = on ? doc.lessons.filter { !$0.cx && !($0.paid && $0.start <= now) && $0.finish.addingTimeInterval(600) > now && $0.start < now.addingTimeInterval(8 * 86400) }
+        let wanted = on ? doc.lessons.filter { !$0.cx && !($0.finish <= now && doc.covered($0, book)) && $0.finish.addingTimeInterval(600) > now && $0.start < now.addingTimeInterval(8 * 86400) }
             .sorted { $0.start < $1.start } : []
         var live = Set<String>()
         for a in Activity<LessonAttributes>.activities {
@@ -43,15 +48,18 @@ enum LiveLessons {
                 else { await a.end(nil, dismissalPolicy: .immediate) }
                 continue
             }
-            live.insert(l.id)
-            if l.start <= now, !a.content.state.began {
-                await a.update(ActivityContent(state: .init(began: true), staleDate: l.finish))
+            let old = a.content.state, new = state(l)
+            if !new.began, a.attributes.from(old) != l.start || a.attributes.to(old) != l.finish {
+                await a.end(nil, dismissalPolicy: .immediate)      // moved before it began: scheduled again below
+                continue
             }
+            live.insert(l.id)
+            if new.began, old != new { await a.update(ActivityContent(state: new, staleDate: l.finish)) }
         }
         guard allowed, UIApplication.shared.applicationState == .active else { return }
         for l in wanted.prefix(6) where !live.contains(l.id) && l.finish > now {
             let show = l.start.addingTimeInterval(-lead), began = l.start <= now
-            let content = ActivityContent(state: LessonAttributes.ContentState(began: began), staleDate: began ? l.finish : l.start, relevanceScore: 100)
+            let content = ActivityContent(state: state(l), staleDate: began ? l.finish : l.start, relevanceScore: 100)
             do {
                 if show <= now {
                     _ = try Activity.request(attributes: attributes(l, doc), content: content, pushType: nil)

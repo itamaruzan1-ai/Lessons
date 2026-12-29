@@ -69,6 +69,10 @@ enum Day {
     /// Always reads 16:00–17:00, start on the left, also inside Hebrew text
     static func range(_ a: String, _ b: String) -> String { "\u{2066}\(a)–\(b)\u{2069}" }
     static func range(_ a: Date, _ b: Date) -> String { range(time(a), time(b)) }
+    /// שעה, שעה וחצי, שעתיים, 75 דק׳
+    static func long(_ m: Int) -> String {
+        switch m { case 60: return "שעה"; case 90: return "שעה וחצי"; case 120: return "שעתיים"; case 180: return "3 שעות"; default: return m % 60 == 0 ? "\(m / 60) שעות" : "\(m) דק׳" }
+    }
     static func span(_ minutes: Int) -> String {
         switch minutes {
         case ..<1: return "עכשיו"

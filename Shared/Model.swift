@@ -58,10 +58,12 @@ struct Student: Codable, Equatable, Identifiable, Hashable {
     var zl = ""
     /// Personal colour, an index as text (new in the app)
     var tone = ""
+    /// In the archive: out of the lists, history kept
+    var ar = false
 
     init(id: String = UUID().uuidString.lowercased(), name: String) { self.id = id; self.name = name }
 
-    enum CodingKeys: String, CodingKey { case id, u, name, grade, phone, parent, pph, ph, pz, price, dm, notes, zl, tone }
+    enum CodingKeys: String, CodingKey { case id, u, name, grade, phone, parent, pph, ph, pz, price, dm, notes, zl, tone, ar }
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
@@ -70,7 +72,7 @@ struct Student: Codable, Equatable, Identifiable, Hashable {
         grade = c.loose(.grade); phone = c.loose(.phone); parent = c.loose(.parent); pph = c.loose(.pph)
         ph = c.loose(.ph); pz = c.loose(.pz); price = c.loose(.price)
         dm = c.loose(.dm) == "zoom" ? "zoom" : "home"
-        notes = c.loose(.notes); zl = c.loose(.zl); tone = c.loose(.tone)
+        notes = c.loose(.notes); zl = c.loose(.zl); tone = c.loose(.tone); ar = c.flag(.ar)
     }
 
     func rate(_ mode: String) -> Double {
@@ -94,12 +96,17 @@ struct Lesson: Codable, Equatable, Identifiable, Hashable {
     var amount = "", method = "", note = ""
     /// First meeting with this student, at the introductory price (new in the app)
     var fm = false
+    /// What really happened: start and end, and whether to charge by them. Empty means as planned.
+    var ts = "", te = ""
+    var ba = false
+    /// What was learned, only if he feels like writing it
+    var ln = ""
 
     init(id: String = UUID().uuidString.lowercased(), sid: String, date: String, time: String, end: String = "", mode: String = "home") {
         self.id = id; self.sid = sid; self.date = date; self.time = time; self.end = end; self.mode = mode
     }
 
-    enum CodingKeys: String, CodingKey { case id, u, sid, date, time, end, mode, cp, cx, paid, amount, method, note, fm }
+    enum CodingKeys: String, CodingKey { case id, u, sid, date, time, end, mode, cp, cx, paid, amount, method, note, fm, ts, te, ba, ln }
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
@@ -111,18 +118,69 @@ struct Lesson: Codable, Equatable, Identifiable, Hashable {
         mode = c.loose(.mode) == "zoom" ? "zoom" : "home"
         cp = c.loose(.cp); cx = c.flag(.cx); paid = c.flag(.paid)
         amount = c.loose(.amount); method = c.loose(.method); note = c.loose(.note); fm = c.flag(.fm)
+        ts = c.loose(.ts); te = c.loose(.te); ba = c.flag(.ba); ln = c.loose(.ln)
+        if !Day.isTime(ts) { ts = "" }
+        if !Day.isTime(te) { te = "" }
     }
 
     var isZoom: Bool { mode == "zoom" }
     var place: String { isZoom ? "זום" : "פרונטלי בבית" }
     var startKey: String { date + " " + time }
-    var hours: String { Day.range(time, endTime) }
+    var hours: String { Day.range(Day.time(start), Day.time(finish)) }
     var endTime: String { end.isEmpty ? Day.clock(Day.minutes(time) + 60) : end }
-    /// Minutes. A missing or reversed end counts as one hour, as on the site.
+    /// Planned minutes. A missing or reversed end counts as one hour, as on the site.
     var length: Int { let d = Day.minutes(endTime) - Day.minutes(time); return d > 0 ? d : 60 }
-    var units: Int { max(1, Int((Double(length) / 60).rounded())) }
-    var start: Date { Day.date(date, time) }
-    var finish: Date { start.addingTimeInterval(Double(length) * 60) }
+    var planStart: Date { Day.date(date, time) }
+    var planEnd: Date { planStart.addingTimeInterval(Double(length) * 60) }
+    /// The real times when they are known, and the plan otherwise
+    var start: Date { ts.isEmpty ? planStart : Day.date(date, ts) }
+    var finish: Date {
+        let e = te.isEmpty ? .distantPast : Day.date(date, te)
+        return e > start ? e : start.addingTimeInterval(Double(length) * 60)
+    }
+    /// Minutes from the real start to the real end
+    var taught: Int { max(1, Int((finish.timeIntervalSince(start) / 60).rounded())) }
+    var billed: Int { ba ? taught : length }
+    var noted: Bool { !ln.isEmpty }
+}
+
+/// Money that was received (new in the app). How it is divided between the lessons is computed, never stored,
+/// so two devices always agree about it.
+struct Pay: Codable, Equatable, Identifiable, Hashable {
+    var id: String
+    var u: Int64 = 0
+    var sid: String
+    var date: String
+    var amount: Double
+    var method = "", note = ""
+    /// The lessons it was given for. They are covered first, the rest goes to the oldest open lessons.
+    var ls: [String] = []
+
+    init(id: String = UUID().uuidString.lowercased(), sid: String, date: String, amount: Double, method: String = "", note: String = "", ls: [String] = []) {
+        self.id = id; self.sid = sid; self.date = date; self.amount = amount; self.method = method; self.note = note; self.ls = ls
+    }
+    enum CodingKeys: String, CodingKey { case id, u, sid, date, amount, method, note, ls }
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        sid = try c.decode(String.self, forKey: .sid)
+        date = try c.decode(String.self, forKey: .date)
+        amount = Money.value(c.loose(.amount)) ?? 0
+        u = c.stamp(.u)
+        method = c.loose(.method); note = c.loose(.note)
+        ls = ((try? c.decodeIfPresent([String].self, forKey: .ls)) ?? nil) ?? []
+    }
+}
+
+/// The division of all the payments between the lessons at one moment
+struct Book: Equatable {
+    struct Part: Equatable { var lesson: String, sum: Double }
+    /// lesson → covered so far
+    var got: [String: Double] = [:]
+    /// student → money that has no lesson yet
+    var credit: [String: Double] = [:]
+    /// payment → where it went
+    var parts: [String: [Part]] = [:]
 }
 
 enum LessonStatus { case paid, unpaid, soon, canceled }
@@ -132,13 +190,15 @@ struct BadFile: Error, Equatable { var why: String }
 struct Doc: Codable, Equatable {
     var students: [Student] = []
     var lessons: [Lesson] = []
+    var pays: [Pay] = []
     /// id → time of deletion
     var del: [String: Int64] = [:]
     /// setting → time of change
     var cv: [String: Int64] = [:]
     var set: [String: String] = [:]
 
-    static let defaults = ["rm": "08:00", "rb": "60", "ch": "3", "cz": "7", "cc": "8", "fh": "100", "fz": "90"]
+    static let defaults = ["rm": "08:00", "rb": "60", "ch": "3", "cz": "7", "cc": "8", "fh": "100", "fz": "90",
+                           "w0": "", "w1": "", "w2": "", "w3": "", "w4": "", "w5": "", "w6": ""]
     init() {}
 
     private struct Key: CodingKey {
@@ -152,6 +212,7 @@ struct Doc: Codable, Equatable {
         let c = try d.container(keyedBy: Key.self)
         students = try c.decode([Student].self, forKey: Key("students"))
         lessons = try c.decode([Lesson].self, forKey: Key("lessons"))
+        pays = c.contains(Key("pays")) ? try c.decode([Pay].self, forKey: Key("pays")) : []
         func stamps(_ k: String) -> [String: Int64] {
             let raw = ((try? c.decodeIfPresent([String: Double].self, forKey: Key(k))) ?? nil) ?? [:]
             return raw.filter { $0.value > 0 && $0.value < 9_007_199_254_740_992 }.mapValues { Int64($0) }
@@ -171,6 +232,7 @@ struct Doc: Codable, Equatable {
         var c = e.container(keyedBy: Key.self)
         try c.encode(students, forKey: Key("students"))
         try c.encode(lessons, forKey: Key("lessons"))
+        if !pays.isEmpty { try c.encode(pays, forKey: Key("pays")) }
         try c.encode(del, forKey: Key("del"))
         try c.encode(cv, forKey: Key("cv"))
         for (k, v) in set {
@@ -182,6 +244,7 @@ struct Doc: Codable, Equatable {
         switch k {
         case "rm": return v.isEmpty || Day.isTime(v)
         case "rb": guard let n = Int(v) else { return false }; return n == 0 || (5...40320).contains(n)
+        case "w0", "w1", "w2", "w3", "w4", "w5", "w6": return v.isEmpty || v == "off" || Doc.span(v) != nil
         case "fh", "fz": return v.isEmpty || (Money.value(v).map { $0 >= 0 } ?? false)
         default: guard let n = Int(v) else { return false }; return (1...11).contains(n)
         }
@@ -201,12 +264,120 @@ struct Doc: Codable, Equatable {
     /// Only the first hour of a first meeting gets the introductory price
     func listPrice(_ l: Lesson) -> Double {
         let rate = student(l.sid)?.rate(l.mode) ?? 0, intro = firstPrice(l.mode)
-        return l.fm && intro > 0 ? intro + Double(l.units - 1) * rate : Double(l.units) * rate
+        let h = Double(l.billed) / 60
+        let sum = l.fm && intro > 0 ? intro + max(0, h - 1) * rate : h * rate
+        // By the minute there would be odd agorot
+        return l.ba ? sum.rounded() : (sum * 100).rounded() / 100
+    }
+    /// The first quarter hour, from `time` on, in which the whole lesson fits between the others
+    func freeTime(_ day: String, from time: Int, length: Int, except id: String = "") -> Int? {
+        let busy = lessons.filter { $0.date == day && !$0.cx && $0.id != id }.map { l -> (Int, Int) in let a = Day.minutes(Day.time(l.start)); return (a, a + l.taught) }
+        var t = (time + 14) / 15 * 15
+        while t + length <= 1439 {
+            if !busy.contains(where: { $0.0 < t + length && $0.1 > t }) { return t }
+            t += 15
+        }
+        return nil
+    }
+    func isFree(_ day: String, _ at: Int, _ length: Int, except id: String = "") -> Bool {
+        at + length <= 1439 && !lessons.contains { l in
+            guard l.date == day, !l.cx, l.id != id else { return false }
+            let a = Day.minutes(Day.time(l.start)); return a < at + length && a + l.taught > at
+        }
     }
     func isFirst(_ l: Lesson) -> Bool { !l.sid.isEmpty && !lessons.contains { $0.id != l.id && $0.sid == l.sid && !$0.cx && $0.startKey < l.startKey } }
     func cost(_ l: Lesson) -> Double { l.cx ? 0 : Money.value(l.cp) ?? listPrice(l) }
-    func status(_ l: Lesson, now: Date = Date()) -> LessonStatus {
-        l.cx ? .canceled : l.paid ? .paid : l.finish <= now ? .unpaid : .soon
+    func status(_ l: Lesson, now: Date = Date(), _ b: Book? = nil) -> LessonStatus {
+        l.cx ? .canceled : covered(l, b ?? book(now)) ? .paid : l.finish <= now ? .unpaid : .soon
+    }
+
+    // MARK: Payments
+
+    /// Closed by its own mark (as on the site), or fully covered by payments
+    func covered(_ l: Lesson, _ b: Book) -> Bool {
+        if l.paid { return true }
+        let c = cost(l)
+        return c > 0 && (b.got[l.id] ?? 0) > c - 0.005
+    }
+    /// What is still missing for this lesson
+    func due(_ l: Lesson, _ b: Book) -> Double {
+        l.cx || l.paid ? 0 : Doc.cents(max(0, cost(l) - (b.got[l.id] ?? 0)))
+    }
+    func received(_ l: Lesson, _ b: Book) -> Double { l.cx ? 0 : l.paid ? Money.value(l.amount) ?? 0 : b.got[l.id] ?? 0 }
+    static func cents(_ v: Double) -> Double { (v * 100).rounded() / 100 }
+
+    func book(_ now: Date) -> Book {
+        var b = Book()
+        guard !pays.isEmpty else { return b }
+        let key = Day.key(now)
+        let order = pays.sorted { ($0.date, $0.id) < ($1.date, $1.id) }
+        let by = Dictionary(lessons.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let open = Dictionary(grouping: lessons.filter { !$0.cx && !$0.paid && ($0.date < key || $0.date == key && $0.finish <= now) }, by: \.sid)
+            .mapValues { $0.sorted { ($0.startKey, $0.id) < ($1.startKey, $1.id) } }
+        var left = [String: Double]()
+        func give(_ p: Pay, _ l: Lesson) {
+            let x = Doc.cents(min(left[p.id] ?? 0, due(l, b)))
+            guard x > 0 else { return }
+            left[p.id] = Doc.cents((left[p.id] ?? 0) - x)
+            b.got[l.id] = Doc.cents((b.got[l.id] ?? 0) + x)
+            b.parts[p.id, default: []].append(.init(lesson: l.id, sum: x))
+        }
+        // First every payment covers what it was given for, and only then the rest fills older holes
+        for p in order {
+            left[p.id] = max(0, p.amount)
+            for id in p.ls { if let l = by[id], l.sid == p.sid { give(p, l) } }
+        }
+        for p in order {
+            for l in open[p.sid] ?? [] where (left[p.id] ?? 0) > 0 { give(p, l) }
+            if let x = left[p.id], x > 0 { b.credit[p.sid] = Doc.cents((b.credit[p.sid] ?? 0) + x) }
+        }
+        return b
+    }
+
+    // MARK: Teaching hours
+
+    /// "16:00-20:00" in minutes
+    static func span(_ v: String) -> (Int, Int)? {
+        let p = v.split(separator: "-").map(String.init)
+        guard p.count == 2, Day.isTime(p[0]), Day.isTime(p[1]), Day.minutes(p[0]) < Day.minutes(p[1]) else { return nil }
+        return (Day.minutes(p[0]), Day.minutes(p[1]))
+    }
+    /// The lessons of the last four months, for learning habits from
+    private func recent(_ today: String) -> [Lesson] { let from = Day.add(today, -120); return lessons.filter { !$0.cx && $0.date >= from && $0.date <= Day.add(today, 7) } }
+    /// Between which hours he usually teaches on this weekday. Nothing is guessed from fewer than three days.
+    func learned(_ weekday: Int, today: String) -> (Int, Int)? {
+        let a = recent(today).filter { Day.weekday($0.date) == weekday }
+        guard Set(a.map(\.date)).count >= 3 else { return nil }
+        var from = a.map { Day.minutes($0.time) }.sorted(), to = a.map { Day.minutes($0.time) + $0.length }.sorted()
+        // One unusual lesson does not stretch the hours
+        if a.count >= 8 { from.removeFirst(); to.removeLast() }
+        return (from[0], min(1439, to[to.count - 1]))
+    }
+    enum Window: Equatable { case off, unknown, open(Int, Int) }
+    func window(_ day: String, today: String) -> Window {
+        let w = Day.weekday(day), v = setting("w\(w)")
+        if v == "off" { return .off }
+        if let s = Doc.span(v) { return .open(s.0, s.1) }
+        return learned(w, today: today).map { .open($0.0, $0.1) } ?? .unknown
+    }
+    /// The student's own hour: the most common weekday and time, if it happened at least twice
+    func habit(_ sid: String, today: String, weekday: Int? = nil) -> (weekday: Int, time: Int)? {
+        let a = recent(today).filter { $0.sid == sid && (weekday == nil || Day.weekday($0.date) == weekday) }
+        let g = Dictionary(grouping: a) { Day.weekday($0.date) * 1440 + Day.minutes($0.time) }
+        guard let top = g.max(by: { ($0.value.count, $0.value.map(\.date).max() ?? "") < ($1.value.count, $1.value.map(\.date).max() ?? "") }), top.value.count >= 2 else { return nil }
+        return (top.key / 1440, top.key % 1440)
+    }
+    enum Why: Equatable { case habit, free }
+    /// A time worth offering, or nil when there is no honest answer
+    func suggest(_ day: String, sid: String, length: Int, now: Date, except id: String = "") -> (time: Int, why: Why)? {
+        let today = Day.key(now), from = day == today ? Day.minutes(Day.time(now)) : day < today ? 1440 : 0
+        if !sid.isEmpty, let h = habit(sid, today: today, weekday: Day.weekday(day)), h.time >= from, isFree(day, h.time, length, except: id) { return (h.time, .habit) }
+        guard case .open(let a, let b) = window(day, today: today), let t = freeTime(day, from: max(a, from), length: length, except: id), t + length <= b else { return nil }
+        return (t, .free)
+    }
+    /// The last thing written about this student before a given lesson
+    func lastNote(_ sid: String, before key: String) -> Lesson? {
+        lessons.filter { $0.sid == sid && !$0.cx && $0.noted && $0.startKey < key }.max { $0.startKey < $1.startKey }
     }
 
     // MARK: Files
@@ -223,7 +394,8 @@ struct Doc: Codable, Equatable {
         func ids(_ a: [String]) throws {
             guard Set(a).count == a.count, a.allSatisfy(Doc.isID) else { throw BadFile(why: "יש בקובץ רשומות כפולות או פגומות") }
         }
-        try ids(students.map(\.id)); try ids(lessons.map(\.id))
+        try ids(students.map(\.id)); try ids(lessons.map(\.id)); try ids(pays.map(\.id))
+        guard pays.allSatisfy({ Doc.isID($0.sid) && Day.isDay($0.date) && $0.amount.isFinite }) else { throw BadFile(why: "יש בקובץ תשלום לא תקין") }
         for l in lessons {
             guard Doc.isID(l.sid), Day.isDay(l.date), Day.isTime(l.time), l.end.isEmpty || Day.isTime(l.end) else {
                 throw BadFile(why: "יש בקובץ שיעור עם תאריך או שעה לא תקינים (\(l.date) \(l.time))")
@@ -248,6 +420,7 @@ struct Doc: Codable, Equatable {
         var d = self
         d.students.sort { $0.id < $1.id }
         d.lessons.sort { ($0.date, $0.time, $0.id) < ($1.date, $1.time, $1.id) }
+        d.pays.sort { ($0.date, $0.id) < ($1.date, $1.id) }
         return d
     }
 
@@ -255,6 +428,7 @@ struct Doc: Codable, Equatable {
         var m: Int64 = 0
         for s in students { m = max(m, s.u) }
         for l in lessons { m = max(m, l.u) }
+        for p in pays { m = max(m, p.u) }
         for t in del.values { m = max(m, t) }
         for t in cv.values { m = max(m, t) }
         return m
@@ -296,7 +470,7 @@ struct Doc: Codable, Equatable {
                 r.cv[k] = t > 0 ? t : nil
             }
         }
-        var students: [String: Student] = [:], lessons: [String: Lesson] = [:]
+        var students: [String: Student] = [:], lessons: [String: Lesson] = [:], pays: [String: Pay] = [:]
         for d in [one, two] {
             for s in d.students {
                 if let old = students[s.id], !newer(s, s.u, than: old, old.u) { continue }
@@ -305,6 +479,10 @@ struct Doc: Codable, Equatable {
             for l in d.lessons {
                 if let old = lessons[l.id], !newer(l, l.u, than: old, old.u) { continue }
                 lessons[l.id] = l
+            }
+            for p in d.pays {
+                if let old = pays[p.id], !newer(p, p.u, than: old, old.u) { continue }
+                pays[p.id] = p
             }
         }
         r.students = students.values.filter { s in r.del[s.id].map { $0 < s.u } ?? true }
@@ -315,6 +493,11 @@ struct Doc: Codable, Equatable {
             if let t = r.del[l.id], t >= l.u { continue }
             r.lessons.append(l)
         }
+        for p in pays.values {
+            if !active.contains(p.sid), let gone = r.del[p.sid] { r.del[p.id] = max(r.del[p.id] ?? 0, gone, p.u) }
+            if let t = r.del[p.id], t >= p.u { continue }
+            r.pays.append(p)
+        }
         return r.sorted()
     }
 
@@ -323,14 +506,16 @@ struct Doc: Codable, Equatable {
         var r = Doc()
         r.del = current.del
         r.set = current.set; r.cv = current.cv
-        let keepS = Set(file.students.map(\.id)), keepL = Set(file.lessons.map(\.id))
+        let keepS = Set(file.students.map(\.id)), keepL = Set(file.lessons.map(\.id)), keepP = Set(file.pays.map(\.id))
         for s in current.students where !keepS.contains(s.id) { r.del[s.id] = t }
         for l in current.lessons where !keepL.contains(l.id) { r.del[l.id] = t }
-        for (id, when) in file.del where !keepS.contains(id) && !keepL.contains(id) { r.del[id] = max(r.del[id] ?? 0, when) }
+        for p in current.pays where !keepP.contains(p.id) { r.del[p.id] = t }
+        for (id, when) in file.del where !keepS.contains(id) && !keepL.contains(id) && !keepP.contains(id) { r.del[id] = max(r.del[id] ?? 0, when) }
         r.students = file.students.map { var s = $0; s.u = t; return s }
         r.lessons = file.lessons.map { var l = $0; l.u = t; return l }
+        r.pays = file.pays.map { var p = $0; p.u = t; return p }
         // The restored rows are newer than any earlier deletion of them.
-        for id in keepS.union(keepL) { r.del[id] = nil }
+        for id in keepS.union(keepL).union(keepP) { r.del[id] = nil }
         for (k, v) in file.set { r.set[k] = v; r.cv[k] = t }
         return r.sorted()
     }

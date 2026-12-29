@@ -12,6 +12,8 @@ final class FilePicker: NSObject, UIDocumentPickerDelegate {
     static func open(_ done: @escaping (URL) -> Void) {
         show(UIDocumentPickerViewController(forOpeningContentTypes: [.json, .plainText, .data], asCopy: true), done)
     }
+    /// A folder cannot be copied, so this is the only way that asks for the place itself
+    static func folder(_ done: @escaping (URL) -> Void) { show(UIDocumentPickerViewController(forOpeningContentTypes: [.folder]), done) }
     static func save(_ file: URL, _ done: @escaping (URL) -> Void) {
         show(UIDocumentPickerViewController(forExporting: [file], asCopy: true), done)
     }

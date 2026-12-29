@@ -14,18 +14,20 @@ struct SettingsView: View {
     @AppStorage("liveLead") private var liveLead = 30
     @AppStorage("backupName") private var backupName = ""
     @AppStorage("backupFailed") private var backupFailed = false
-    @AppStorage("savedAt") private var savedAt = 0.0
     @State private var allowed = true
     @State private var typed = ""
-    @State private var picking = false
     @State private var shareFile: URL?
+    @AppStorage("backupLive") private var backupLive = true
+    @State private var copies = [Backup.Copy]()
+    @State private var past: Doc?
+    @State private var more = false
 
     private let before = [(0, "ללא"), (5, "5 דק׳"), (10, "10 דק׳"), (15, "רבע שעה"), (30, "חצי שעה"), (60, "שעה"), (120, "שעתיים"), (1440, "יום")]
 
     enum Page: String, CaseIterable, Hashable {
-        case bell = "תזכורות", intro = "מחיר מפגש ראשון", live = "ספירה לאחור חיה", link = "חיבור אייפון ואייפד", backup = "גיבוי ושחזור", looks = "מראה", colors = "צבעים"
-        var icon: String { switch self { case .bell: "bell.badge.fill"; case .intro: "gift.fill"; case .live: "timer"; case .link: "link"; case .backup: "externaldrive.fill"; case .looks: "paintbrush.fill"; case .colors: "paintpalette.fill" } }
-        var tone: UInt32 { switch self { case .bell: 0xDE4F26; case .intro: 0x0F9F8E; case .live: 0xB87800; case .link: 0x2F74E8; case .backup: 0x1389B3; case .looks: 0x6242E0; case .colors: 0xCC3D7A } }
+        case bell = "תזכורות", hours = "שעות הוראה", intro = "מחיר מפגש ראשון", live = "ספירה לאחור חיה", link = "חיבור אייפון ואייפד", backup = "גיבוי", looks = "מראה", colors = "צבעים"
+        var icon: String { switch self { case .bell: "bell.badge.fill"; case .hours: "clock.fill"; case .intro: "gift.fill"; case .live: "timer"; case .link: "link"; case .backup: "externaldrive.fill"; case .looks: "paintbrush.fill"; case .colors: "paintpalette.fill" } }
+        var tone: UInt32 { switch self { case .bell: 0xDE4F26; case .hours: 0x7A4BD8; case .intro: 0x0F9F8E; case .live: 0xB87800; case .link: 0x2F74E8; case .backup: 0x1389B3; case .looks: 0x6242E0; case .colors: 0xCC3D7A } }
     }
     @State private var path: [Page]
     init(_ p: Page? = nil) { _path = State(initialValue: p.map { [$0] } ?? []) }
@@ -34,7 +36,8 @@ struct SettingsView: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(spacing: 10) {
-                    ForEach(Page.allCases, id: \.self) { p in
+                    BackupCard().padding(.bottom, 4)
+                    ForEach(Page.allCases.filter { $0 != .backup }, id: \.self) { p in
                         NavigationLink(value: p) {
                             HStack(spacing: 13) {
                                 Image(systemName: p.icon).font(.system(size: 17, weight: .semibold)).foregroundStyle(.white).frame(width: 40, height: 40).background(Color(rgb: p.tone).gradient, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -57,18 +60,21 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private func page(_ p: Page) -> some View {
-        switch p { case .bell: reminders; case .intro: intro; case .live: live; case .link: link; case .backup: backup; case .looks: looks; case .colors: colors }
+        switch p { case .bell: reminders; case .hours: hours; case .intro: intro; case .live: live; case .link: link; case .backup: backup; case .looks: looks; case .colors: colors }
     }
     /// What is set now, and whether it needs attention
     private func state(_ p: Page) -> (String, Bool) {
         switch p {
         case .bell: return !allowed ? ("ההתראות כבויות באייפון", true) : (store.doc.before == 0 ? "בלי תזכורת לפני שיעור" : "\(Day.span(store.doc.before)) לפני כל שיעור", false)
+        case .hours:
+            let own = (0..<7).filter { !store.doc.setting("w\($0)").isEmpty }.count
+            return (own == 0 ? "נלמדות מהשיעורים שלך" : own == 1 ? "יום אחד נקבע ביד, השאר נלמדים" : "\(own) ימים נקבעו ביד", false)
         case .intro:
             let h = store.doc.firstPrice("home"), z = store.doc.firstPrice("zoom")
             return (h == 0 && z == 0 ? "כבוי" : [h > 0 ? "\(Money.shekel(h)) בבית" : nil, z > 0 ? "\(Money.shekel(z)) זום" : nil].compactMap { $0 }.joined(separator: " · "), false)
         case .live: return (liveOn ? "\(liveLead) דק׳ לפני השיעור" : "כבויה", false)
         case .link: switch peer.state { case .off: return ("לא מחובר", false); case .searching: return ("מחפש את המכשיר השני", false); case .connected(let n): return ("מחובר ל\(n)", false) }
-        case .backup: return backupFailed ? ("הגיבוי האחרון נכשל", true) : savedAt == 0 ? ("עוד לא נשמר גיבוי", true) : ("גיבוי אחרון \(Day.short(Day.key(Date(timeIntervalSince1970: savedAt))))", Date().timeIntervalSince1970 - savedAt > 14 * 86400)
+        case .backup: return backupFailed ? ("בחר תיקייה מחדש", true) : backupName.isEmpty ? ("עוד לא נבחרה תיקייה", true) : ("אחרי כל שינוי, אל \(backupName)", false)
         case .looks: return (theme == "light" ? "בהיר" : theme == "auto" ? "אוטומטי" : "כהה", false)
         case .colors: return ("בווידג׳טים", false)
         }
@@ -100,10 +106,43 @@ struct SettingsView: View {
             note("בלחיצה ארוכה על ההתראה אפשר לסמן ביט, מזומן או פייבוקס בלי לפתוח את האפליקציה.")
     }
 
+    @ViewBuilder private var hours: some View {
+        note("לפי השעות האלה האפליקציה מציעה שעה לשיעור חדש. היא לומדת אותן מהשיעורים שלך בארבעת החודשים האחרונים, ומה שתקבע כאן ביד תמיד קודם. אפשר לקבוע שיעור בכל שעה בכל מקרה.")
+        ForEach(0..<7, id: \.self) { i in hourRow(i) }
+    }
+    private func hourRow(_ i: Int) -> some View {
+        let k = "w\(i)", v = store.doc.setting(k), own = Doc.span(v), known = store.doc.learned(i, today: store.today)
+        let kind = v == "off" ? 1 : own != nil ? 2 : 0
+        return VStack(alignment: .leading, spacing: 8) {
+            Rectangle().fill(Ink.line).frame(height: 1)
+            HStack {
+                VStack(alignment: .leading, spacing: 0) {
+                    He("יום \(Day.names[i])").font(.he(17, .bold))
+                    if kind == 0 { He(known.map { "בדרך כלל \(Day.range(Day.clock($0.0), Day.clock($0.1)))" } ?? "עוד אין מספיק שיעורים ללמוד מהם").font(.he(14)).foregroundStyle(Ink.mute) }
+                }
+                Spacer(minLength: 4)
+                Picker("יום \(Day.names[i])", selection: Binding(get: { kind }, set: { n in
+                    let s = known ?? (16 * 60, 20 * 60)
+                    store.set(k, n == 1 ? "off" : n == 2 ? "\(Day.clock(s.0))-\(Day.clock(s.1))" : "")
+                })) { He("לומדת לבד").tag(0); He("לא מלמד").tag(1); He("שעות קבועות").tag(2) }
+            }
+            if let own {
+                HStack(spacing: 10) {
+                    He("מ").foregroundStyle(Ink.mute); hour(own.0) { t in if t < own.1 { store.set(k, "\(Day.clock(t))-\(Day.clock(own.1))") } }
+                    He("עד").foregroundStyle(Ink.mute); hour(own.1) { t in if t > own.0 { store.set(k, "\(Day.clock(own.0))-\(Day.clock(t))") } }
+                    Spacer(minLength: 0)
+                }.font(.he(15))
+            }
+        }
+    }
+    private func hour(_ m: Int, _ set: @escaping (Int) -> Void) -> some View {
+        DatePicker("שעה", selection: Binding(get: { Day.date(store.today, Day.clock(m)) }, set: { set(Day.minutes(Day.time($0))) }), displayedComponents: .hourAndMinute).labelsHidden()
+    }
+
     @ViewBuilder private var intro: some View {
         HStack(spacing: 10) {
-            Field(title: "בבית (₪)", text: Binding(get: { store.doc.setting("fh") }, set: { store.set("fh", $0) }), keys: .decimalPad)
-            Field(title: "זום (₪)", text: Binding(get: { store.doc.setting("fz") }, set: { store.set("fz", $0) }), keys: .decimalPad)
+            Field(title: "בבית", text: Binding(get: { store.doc.setting("fh") }, set: { store.set("fh", $0) }), keys: .decimalPad)
+            Field(title: "זום", text: Binding(get: { store.doc.setting("fz") }, set: { store.set("fz", $0) }), keys: .decimalPad)
         }
         note("בשיעור הראשון של תלמיד חדש המחיר הזה נבחר לבד, ואפשר לכבות אותו באותו מסך. בשיעור ארוך יותר הוא חל רק על השעה הראשונה. שדה ריק מבטל.")
     }
@@ -151,23 +190,36 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var backup: some View {
-        Big("שמור גיבוי לקבצים", icon: "square.and.arrow.down") {
-            guard let u = Backup.export(store.doc) else { store.say("יצירת הקובץ נכשלה"); return }
-            FilePicker.save(u) { _ in savedAt = Date().timeIntervalSince1970; store.say("הגיבוי נשמר") }
-        }
-        note(savedAt == 0 ? "עוד לא נשמר גיבוי מחוץ לאפליקציה. בחר ״ב-iPhone שלי״ כדי שיישאר במכשיר." : "גיבוי אחרון: \(Day.full(Day.key(Date(timeIntervalSince1970: savedAt)))). אחרי שבועיים בלי גיבוי תופיע תזכורת במסך היום.")
+        He("מתי לגבות").font(.he(17, .bold))
+        Choice(value: $backupLive, options: [(true, "אחרי כל שינוי"), (false, "ביציאה מהאפליקציה")])
+        Rectangle().fill(Ink.line).frame(height: 1)
+        He("לאן לגבות").font(.he(17, .bold))
+        Button {
+            FilePicker.folder { u in
+                guard Backup.choose(u) else { store.say("אי אפשר להשתמש בתיקייה הזו"); return }
+                store.backupNow()
+            }
+        } label: {
+            HStack { Image(systemName: "folder.fill").foregroundStyle(Ink.accent); He(backupName.isEmpty ? "בחירת תיקייה" : backupName).font(.he(17, .medium)).foregroundStyle(Ink.text); Spacer(); He(backupName.isEmpty ? "בחירה" : "החלפה").font(.he(16, .bold)) }.frame(minHeight: 44).contentShape(Rectangle())
+        }.buttonStyle(PressStyle())
+        note("בלי תיקייה, העותק נשמר רק בתוך האפליקציה ויימחק איתה. בחר ״ב-iPhone שלי״ כדי שיישאר במכשיר. שם נשמר קובץ לכל יום, ל-60 הימים האחרונים. גם אייפד מחובר נחשב גיבוי.")
+        Rectangle().fill(Ink.line).frame(height: 1)
         if let u = shareFile { ShareLink(item: u) { Label("שליחת הגיבוי", systemImage: "square.and.arrow.up").font(.he(17, .medium)).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading) } }
         Rectangle().fill(Ink.line).frame(height: 1)
-        ImportButton { Label("טעינת גיבוי (גם מהאתר)", systemImage: "tray.and.arrow.down").font(.he(17, .medium)).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading) }
-        Rectangle().fill(Ink.line).frame(height: 1)
-        Button { picking = true } label: {
-            HStack { VStack(alignment: .leading, spacing: 1) { He("גיבוי יומי אוטומטי לתיקייה").font(.he(17, .medium)).foregroundStyle(Ink.text); He(backupName.isEmpty ? "לא חובה" : backupName).font(.he(14)).foregroundStyle(Ink.mute) }; Spacer(); He(backupName.isEmpty ? "בחירה" : "החלפה").font(.he(16, .bold)) }.contentShape(Rectangle())
-        }.fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { r in
-            guard case .success(let u) = r else { return }
-            if Backup.choose(u) { Backup.daily(store.doc); store.say(backupFailed ? "אי אפשר לכתוב לתיקייה הזו" : "הגיבוי נשמר") } else { store.say("אי אפשר להשתמש בתיקייה הזו") }
+        HStack { He("היסטוריית גיבויים").font(.he(17, .bold)); Spacer(); if !copies.isEmpty { He(copies.count == 1 ? "עותק אחד" : "\(copies.count) עותקים").font(.he(14)).foregroundStyle(Ink.mute) } }
+            .onAppear { copies = Backup.copies() }.onChange(of: store.backup) { copies = Backup.copies() }
+        if copies.isEmpty { note("העותק הראשון יופיע כאן אחרי השינוי הבא.") }
+        ForEach(copies.prefix(more ? 60 : 7)) { c in
+            Button { if let d = Backup.load(c) { past = d } else { store.say("הקובץ הזה לא נקרא") } } label: {
+                HStack {
+                    VStack(alignment: .leading, spacing: 0) { He("\(Day.near(c.day, now: store.now)), \(Day.short(c.day))").font(.he(16, .medium)).foregroundStyle(Ink.text); He("\(Backup.size(c.bytes)) · \(c.outside ? "בתיקייה" : "בתוך האפליקציה")").font(.he(14)).foregroundStyle(Ink.mute) }
+                    Spacer(); He("שחזור").font(.he(15, .bold)).foregroundStyle(Ink.accent)
+                }.frame(minHeight: 48).contentShape(Rectangle())
+            }.buttonStyle(PressStyle())
         }
-        if backupFailed { Label("הגיבוי האוטומטי נכשל. בחר תיקייה מחדש", systemImage: "exclamationmark.triangle.fill").font(.he(15, .bold)).foregroundStyle(Ink.red) }
-        note("אם האייפון לא נותן לבחור תיקייה, השתמש בכפתור הגיבוי למעלה.")
+        if copies.count > 7 && !more { Button("הצג הכל") { withAnimation(.snappy) { more = true } }.font(.he(15, .bold)).foregroundStyle(Ink.accent).frame(minHeight: 44) }
+        Color.clear.frame(height: 0).restoreDialog($past) { d, replace in store.restore(d, replace) }
+        note("אם האייפון לא נותן לבחור תיקייה, ״גיבוי עכשיו״ במסך ההגדרות עובד תמיד.")
     }
 
     private func row<C: View>(_ t: String, @ViewBuilder _ c: () -> C) -> some View { HStack { He(t).font(.he(17)); Spacer(); c() }.frame(minHeight: 40) }

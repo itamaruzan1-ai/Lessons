@@ -57,12 +57,18 @@ final class Delegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterD
         Reminders.register()
         #if canImport(ActivityKit) && !targetEnvironment(macCatalyst)
         LivePaidIntent.run = { id in await Delegate.paid(id, "") }
+        LiveTimeIntent.run = { id, act in await Delegate.time(id, act == "end" ? .ended : .more(15)) }
         #endif
         return true
     }
 
     @MainActor static func paid(_ id: String, _ method: String) async {
         Store.shared.pay(id, method: method)
+        await Store.shared.settle()
+    }
+
+    @MainActor static func time(_ id: String, _ m: Store.Move) async {
+        Store.shared.change(id, m)
         await Store.shared.settle()
     }
 
@@ -77,6 +83,7 @@ final class Delegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterD
     @MainActor private func handle(_ id: String, _ action: String) async {
         let store = Store.shared
         if let m = Reminders.methods[action] { await Delegate.paid(id, m); return }
+        if action == "more" { await Delegate.time(id, .more(15)); return }
         let s = store.doc.lesson(id).flatMap { store.doc.student($0.sid) }
         switch action {
         case "zoom": if let u = URL(string: s?.zl ?? "") { await UIApplication.shared.open(u) }
