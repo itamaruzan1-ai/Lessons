@@ -206,11 +206,20 @@ struct LessonRow: View {
     }
 }
 
+/// The official WhatsApp glyph from its brand kit, or a system symbol
+struct Glyph: View {
+    let name: String, size: CGFloat
+    var body: some View {
+        if name == "whatsapp" { Image("whatsapp").renderingMode(.template).resizable().scaledToFit().frame(width: size * 1.25, height: size * 1.25) }
+        else { Image(systemName: name).font(.system(size: size, weight: .semibold)) }
+    }
+}
+
 struct IconLink: View {
     let url: URL, icon: String, tint: Color, label: String
     var body: some View {
         Link(destination: url) {
-            Image(systemName: icon).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white).frame(width: 40, height: 40).background(tint.gradient, in: Circle())
+            Glyph(name: icon, size: 16).foregroundStyle(.white).frame(width: 40, height: 40).background(tint.gradient, in: Circle())
                 .frame(minWidth: 44, minHeight: 44)
         }.accessibilityLabel(label)
     }

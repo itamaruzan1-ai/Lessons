@@ -214,7 +214,7 @@ struct Hero: View {
         }
         HStack(spacing: 9) {
             if l.isZoom, let z = s?.zl, !z.isEmpty, let u = URL(string: z) { pill("פתח זום", "video.fill", u) }
-            if let u = Phone.whatsapp(s?.anyPhone ?? "") { pill("וואטסאפ", "message.fill", u) }
+            if let u = Phone.whatsapp(s?.anyPhone ?? "") { pill("וואטסאפ", "whatsapp", u) }
             if let u = Phone.call(s?.anyPhone ?? "") { pill("חיוג", "phone.fill", u) }
         }
     }
@@ -227,7 +227,7 @@ struct Hero: View {
         Button { withAnimation(.snappy) { go() } } label: { He(t).font(.he(15, .bold)).lineLimit(1).minimumScaleFactor(0.65).padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 44).background(Color(rgb: 0x1FDCC4).opacity(0.3), in: Capsule()).overlay(Capsule().strokeBorder(Color(rgb: 0x1FDCC4).opacity(0.8))) }.buttonStyle(PressStyle())
     }
     private func pill(_ t: String, _ icon: String, _ u: URL) -> some View {
-        Link(destination: u) { HStack(spacing: 6) { Image(systemName: icon).font(.system(size: 14)); He(t) }.font(.he(15, .bold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 44).background(.white.opacity(0.15), in: Capsule()).overlay(Capsule().strokeBorder(.white.opacity(0.18))) }.buttonStyle(PressStyle())
+        Link(destination: u) { HStack(spacing: 7) { Glyph(name: icon, size: 14); He(t) }.font(.he(15, .bold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 44).background(.white.opacity(0.15), in: Capsule()).overlay(Capsule().strokeBorder(.white.opacity(0.18))) }.buttonStyle(PressStyle())
     }
 }
 

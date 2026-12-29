@@ -149,7 +149,7 @@ struct Contact: View {
             VStack(alignment: .leading, spacing: 0) { He(title).font(.he(16, .bold)); Text(verbatim: phone).font(.he(14)).foregroundStyle(Ink.mute).environment(\.layoutDirection, .leftToRight) }
             Spacer()
             if let u = Phone.call(phone) { IconLink(url: u, icon: "phone.fill", tint: Color(rgb: 0x2563EB), label: "חיוג אל \(title)") }
-            if let u = Phone.whatsapp(phone) { IconLink(url: u, icon: "message.fill", tint: Color(rgb: 0x1FA855), label: "וואטסאפ אל \(title)") }
+            if let u = Phone.whatsapp(phone) { IconLink(url: u, icon: "whatsapp", tint: Color(rgb: 0x1FA855), label: "וואטסאפ אל \(title)") }
         }
     }
 }

@@ -165,12 +165,12 @@ struct DebtCard: View {
         return n == 0 ? "מהיום" : n == 1 ? "ממתין יום אחד" : n == 2 ? "ממתין יומיים" : "ממתין \(n) ימים"
     }
     private func label(_ t: String, _ icon: String) -> some View {
-        HStack(spacing: 7) { Image(systemName: icon).font(.system(size: 14, weight: .bold)); He(t) }.font(.he(16, .bold)).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 46)
+        HStack(spacing: 7) { Glyph(name: icon, size: 14); He(t) }.font(.he(16, .bold)).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 46)
     }
     /// Opens WhatsApp with a ready message. Nothing is sent until he presses send there.
     @ViewBuilder private func remind(_ s: Student) -> some View {
         let student = Phone.whatsapp(s.phone, text: message(s)), parent = Phone.whatsapp(s.pph, text: message(s))
-        let face = label("תזכורת", "message.fill").background(Ink.card2, in: RoundedRectangle(cornerRadius: 14, style: .continuous)).foregroundStyle(Ink.text)
+        let face = label("תזכורת", "whatsapp").background(Ink.card2, in: RoundedRectangle(cornerRadius: 14, style: .continuous)).foregroundStyle(Ink.text)
         if let student, let parent {
             Menu { Link("אל \(s.parent.isEmpty ? "ההורה" : s.parent)", destination: parent); Link("אל התלמיד", destination: student) } label: { face }
         } else if let u = parent ?? student { Link(destination: u) { face }.buttonStyle(PressStyle()) }
