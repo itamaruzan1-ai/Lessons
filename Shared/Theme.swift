@@ -6,17 +6,28 @@ enum Ink {
     private static func pair(_ dark: UInt32, _ light: UInt32) -> Color {
         Color(uiColor: UIColor { $0.userInterfaceStyle == .light ? UIColor(rgb: light) : UIColor(rgb: dark) })
     }
-    static let bg = pair(0x12151A, 0xF4F5F7)
-    static let card = pair(0x1B2027, 0xFFFFFF)
-    static let card2 = pair(0x262C35, 0xECEEF2)
-    static let text = pair(0xECEFF4, 0x14181F)
-    static let mute = pair(0x9AA4B3, 0x5C6677)
-    static let line = pair(0x2D343F, 0xDFE2E8)
-    static let accent = pair(0x6EA8FE, 0x2563EB)
-    static let onAccent = pair(0x0B1220, 0xFFFFFF)
-    static let green = pair(0x3DBB7E, 0x17804E)
-    static let red = pair(0xEE5D5D, 0xCF3535)
-    static let orange = pair(0xF2A33A, 0xB96A04)
+    static let bg = pair(0x0B0D1C, 0xF3F3FB)
+    static let card = pair(0x171A31, 0xFFFFFF)
+    static let card2 = pair(0x242848, 0xE8E9F6)
+    static let text = pair(0xF1F2FC, 0x14142B)
+    static let mute = pair(0xA3AACB, 0x585E80)
+    static let line = pair(0x2E3359, 0xDCDEF0)
+    /// Buttons and links
+    static let accent = pair(0x8794FF, 0x3A2BD0)
+    static let onAccent = pair(0x0B0B2A, 0xFFFFFF)
+    /// Progress, and what was paid
+    static let green = pair(0x1FDCC4, 0x007A6D)
+    /// Waiting for payment
+    static let coral = pair(0xFF8159, 0xC23F14)
+    /// Only deletion and faults
+    static let red = pair(0xFF5F6B, 0xC8283A)
+    static let orange = pair(0xFFC04D, 0x9A6200)
+    static let night = LinearGradient(colors: [Color(rgb: 0x2C20B8), Color(rgb: 0x120B66)], startPoint: .topLeading, endPoint: .bottomTrailing)
+    static let sunset = LinearGradient(colors: [Color(rgb: 0xC2451C), Color(rgb: 0x6A1F5C)], startPoint: .topLeading, endPoint: .bottomTrailing)
+    static let plus = LinearGradient(colors: [Color(rgb: 0x12CDB6), Color(rgb: 0x3B4DF0)], startPoint: .topLeading, endPoint: .bottomTrailing)
+
+    /// One for each student
+    static let tones: [UInt32] = [0x0F9F8E, 0xDE4F26, 0x6242E0, 0x2F74E8, 0xCC3D7A, 0xB87800, 0x3B9148, 0x1389B3, 0x9A3FC4, 0xA83E30, 0x3A4BB8, 0x76831C, 0xD45570, 0x5E6E8C]
 
     /// Google Calendar palette, numbered as on the site
     static let palette: [(id: String, rgb: UInt32, name: String)] = [
@@ -83,4 +94,23 @@ struct Stopwatch<Ring: View, Label: View>: View {
             .environment(\.layoutDirection, .leftToRight)
     }
 }
+/// Every card in the app: the same depth and the same lit upper edge, with an optional tint by its content
+struct Panel: ViewModifier {
+    var tint: Color?
+    var radius: CGFloat
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        content
+            .background {
+                shape.fill(Ink.card)
+                    .overlay(shape.fill(LinearGradient(colors: [(tint ?? Ink.accent).opacity(tint == nil ? 0.07 : 0.24), (tint ?? Ink.accent).opacity(tint == nil ? 0 : 0.07)], startPoint: .topLeading, endPoint: .bottomTrailing)))
+                    .overlay(shape.strokeBorder(LinearGradient(colors: [(tint ?? .white).opacity(tint == nil ? 0.15 : 0.5), (tint ?? Ink.line).opacity(tint == nil ? 0.6 : 0.14)], startPoint: .top, endPoint: .bottom)))
+                    .shadow(color: Color(rgb: 0x05061A).opacity(0.22), radius: 9, y: 5)
+            }
+    }
+}
+extension View {
+    func panel(_ tint: Color? = nil, radius: CGFloat = 20) -> some View { modifier(Panel(tint: tint, radius: radius)) }
+}
+
 let watchOrange = Color(rgb: 0xFF5A2B), watchPurple = Color(rgb: 0x2E10A8)

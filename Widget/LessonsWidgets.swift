@@ -68,7 +68,7 @@ private struct NextView: View {
                 } else { He("אין שיעורים קרובים").font(.he(15, .bold)) }
             }.frame(maxWidth: .infinity, alignment: .leading).containerBackground(.clear, for: .widget)
         default:
-            NextFace(g: e.g, now: e.date, wide: family == .systemMedium).containerBackground(Ink.card, for: .widget)
+            NextFace(g: e.g, now: e.date, wide: family == .systemMedium).environment(\.colorScheme, .dark).containerBackground(Ink.night, for: .widget)
         }
     }
 }
@@ -83,7 +83,7 @@ struct DayWidget: Widget {
 private struct DayView: View {
     @Environment(\.widgetFamily) private var family
     let e: Entry
-    var body: some View { DayFace(g: e.g, now: e.date, rows: family == .systemLarge ? 6 : 2).containerBackground(Ink.card, for: .widget) }
+    var body: some View { DayFace(g: e.g, now: e.date, rows: family == .systemLarge ? 6 : 2).environment(\.colorScheme, .dark).containerBackground(Ink.night, for: .widget) }
 }
 
 // MARK: Dynamic Island and lock screen
@@ -92,11 +92,11 @@ struct LessonLive: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: LessonAttributes.self) { c in
             let a = c.attributes, p = a.phase(c.state, stale: c.isStale)
-            LiveCard(name: a.name, place: a.place, start: a.start, end: a.end, color: Color(rgb: a.color), zoom: a.place == "זום", phase: p) { buttons(a, p) }
-                .modifier(Hebrew()).activityBackgroundTint(Color(rgb: 0x12151A).opacity(0.82)).activitySystemActionForegroundColor(.white)
+            LiveCard(name: a.name, place: a.place, start: a.start, end: a.end, color: Color(rgb: 0x1FDCC4), zoom: a.place == "זום", phase: p) { buttons(a, p) }
+                .modifier(Hebrew()).activityBackgroundTint(Color(rgb: 0x110B52).opacity(0.88)).activitySystemActionForegroundColor(.white)
                 .widgetURL(URL(string: "uzanlessons://lesson/" + a.lesson))
         } dynamicIsland: { c in
-            let a = c.attributes, p = a.phase(c.state, stale: c.isStale), tint = Color(rgb: a.color)
+            let a = c.attributes, p = a.phase(c.state, stale: c.isStale), tint = Color(rgb: 0x1FDCC4)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     Group {
@@ -104,7 +104,7 @@ struct LessonLive: Widget {
                     }.padding(.leading, 4)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    LiveTimer(start: a.start, end: a.end, phase: p).font(.he(22, .bold)).multilineTextAlignment(.trailing).foregroundStyle(p == .soon ? Color(rgb: 0xFFC04D) : Color(rgb: 0xFF8A62)).frame(width: 78, height: 46, alignment: .trailing).padding(.trailing, 4)
+                    LiveTimer(start: a.start, end: a.end, phase: p).font(.he(22, .bold)).multilineTextAlignment(.trailing).foregroundStyle(p == .soon ? Color(rgb: 0x3DEBD5) : Color(rgb: 0xFF8A62)).frame(width: 78, height: 46, alignment: .trailing).padding(.trailing, 4)
                 }
                 DynamicIslandExpandedRegion(.center) {
                     VStack(spacing: 0) {
@@ -118,7 +118,7 @@ struct LessonLive: Widget {
             } compactLeading: {
                 if p == .soon { PlaceArt(zoom: a.place == "זום", size: 24) } else { LiveStopwatch(start: a.start, end: a.end, phase: p, size: 27, time: false) }
             } compactTrailing: {
-                LiveTimer(start: a.start, end: a.end, phase: p).font(.he(14, .bold)).multilineTextAlignment(.center).foregroundStyle(p == .soon ? Color(rgb: 0xFFC04D) : Color(rgb: 0xFF8A62)).frame(width: 52)
+                LiveTimer(start: a.start, end: a.end, phase: p).font(.he(14, .bold)).multilineTextAlignment(.center).foregroundStyle(p == .soon ? Color(rgb: 0x3DEBD5) : Color(rgb: 0xFF8A62)).frame(width: 52)
             } minimal: {
                 if p == .soon { PlaceArt(zoom: a.place == "זום", size: 22) } else { LiveStopwatch(start: a.start, end: a.end, phase: p, size: 25, time: false) }
             }.keylineTint(tint).widgetURL(URL(string: "uzanlessons://lesson/" + a.lesson))
@@ -131,7 +131,7 @@ struct LessonLive: Widget {
                 Link(destination: u) { Label("פתח זום", systemImage: "video.fill").font(.he(15, .bold)).frame(maxWidth: .infinity, minHeight: 38).background(.white.opacity(0.16), in: Capsule()) }
             }
             if p != .soon {
-                Button(intent: LivePaidIntent(a.lesson)) { Label("שולם", systemImage: "checkmark").font(.he(15, .bold)).foregroundStyle(Color(rgb: 0x0B1220)).frame(maxWidth: .infinity, minHeight: 38).background(Color(rgb: 0x3DBB7E), in: Capsule()) }.buttonStyle(.plain)
+                Button(intent: LivePaidIntent(a.lesson)) { Label("שולם", systemImage: "checkmark").font(.he(15, .bold)).foregroundStyle(Color(rgb: 0x0B1220)).frame(maxWidth: .infinity, minHeight: 38).background(Color(rgb: 0x1FDCC4), in: Capsule()) }.buttonStyle(.plain)
             }
         }
     }

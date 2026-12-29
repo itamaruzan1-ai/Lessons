@@ -10,11 +10,10 @@ struct PressStyle: ButtonStyle {
 
 struct Card<C: View>: View {
     var pad: CGFloat = 16
+    var tint: Color?
     @ViewBuilder var content: C
     var body: some View {
-        content.padding(pad).frame(maxWidth: .infinity, alignment: .leading)
-            .background(Ink.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Ink.line.opacity(0.6)))
+        content.padding(pad).frame(maxWidth: .infinity, alignment: .leading).panel(tint)
     }
 }
 
@@ -63,7 +62,9 @@ struct Big: View {
         Button(action: action) {
             HStack(spacing: 8) { if let icon { Image(systemName: icon) }; He(title) }
                 .font(.he(18, .bold)).frame(maxWidth: .infinity, minHeight: 54)
-                .background(tint, in: RoundedRectangle(cornerRadius: 17, style: .continuous)).foregroundStyle(on)
+                .background(tint.gradient, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(LinearGradient(colors: [.white.opacity(0.28), .clear], startPoint: .top, endPoint: .bottom)))
+                .foregroundStyle(on)
         }.buttonStyle(PressStyle())
     }
 }
@@ -94,20 +95,52 @@ struct Label2: View {
     var body: some View { He(t).font(.he(14)).foregroundStyle(Ink.mute).frame(maxWidth: .infinity, alignment: .leading) }
 }
 
+/// The student's own colour, with the soft light of the illustrations
 struct Avatar: View {
-    let name: String
+    @EnvironmentObject var store: Store
+    let id: String
     var size: CGFloat = 44
-    static let tones: [UInt32] = [0x3F6FD8, 0x8E4EC6, 0x0E8F8A, 0xC2571A, 0xB83A6B, 0x3B8745, 0x5B63C9, 0x9A6A00]
     var body: some View {
-        let n = name.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xFFFF }
-        He(String(name.prefix(1))).font(.he(size * 0.44 / Face.scale, .bold)).foregroundStyle(.white)
-            .frame(width: size, height: size).background(Color(rgb: Avatar.tones[n % Avatar.tones.count]).gradient, in: Circle())
-            .accessibilityHidden(true)
+        let s = store.doc.student(id)
+        Clay(letter: String((s?.name ?? "?").prefix(1)), tone: Int(s?.tone ?? "") ?? 0, size: size)
+    }
+}
+struct Clay: View {
+    let letter: String, tone: Int, size: CGFloat
+    var body: some View {
+        let c = Color(rgb: Ink.tones[abs(tone) % Ink.tones.count])
+        He(letter).font(.he(size * 0.46 / Face.scale, .black)).foregroundStyle(.white).shadow(color: .black.opacity(0.25), radius: 1, y: 1)
+            .frame(width: size, height: size)
+            .background {
+                Circle().fill(c.gradient.shadow(.inner(color: .black.opacity(0.32), radius: size * 0.09, y: -size * 0.06)).shadow(.inner(color: .white.opacity(0.55), radius: size * 0.05, y: size * 0.045)))
+                    .shadow(color: c.opacity(0.35), radius: size * 0.1, y: size * 0.06)
+            }.accessibilityHidden(true)
+    }
+}
+
+/// The deep coloured card that opens a screen: a number, a line, and one illustration
+struct Banner: View {
+    let title: String, value: String, sub: String, art: String
+    var fill = Ink.night
+    var body: some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 0) {
+                He(title).font(.he(15, .medium)).foregroundStyle(.white.opacity(0.88))
+                He(value).font(.he(33, .black)).lineLimit(1).minimumScaleFactor(0.6).contentTransition(.numericText())
+                He(sub).font(.he(14)).foregroundStyle(.white.opacity(0.88)).lineLimit(2)
+            }
+            Spacer(minLength: 0)
+            Image(art).resizable().scaledToFit().frame(width: 104, height: 96).shadow(color: .black.opacity(0.35), radius: 10, y: 7).accessibilityHidden(true)
+        }
+        .foregroundStyle(.white).padding(.horizontal, 18).padding(.vertical, 14).frame(maxWidth: .infinity)
+        .background(fill, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(LinearGradient(colors: [.white.opacity(0.35), .white.opacity(0.04)], startPoint: .top, endPoint: .bottom)))
+        .shadow(color: Color(rgb: 0x05061A).opacity(0.28), radius: 14, y: 7)
     }
 }
 
 extension LessonStatus {
-    var color: Color { switch self { case .paid: Ink.green; case .unpaid: Ink.red; case .soon: Ink.mute; case .canceled: Ink.line } }
+    var color: Color { switch self { case .paid: Ink.green; case .unpaid: Ink.coral; case .soon: Ink.mute; case .canceled: Ink.line } }
     var title: String { switch self { case .paid: "שולם"; case .unpaid: "לא שולם"; case .soon: "צפוי"; case .canceled: "בוטל" } }
 }
 
@@ -152,7 +185,7 @@ struct LessonRow: View {
             if st == .unpaid {
                 Button { ui.sheet = .pay(l.id) } label: {
                     He(store.doc.cost(l) > 0 ? "שולם? \(Money.shekel(store.doc.cost(l)))" : "שולם?").font(.he(15, .bold)).lineLimit(1)
-                        .padding(.horizontal, 13).frame(minHeight: 44).background(Ink.accent.opacity(0.17), in: Capsule()).foregroundStyle(Ink.accent)
+                        .padding(.horizontal, 13).frame(minHeight: 44).background(Ink.coral.opacity(0.17), in: Capsule()).foregroundStyle(Ink.coral)
                 }.buttonStyle(PressStyle()).accessibilityLabel("סימון כשולם")
             } else if st == .paid {
                 HStack(spacing: 4) {
@@ -162,7 +195,7 @@ struct LessonRow: View {
             }
         }
         .padding(.vertical, 11).padding(.leading, 8).padding(.trailing, 13)
-        .background(Ink.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .panel(radius: 18)
         .opacity(l.cx ? 0.65 : 1)
         .contextMenu {
             Button { ui.sheet = .lesson(l.id) } label: { Label("עריכה", systemImage: "pencil") }
@@ -233,8 +266,8 @@ struct Celebration: View {
                     .rotation3DEffect(.degrees(turn), axis: (x: 0, y: 1, z: 0), perspective: 0.35)
                     .scaleEffect(0.35 + 0.65 * ring).shadow(color: watchOrange.opacity(0.45 * ring), radius: 22, y: 8)
                 He(text).font(.he(26, .black))
-                He(sub).font(.he(16)).foregroundStyle(Ink.mute)
-            }.padding(30).background(Ink.card, in: RoundedRectangle(cornerRadius: 30, style: .continuous)).shadow(color: .black.opacity(0.35), radius: 30, y: 12)
+                He(sub).font(.he(16)).foregroundStyle(.white.opacity(0.85))
+            }.foregroundStyle(.white).padding(30).background(Ink.night, in: RoundedRectangle(cornerRadius: 32, style: .continuous)).shadow(color: .black.opacity(0.35), radius: 30, y: 12)
         }
         .onAppear {
             withAnimation(.spring(duration: 0.85, bounce: 0.28)) { ring = 1 }
@@ -277,8 +310,8 @@ struct Sky: View {
         default: return Look(sky: "sky-night", body: "moon", size: 50, tint: Color(rgb: 0x9C92E0), glow: Color(rgb: 0xFFE9B0), night: true)
         }
     }
-    /// name, width, height on the card, seconds for one crossing, starting point
-    private static let clouds: [(String, Double, Double, Double, Double)] = [("cloud-3", 58, 72, 95, 0.52), ("cloud-2", 84, 62, 130, 0.86), ("cloud-1", 118, 30, 170, 0.5)]
+    /// name, width, height on the card, seconds for one crossing, starting point, strength
+    private static let clouds: [(String, Double, Double, Double, Double, Double)] = [("cloud-3", 74, 82, 105, 0.72, 1), ("cloud-2", 116, 26, 140, 0.33, 1), ("cloud-1", 146, 56, 185, 0.74, 1), ("cloud-1", 250, 118, 260, 0.52, 0.2)]
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 30, paused: still || Store.demo)) { tl in
@@ -289,7 +322,7 @@ struct Sky: View {
     private func draw(_ g: inout GraphicsContext, _ s: CGSize, _ t: Double) {
         let k = look
         let sky = g.resolve(Image(k.sky)), fill = max(s.width / sky.size.width, s.height / sky.size.height)
-        g.draw(sky, in: CGRect(x: 0, y: 0, width: sky.size.width * fill, height: sky.size.height * fill))
+        g.draw(sky, in: CGRect(x: 0, y: 0, width: sky.size.width * fill * 1.35, height: sky.size.height * fill * 1.35))
         if k.night {
             for i in 0..<34 {
                 let x: CGFloat = CGFloat((i * 97) % 101) / 101 * s.width
@@ -300,21 +333,21 @@ struct Sky: View {
             }
         }
         let float: Double = k.night ? sin(t * 0.5) * 3 : 0
-        let c = CGPoint(x: 56, y: 46 + float)
+        let c = CGPoint(x: 142, y: 46 + float)
         let halo: Double = k.size * (0.95 + 0.07 * sin(t * 0.8))
         g.fill(Path(ellipseIn: CGRect(x: c.x - halo, y: c.y - halo, width: halo * 2, height: halo * 2)),
                with: .radialGradient(Gradient(colors: [k.glow.opacity(0.5), k.glow.opacity(0)]), center: c, startRadius: 0, endRadius: halo))
         // Clouds fade out before they reach the words on the right
-        let from: Double = -90, to: Double = Double(s.width) * 0.66
+        let from: Double = -120, to: Double = min(Double(s.width) * 0.72, 330)
         // The big one passes behind the sun, the small ones in front of it
-        for (name, w, y, time, begin) in Sky.clouds.reversed() {
+        for (name, w, y, time, begin, strength) in Sky.clouds.reversed() {
             let part: Double = (t / time + begin).truncatingRemainder(dividingBy: 1)
             let x: Double = from + (to - from) * part
             var one = g
-            one.opacity = min(1, max(0, (1 - part) / 0.3))
+            one.opacity = strength * min(1, max(0, (1 - part) / 0.25))
             one.addFilter(.colorMultiply(k.tint))
             paint(&one, name, width: w, at: CGPoint(x: x, y: y + sin(t * 0.35 + begin * 9) * 2))
-            if name == "cloud-1" { body(g, k, c, t) }
+            if name == "cloud-1" && strength == 1 { body(g, k, c, t) }
         }
     }
     private func body(_ g: GraphicsContext, _ k: Look, _ c: CGPoint, _ t: Double) {

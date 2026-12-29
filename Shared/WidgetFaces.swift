@@ -9,7 +9,7 @@ struct NextFace: View {
             HStack(spacing: 5) {
                 He(run != nil ? "עכשיו" : "השיעור הבא").font(.he(14, .bold)).foregroundStyle(run != nil ? Ink.green : Ink.accent)
                 Spacer(minLength: 0)
-                if g.unpaid > 0 { HStack(spacing: 2) { Image(systemName: "shekelsign.circle.fill"); He("\(g.unpaid)") }.font(.he(13, .bold)).foregroundStyle(Ink.red) }
+                if g.unpaid > 0 { HStack(spacing: 2) { Image(systemName: "shekelsign.circle.fill"); He("\(g.unpaid)") }.font(.he(13, .bold)).foregroundStyle(Ink.coral) }
             }
             if let l {
                 Spacer(minLength: 0)
@@ -34,10 +34,10 @@ struct NextFace: View {
             HStack(spacing: 5) {
                 Image(systemName: "timer").font(.system(size: 13, weight: .bold))
                 Text(timerInterval: now...max(to, now), countsDown: true).monospacedDigit().lineLimit(1).multilineTextAlignment(.leading)
-            }.font(.he(18, .bold)).foregroundStyle(running ? Ink.green : Ink.orange).frame(maxWidth: wide ? 104 : .infinity, alignment: .leading)
+            }.font(.he(18, .bold)).foregroundStyle(running ? Ink.green : Ink.green).frame(maxWidth: wide ? 104 : .infinity, alignment: .leading)
         } else {
             let n = Day.gap(Day.key(now), Day.key(l.start))
-            He(n <= 1 ? "מחר" : "בעוד \(n) ימים").font(.he(16, .bold)).foregroundStyle(Ink.orange)
+            He(n <= 1 ? "מחר" : "בעוד \(n) ימים").font(.he(16, .bold)).foregroundStyle(Ink.green)
         }
     }
 }

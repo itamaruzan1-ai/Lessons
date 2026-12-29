@@ -13,6 +13,10 @@ struct StudentsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Head(title: "תלמידים", wide: wide)
+                if !all.isEmpty && q.isEmpty {
+                    let from = Day.add(store.today, -30), active = Set(store.doc.lessons.filter { !$0.cx && $0.date >= from }.map(\.sid)).count
+                    Banner(title: "התלמידים שלי", value: all.count == 1 ? "תלמיד אחד" : "\(all.count) תלמידים", sub: "\(active) למדו או קבעו בחודש האחרון", art: "empty-students").rise(0)
+                }
                 if all.count > 6 { SearchBox(text: $name) }
                 if a.isEmpty && !q.isEmpty { Big("הוסף את \(q)", icon: "plus", tint: Ink.accent.opacity(0.16), on: Ink.accent) { ui.sheet = .newStudent(q); name = "" } }
                 if all.isEmpty { Empty(art: "empty-students", title: "עוד אין תלמידים", text: "לחץ על + למטה, או טען גיבוי מהאתר דרך ההגדרות") }
@@ -32,13 +36,13 @@ struct StudentsView: View {
             HStack(spacing: 6) {
                 Button { ui.sheet = .stats(s.id) } label: {
                     HStack(spacing: 12) {
-                        Avatar(name: s.name, size: 48)
+                        Avatar(id: s.id, size: 50)
                         VStack(alignment: .leading, spacing: 1) {
                             He(s.name).font(.he(18, .bold)).lineLimit(1)
                             He(s.grade.isEmpty ? price : s.grade).font(.he(14)).foregroundStyle(Ink.mute).lineLimit(1)
                         }
                         Spacer(minLength: 0)
-                        if debt > 0 { He(Money.shekel(debt)).font(.he(16, .bold)).foregroundStyle(Ink.red).accessibilityLabel("ממתין לתשלום \(Money.shekel(debt))") }
+                        if debt > 0 { He(Money.shekel(debt)).font(.he(17, .bold)).foregroundStyle(Ink.coral).accessibilityLabel("ממתין לתשלום \(Money.shekel(debt))") }
                     }.contentShape(Rectangle())
                 }.buttonStyle(PressStyle())
                 Image(systemName: "chevron.forward").font(.system(size: 13, weight: .bold)).foregroundStyle(Ink.mute)
@@ -69,9 +73,9 @@ struct StudentPage: View {
         ScrollView {
             VStack(spacing: 16) {
                 VStack(spacing: 4) {
-                    Avatar(name: s.name, size: 74); He(s.name).font(.he(26, .black)).padding(.top, 6)
-                    if !s.grade.isEmpty { He(s.grade).font(.he(16)).foregroundStyle(Ink.mute) }
-                }.padding(.top, 22)
+                    Avatar(id: s.id, size: 82); He(s.name).font(.he(27, .black)).padding(.top, 6)
+                    if !s.grade.isEmpty { He(s.grade).font(.he(16)).foregroundStyle(.white.opacity(0.88)) }
+                }.foregroundStyle(.white).padding(.vertical, 20).frame(maxWidth: .infinity).background(Ink.night, in: RoundedRectangle(cornerRadius: 28, style: .continuous)).padding(.top, 14)
                 contacts
                 HStack(spacing: 10) {
                     Big("שיעור חדש", icon: "plus") { ui.sheet = mine.last.map { .repeatLesson($0.id) } ?? .new(store.today) }
@@ -134,13 +138,22 @@ struct StudentEditor: View {
         var x = s
         // The old general price is shown in both fields, as on the site
         if x.ph.isEmpty { x.ph = x.price }; if x.pz.isEmpty { x.pz = x.price }
+        if isNew && x.tone.isEmpty { var d = Store.shared.doc; d.students.append(x); x.tone = d.colored().student(x.id)?.tone ?? "0" }
         first = x; _s = State(initialValue: x)
     }
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
                 SheetTitle(isNew ? "תלמיד חדש" : "תלמיד") { dismiss() }
-                Field(title: "שם", text: $s.name)
+                HStack(alignment: .bottom, spacing: 12) { Clay(letter: String(s.name.prefix(1)), tone: Int(s.tone) ?? 0, size: 52); Field(title: "שם", text: $s.name) }
+                VStack(spacing: 6) {
+                    Label2("הצבע של התלמיד")
+                    Flow(spacing: 2) { ForEach(0..<Ink.tones.count, id: \.self) { i in
+                        Button { withAnimation(.snappy) { s.tone = "\(i)" } } label: {
+                            Clay(letter: "", tone: i, size: 32).padding(4).overlay(Circle().strokeBorder(s.tone == "\(i)" ? Ink.text : .clear, lineWidth: 2)).frame(width: 45, height: 45)
+                        }.buttonStyle(PressStyle()).accessibilityLabel("צבע \(i + 1)").accessibilityAddTraits(s.tone == "\(i)" ? .isSelected : [])
+                    } }
+                }
                 Card { VStack(spacing: 12) {
                     He("מחירון לשיעור").font(.he(17, .bold)).frame(maxWidth: .infinity, alignment: .leading)
                     HStack(spacing: 10) { Field(title: "בבית (₪)", text: $s.ph, keys: .decimalPad); Field(title: "זום (₪)", text: $s.pz, keys: .decimalPad) }

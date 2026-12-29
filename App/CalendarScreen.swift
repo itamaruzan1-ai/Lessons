@@ -13,6 +13,7 @@ struct CalendarView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Head(title: "לוח", wide: wide)
+                summary
                 if wide {
                     HStack(alignment: .top, spacing: 24) { VStack(spacing: 14) { month }.frame(maxWidth: .infinity); VStack(spacing: 12) { dayList }.frame(maxWidth: 420) }
                 } else { month; dayList }
@@ -33,6 +34,13 @@ struct CalendarView: View {
                 ui.month = ui.day
             }
         }
+    }
+
+    private var summary: some View {
+        let a = store.doc.lessons.filter { !$0.cx && (big ? $0.date.hasPrefix(first.prefix(7)) : $0.date >= week && $0.date <= Day.add(week, 6)) }
+        let h = a.reduce(0.0) { $0 + Double($1.length) / 60 }
+        let title = big ? Day.months[(Int(first.dropFirst(5).prefix(2)) ?? 1) - 1] : week == Day.sunday(of: store.today) ? "השבוע" : "שבוע \(Day.range(Day.short(week), Day.short(Day.add(week, 6))))"
+        return Banner(title: title, value: a.isEmpty ? "אין שיעורים" : a.count == 1 ? "שיעור אחד" : "\(a.count) שיעורים", sub: a.isEmpty ? "זמן טוב לקבוע" : "\(Money.plain((h * 10).rounded() / 10)) שעות לימוד", art: "welcome")
     }
 
     @ViewBuilder private var month: some View {
@@ -78,18 +86,18 @@ struct CalendarView: View {
     }
 
     private func arrow(_ icon: String, _ label: String, _ go: @escaping () -> Void) -> some View {
-        Button(action: go) { Image(systemName: icon).font(.system(size: 17, weight: .bold)).frame(width: 46, height: 46).background(Ink.card, in: Circle()) }.buttonStyle(PressStyle()).accessibilityLabel(label)
+        Button(action: go) { Image(systemName: icon).font(.system(size: 17, weight: .bold)).frame(width: 46, height: 46).panel(radius: 23) }.buttonStyle(PressStyle()).accessibilityLabel(label)
     }
 
     private func cell(_ d: String, _ n: Int, _ by: [String: [Lesson]]) -> some View {
         let a = by[d] ?? [], on = d == ui.day, isToday = d == store.today
         return Button { withAnimation(.snappy(duration: 0.26)) { ui.day = d } } label: {
             VStack(spacing: 5) {
-                He("\(n)").font(.he(wide ? 19 : 17, isToday || on ? .bold : .regular)).foregroundStyle(on ? Ink.onAccent : isToday ? Ink.accent : Ink.text)
-                HStack(spacing: 3) { ForEach(a.prefix(4)) { l in Circle().fill(on ? Ink.onAccent : store.status(l).color).frame(width: 6, height: 6) } }.frame(height: 6)
+                He("\(n)").font(.he(wide ? 19 : 17, isToday || on ? .bold : .regular)).foregroundStyle(on ? .white : isToday ? Ink.accent : Ink.text)
+                HStack(spacing: 3) { ForEach(a.prefix(4)) { l in Circle().fill(on ? .white : store.status(l).color).frame(width: 6, height: 6) } }.frame(height: 6)
             }.frame(maxWidth: .infinity).frame(height: wide ? 70 : 54)
                 .background {
-                    if on { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Ink.accent.gradient).matchedGeometryEffect(id: "day", in: space) }
+                    if on { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Ink.plus).matchedGeometryEffect(id: "day", in: space) }
                     else if isToday { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Ink.accent, lineWidth: 2) }
                     else if !a.isEmpty { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Ink.card2.opacity(0.7)) }
                 }.contentShape(Rectangle())

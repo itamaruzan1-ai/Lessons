@@ -43,6 +43,7 @@ final class Store: ObservableObject {
                 loadProblem = "קובץ הנתונים נפגם ולא נמצא גיבוי בתוך האפליקציה. אפשר לשחזר מקובץ בהגדרות."
             }
         }
+        doc = doc.colored()
         clock = doc.latest
     }
 
@@ -51,7 +52,7 @@ final class Store: ObservableObject {
     // MARK: Changes
 
     private func commit(_ d: Doc, share: Bool = true) {
-        doc = d
+        doc = d.colored()
         write()
         after?.cancel()
         after = Task { [weak self] in
@@ -146,7 +147,7 @@ final class Store: ObservableObject {
         return merged != other.sorted()
     }
 
-    func demo(_ d: Doc, now: Date) { doc = d; self.now = now }
+    func demo(_ d: Doc, now: Date) { doc = d.colored(); self.now = now }
 
     func say(_ t: String) {
         withAnimation(.spring(duration: 0.35)) { toast = t }
@@ -157,6 +158,19 @@ final class Store: ObservableObject {
     }
 
     // MARK: Reading
+
+    struct Week { var lessons = 0, hours = 0.0, paid = 0.0, waiting = 0.0, days = [Double](repeating: 0, count: 7) }
+    /// Sunday to Saturday of the current week, lessons still ahead included
+    var week: Week {
+        let from = Day.sunday(of: today), to = Day.add(from, 6)
+        var w = Week()
+        for l in doc.lessons where !l.cx && l.date >= from && l.date <= to {
+            let h = Double(l.length) / 60
+            w.lessons += 1; w.hours += h; w.days[Day.weekday(l.date)] += h
+            if l.paid { w.paid += Money.value(l.amount) ?? 0 } else { w.waiting += doc.cost(l) }
+        }
+        return w
+    }
 
     var today: String { Day.key(now) }
     func status(_ l: Lesson) -> LessonStatus { doc.status(l, now: now) }

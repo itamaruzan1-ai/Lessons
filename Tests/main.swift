@@ -53,6 +53,11 @@ let back = Doc.restore(a, over: m, at: 1790500000000)
 check(back.student("s1") != nil && back.lessons.count == a.lessons.count, "restore brings everything back")
 check(Doc.merge(back, m).student("s1") != nil, "a restore also wins on the other device")
 
+var many = Doc(); many.students = (0..<14).map { Student(id: "k\($0)", name: "x") }
+let tinted = many.colored()
+check(Set(tinted.students.map(\.tone)).count == 14, "fourteen students get fourteen colours")
+check(tinted.colored() == tinted && many.colored() == tinted, "colours stay the same")
+check(Doc.merge(tinted, many).students.allSatisfy { !$0.tone.isEmpty }, "a merge keeps the colours")
 var intro = Lesson(id: "f1", sid: "s1", date: "2026-08-01", time: "10:00", end: "11:00", mode: "home"); intro.fm = true
 check(d.listPrice(intro) == 100 && d.isFirst(intro), "first meeting has its own price")
 intro.end = "12:00"; check(d.listPrice(intro) == 230, "only the first hour is reduced")

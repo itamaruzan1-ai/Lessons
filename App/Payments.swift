@@ -25,14 +25,15 @@ struct PaymentsView: View {
         if !done {
             if wait.isEmpty { Empty(art: "empty-payments", title: "הכל שולם", text: "אין שיעורים שממתינים לתשלום") }
             else {
-                Card { HStack(alignment: .firstTextBaseline) {
-                    He("סה״כ ממתין לתשלום").font(.he(15)).foregroundStyle(Ink.mute); Spacer()
-                    He(Money.shekel(wait.reduce(0) { $0 + store.doc.cost($1) })).font(.he(27, .black)).foregroundStyle(Ink.red).contentTransition(.numericText())
-                } }
+                let sum = wait.reduce(0) { $0 + store.doc.cost($1) }
+                Banner(title: "ממתין לתשלום", value: Money.shekel(sum), sub: wait.count == 1 ? "שיעור אחד" : "\(wait.count) שיעורים, \(Set(wait.map(\.sid)).count) תלמידים", art: "empty-payments", fill: Ink.sunset).rise(0)
                 ForEach(Array(debts(wait).enumerated()), id: \.element.id) { i, d in DebtCard(d: d, open: open == d.id) { withAnimation(.snappy(duration: 0.3)) { open = open == d.id ? "" : d.id } }.rise(i).transition(.move(edge: .leading).combined(with: .opacity)) }
             }
         } else if paid.isEmpty { Empty(icon: "tray", title: "עוד אין תשלומים", text: "שיעור שתסמן כשולם יופיע כאן") }
-        else { ledger(paid) }
+        else {
+            Banner(title: "שולם עד היום", value: "\(paid.count) שיעורים", sub: "לחיצה על תלמיד מציגה את כל התשלומים שלו", art: "paid").rise(0)
+            ledger(paid)
+        }
     }
 
     /// The largest debt first
@@ -49,7 +50,7 @@ struct PaymentsView: View {
                 VStack(spacing: 0) {
                     Button { withAnimation(.snappy(duration: 0.3)) { open = on ? "" : id } } label: {
                         HStack(spacing: 12) {
-                            Avatar(name: nameOf(id))
+                            Avatar(id: id)
                             VStack(alignment: .leading, spacing: 0) { He(nameOf(id)).font(.he(18, .bold)); He(a.count == 1 ? "תשלום אחד" : "\(a.count) תשלומים").font(.he(14)).foregroundStyle(Ink.mute) }
                             Spacer()
                             Total(lessons: a)
@@ -118,13 +119,13 @@ struct DebtCard: View {
             VStack(spacing: 12) {
                 Button(action: toggle) {
                     HStack(spacing: 12) {
-                        Avatar(name: name)
+                        Avatar(id: d.id)
                         VStack(alignment: .leading, spacing: 0) {
                             He(name).font(.he(18, .bold)).lineLimit(1)
                             He(d.lessons.count == 1 ? "\(Day.full(d.lessons[0].date))" : "\(d.lessons.count) שיעורים, מ-\(Day.short(d.lessons[0].date))").font(.he(14)).foregroundStyle(Ink.mute)
                         }
                         Spacer(minLength: 4)
-                        He(d.sum > 0 ? Money.shekel(d.sum) : "ללא מחיר").font(.he(d.sum > 0 ? 22 : 15, .black)).foregroundStyle(d.sum > 0 ? Ink.red : Ink.mute).contentTransition(.numericText())
+                        He(d.sum > 0 ? Money.shekel(d.sum) : "ללא מחיר").font(.he(d.sum > 0 ? 22 : 15, .black)).foregroundStyle(d.sum > 0 ? Ink.coral : Ink.mute).contentTransition(.numericText())
                         Image(systemName: "chevron.down").font(.system(size: 13, weight: .bold)).foregroundStyle(Ink.mute).rotationEffect(.degrees(open ? 180 : 0))
                     }.contentShape(Rectangle())
                 }.buttonStyle(PressStyle())
@@ -164,7 +165,7 @@ struct SettleSheet: View {
         let a = store.unpaid.filter { $0.sid == s.id }, sum = a.reduce(0) { $0 + store.doc.cost($1) }, blank = a.filter { store.doc.cost($0) == 0 }.count
         ScrollView {
             VStack(spacing: 18) {
-                Avatar(name: s.name, size: 60)
+                Avatar(id: s.id, size: 64)
                 VStack(spacing: 0) { He(s.name).font(.he(23, .black)); He(Money.shekel(sum)).font(.he(40, .black)).foregroundStyle(Ink.green) }
                 Card { VStack(spacing: 9) { ForEach(a) { l in HStack { He("\(Day.full(l.date)) · \(l.hours)").font(.he(15)); Spacer(); He(store.doc.cost(l) > 0 ? Money.shekel(store.doc.cost(l)) : "ללא מחיר").font(.he(16, .bold)) } } } }
                 if blank > 0 { He(blank == 1 ? "שיעור אחד יסומן כשולם בלי סכום" : "\(blank) שיעורים יסומנו כשולמו בלי סכום").font(.he(14)).foregroundStyle(Ink.orange) }
@@ -219,7 +220,7 @@ struct PaySheet: View {
         ScrollView {
             VStack(spacing: 18) {
                 VStack(spacing: 2) {
-                    Avatar(name: store.name(l), size: 60)
+                    Avatar(id: l.sid, size: 64)
                     He(store.name(l)).font(.he(23, .black)).padding(.top, 6)
                     He("\(Day.full(l.date)) · \(l.hours)").font(.he(15)).foregroundStyle(Ink.mute)
                 }
