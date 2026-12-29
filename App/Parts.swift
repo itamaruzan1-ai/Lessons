@@ -111,13 +111,12 @@ struct LessonRow: View {
     var showDate = false
 
     private var detail: String {
-        var p = [String]()
-        if showDate { p.append(Day.full(l.date)) }
-        p.append("\(l.time)–\(l.endTime)")
-        p.append(l.place)
+        var p = [showDate ? l.place : l.hours]
+        if !showDate { p.append(l.place) }
         if l.cx { p.append("בוטל") } else if l.units == 2 { p.append("כפול") } else if l.units > 2 { p.append("\(l.units) שיעורים") }
         if l.paid && !l.cx && !l.method.isEmpty { p.append(l.method) }
-        return p.joined(separator: " · ")
+        let rest = p.joined(separator: " · ")
+        return showDate ? "\(Day.full(l.date)) · \(l.hours)\n\(rest)" : rest
     }
 
     var body: some View {

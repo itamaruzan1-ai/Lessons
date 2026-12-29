@@ -30,7 +30,7 @@ actor Reminders {
             let s = doc.student(l.sid), name = s?.name ?? "תלמיד"
             if doc.before > 0 {
                 out.append(Plan(id: "ls-b-" + l.id, at: l.start.addingTimeInterval(-Double(doc.before) * 60),
-                                title: "⏰ \(name) בעוד \(Day.span(doc.before))", body: "\(Day.near(l.date, now: l.start.addingTimeInterval(-Double(doc.before) * 60))) \(l.time)–\(l.endTime) · \(l.place)",
+                                title: "⏰ \(name) בעוד \(Day.span(doc.before))", body: "\(Day.near(l.date, now: l.start.addingTimeInterval(-Double(doc.before) * 60))) \(l.hours) · \(l.place)",
                                 category: l.isZoom && !(s?.zl ?? "").isEmpty ? "beforeZoom" : "before", lesson: l.id))
             }
             if askPaid && !l.paid {

@@ -55,7 +55,7 @@ struct PaymentsView: View {
                             Rectangle().fill(Ink.line).frame(height: 1)
                             Button { ui.sheet = .lesson(l.id) } label: {
                                 HStack {
-                                    VStack(alignment: .leading, spacing: 0) { Text("\(Day.full(l.date)).\(String(l.date.prefix(4)))").font(.he(16, .medium)); Text("\(l.time)–\(l.endTime)\(l.method.isEmpty ? "" : " · " + l.method)").font(.he(14)).foregroundStyle(Ink.mute) }
+                                    VStack(alignment: .leading, spacing: 0) { Text("\(Day.full(l.date)).\(String(l.date.prefix(4)))").font(.he(16, .medium)); Text("\(l.hours)\(l.method.isEmpty ? "" : " · " + l.method)").font(.he(14)).foregroundStyle(Ink.mute) }
                                     Spacer()
                                     Text(Money.value(l.amount).map(Money.shekel) ?? "ללא סכום").font(.he(16, .bold)).foregroundStyle(Ink.accent)
                                 }.padding(.horizontal, 16).padding(.vertical, 10).contentShape(Rectangle())
@@ -139,7 +139,7 @@ struct PaySheet: View {
                 VStack(spacing: 2) {
                     Avatar(name: store.name(l), size: 60)
                     Text(store.name(l)).font(.he(23, .black)).padding(.top, 6)
-                    Text("\(Day.full(l.date)) · \(l.time)–\(l.endTime)").font(.he(15)).foregroundStyle(Ink.mute)
+                    Text("\(Day.full(l.date)) · \(l.hours)").font(.he(15)).foregroundStyle(Ink.mute)
                 }
                 Field(title: "כמה שולם (₪)", text: $amount, keys: .decimalPad)
                 VStack(spacing: 8) { Label2("אופן תשלום"); MethodChips(method: $method) }

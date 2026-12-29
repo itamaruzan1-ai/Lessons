@@ -41,7 +41,7 @@ struct LessonEditor: View {
                 if isNew && !payment { again }
                 if !isNew || payment { pay }
                 if let c = store.clash(l), !l.cx, !l.sid.isEmpty {
-                    Label("באותו זמן יש שיעור עם \(store.name(c)) (\(c.time)–\(c.endTime))", systemImage: "exclamationmark.triangle.fill").font(.he(15, .medium)).foregroundStyle(Ink.orange).frame(maxWidth: .infinity, alignment: .leading).transition(.opacity)
+                    Label("באותו זמן יש שיעור עם \(store.name(c)) (\(c.hours))", systemImage: "exclamationmark.triangle.fill").font(.he(15, .medium)).foregroundStyle(Ink.orange).frame(maxWidth: .infinity, alignment: .leading).transition(.opacity)
                 }
                 Big("שמור", icon: "checkmark") { save() }
                 if !isNew { Button("מחיקת השיעור", role: .destructive) { askDelete = true }.font(.he(16, .medium)).foregroundStyle(Ink.red).frame(minHeight: 44) }

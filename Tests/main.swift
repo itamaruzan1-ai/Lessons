@@ -55,6 +55,7 @@ check(Doc.merge(back, m).student("s1") != nil, "a restore also wins on the other
 
 check(Day.gap("2026-03-26", "2026-03-28") == 2 && Day.add("2026-12-31", 1) == "2027-01-01", "days across clock change and year")
 check(Day.sunday(of: "2026-12-29") == "2026-12-27", "week starts on Sunday")
+check(Day.range("16:00", "17:00").contains("16:00–17:00"), "time range")
 check(Phone.whatsapp("050-1234567")?.absoluteString == "https://wa.me/972501234567", "whatsapp number")
 check(Money.shekel(1234.5) == "₪1,234.5" && Money.plain(82.5) == "82.5" && Money.value("82,5") == 82.5, "money")
 

@@ -64,7 +64,7 @@ struct HomeView: View {
                     HStack(alignment: .firstTextBaseline) {
                         Text(["השבוע", "שבוע הבא", "בעוד שבועיים"][w]).font(.he(22, .black))
                         Spacer()
-                        Text("\(Day.short(from)) – \(Day.short(to))").font(.he(14)).foregroundStyle(Ink.mute)
+                        Text(Day.range(Day.short(from), Day.short(to))).font(.he(14)).foregroundStyle(Ink.mute)
                     }.padding(.top, w == 0 && wide ? 0 : 12)
                     Rectangle().fill(Ink.line).frame(height: 1)
                     if a.isEmpty { Text(w == 0 ? "אין שיעורים נוספים" : "אין שיעורים").font(.he(15)).foregroundStyle(Ink.mute).padding(.vertical, 6) }

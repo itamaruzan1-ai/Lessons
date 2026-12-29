@@ -71,7 +71,7 @@ struct SettingsView: View {
 
     private var live: some View {
         section("ספירה לאחור חיה", "timer") {
-            Toggle(isOn: $liveOn) { Text("Dynamic Island ומסך הנעילה").font(.he(17)) }.tint(Ink.green).onChange(of: liveOn) { Task { await LiveLessons.update(store.doc) } }
+            Toggle(isOn: $liveOn) { Text("\u{200F}Dynamic Island ומסך הנעילה").font(.he(17)) }.tint(Ink.green).onChange(of: liveOn) { Task { await LiveLessons.update(store.doc) } }
             if liveOn {
                 row("מתי תופיע") { Picker("מתי תופיע", selection: $liveLead) { ForEach([10, 15, 30, 45, 60, 90], id: \.self) { Text("\($0) דק׳ לפני").tag($0) } }.onChange(of: liveLead) { Task { await LiveLessons.restart(store.doc) } } }
                 if !LiveLessons.allowed { note("הפעילויות החיות כבויות לאפליקציה הזו בהגדרות האייפון.") }

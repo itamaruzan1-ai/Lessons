@@ -20,7 +20,7 @@ enum LiveLessons {
 
     private static func attributes(_ l: Lesson, _ doc: Doc) -> LessonAttributes {
         let s = doc.student(l.sid)
-        return LessonAttributes(lesson: l.id, name: s?.name ?? "תלמיד", place: l.place, zoom: l.isZoom ? (s?.zl ?? "") : "",
+        return LessonAttributes(lesson: l.id, name: s?.name ?? "תלמיד", place: l.isZoom ? "זום" : "בבית", zoom: l.isZoom ? (s?.zl ?? "") : "",
                                 start: l.start, end: l.finish, color: Store.shared.rgb(l))
     }
     private static func same(_ a: LessonAttributes, _ b: LessonAttributes) -> Bool {
@@ -32,7 +32,7 @@ enum LiveLessons {
         let on = d.object(forKey: "liveOn") as? Bool ?? true
         let lead = Double(d.object(forKey: "liveLead") as? Int ?? 30) * 60
         // After the end it stays for ten minutes, for marking the payment
-        let wanted = on ? doc.lessons.filter { !$0.cx && !($0.paid && $0.finish <= now) && $0.finish.addingTimeInterval(600) > now && $0.start < now.addingTimeInterval(8 * 86400) }
+        let wanted = on ? doc.lessons.filter { !$0.cx && !($0.paid && $0.start <= now) && $0.finish.addingTimeInterval(600) > now && $0.start < now.addingTimeInterval(8 * 86400) }
             .sorted { $0.start < $1.start } : []
         var live = Set<String>()
         for a in Activity<LessonAttributes>.activities {

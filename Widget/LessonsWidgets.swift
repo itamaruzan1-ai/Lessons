@@ -107,7 +107,7 @@ struct LessonLive: Widget {
                 DynamicIslandExpandedRegion(.center) {
                     VStack(spacing: 0) {
                         Text(a.name).font(.he(19, .bold)).lineLimit(1)
-                        Text("\(Day.time(a.start))–\(Day.time(a.end)) · \(a.place)").font(.he(13)).foregroundStyle(.white.opacity(0.75)).lineLimit(1).minimumScaleFactor(0.7)
+                        Text("\(Day.range(a.start, a.end)) · \(a.place)").font(.he(13)).foregroundStyle(.white.opacity(0.75)).lineLimit(1).minimumScaleFactor(0.7)
                     }.modifier(Hebrew())
                 }
                 DynamicIslandExpandedRegion(.bottom) {

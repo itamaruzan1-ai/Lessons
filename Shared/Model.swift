@@ -111,7 +111,7 @@ struct Lesson: Codable, Equatable, Identifiable, Hashable {
 
     var isZoom: Bool { mode == "zoom" }
     var place: String { isZoom ? "זום" : "פרונטלי בבית" }
-    var startKey: String { date + " " + time }
+    var hours: String { Day.range(time, endTime) }
     var endTime: String { end.isEmpty ? Day.clock(Day.minutes(time) + 60) : end }
     /// Minutes. A missing or reversed end counts as one hour, as on the site.
     var length: Int { let d = Day.minutes(endTime) - Day.minutes(time); return d > 0 ? d : 60 }

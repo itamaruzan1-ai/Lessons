@@ -28,7 +28,7 @@ struct ShotsView: View {
             NextFace(g: g, now: t0, wide: false).padding(16).frame(width: 158, height: 158).background(Ink.card, in: RoundedRectangle(cornerRadius: 24))
             NextFace(g: g, now: t0, wide: true).padding(16).frame(width: 338, height: 158).background(Ink.card, in: RoundedRectangle(cornerRadius: 24))
             DayFace(g: g, now: t0, rows: 2).padding(16).frame(width: 338, height: 158).background(Ink.card, in: RoundedRectangle(cornerRadius: 24))
-            LiveCard(name: "דניאל", place: "פרונטלי בבית", start: t0.addingTimeInterval(1500), end: t0.addingTimeInterval(5100), color: Color(rgb: 0x8E24AA), zoom: false, phase: .soon) { EmptyView() }.frame(width: 361).background(.black, in: RoundedRectangle(cornerRadius: 24))
+            LiveCard(name: "דניאל", place: "בבית", start: t0.addingTimeInterval(1500), end: t0.addingTimeInterval(5100), color: Color(rgb: 0x8E24AA), zoom: false, phase: .soon) { EmptyView() }.frame(width: 361).background(.black, in: RoundedRectangle(cornerRadius: 24))
         }.padding(16).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(rgb: 0x3A4A66)).environment(\.layoutDirection, .rightToLeft).environment(\.locale, Locale(identifier: "he_IL")).preferredColorScheme(.dark)
         await shot("\(out)/widgets.png", phone, faces)
         UserDefaults.standard.set("light", forKey: "theme")

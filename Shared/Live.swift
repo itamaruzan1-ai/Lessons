@@ -52,7 +52,7 @@ struct LiveCard<Buttons: View>: View {
                     .frame(width: 44, height: 44).background(color.gradient, in: Circle())
                 VStack(alignment: .leading, spacing: 1) {
                     Text(name).font(.he(19, .bold)).lineLimit(1)
-                    Text("\(Day.time(start))–\(Day.time(end)) · \(place)").font(.he(14)).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
+                    Text("\(Day.range(start, end)) · \(place)").font(.he(14)).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
                 }
                 Spacer(minLength: 4)
                 VStack(alignment: .trailing, spacing: 0) {

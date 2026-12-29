@@ -17,7 +17,7 @@ struct NextFace: View {
                     if wide { Mark(l: l, size: 44) }
                     VStack(alignment: .leading, spacing: 0) {
                         Text(l.name).font(.he(wide ? 25 : 23, .black)).lineLimit(1).minimumScaleFactor(0.6)
-                        Text("\(Day.near(Day.key(l.start), now: now)) \(Day.time(l.start))–\(Day.time(l.end))").font(.he(14)).foregroundStyle(Ink.mute).lineLimit(1).minimumScaleFactor(0.7)
+                        Text("\(Day.near(Day.key(l.start), now: now)) \(Day.range(l.start, l.end))").font(.he(14)).foregroundStyle(Ink.mute).lineLimit(1).minimumScaleFactor(0.7)
                     }
                     if wide { Spacer(); count(l, run != nil) }
                 }
@@ -55,7 +55,7 @@ struct DayFace: View {
                     Mark(l: l, size: 30)
                     Text(l.name).font(.he(17, .bold)).lineLimit(1)
                     Spacer()
-                    Text("\(Day.time(l.start))–\(Day.time(l.end))").font(.he(15)).foregroundStyle(l.start <= now ? Ink.green : Ink.mute)
+                    Text("\(Day.range(l.start, l.end))").font(.he(15)).foregroundStyle(l.start <= now ? Ink.green : Ink.mute)
                 }.padding(.horizontal, 9).padding(.vertical, 5).background(Color(rgb: l.color).opacity(0.16), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
             if a.count > rows { Text("ועוד \(a.count - rows)").font(.he(14)).foregroundStyle(Ink.mute) }
