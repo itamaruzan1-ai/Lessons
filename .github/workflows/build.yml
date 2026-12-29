@@ -6,8 +6,13 @@ on:
 permissions:
   contents: write
 jobs:
+  ping:
+    if: github.ref == 'refs/heads/draft'
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo ok
   build:
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
