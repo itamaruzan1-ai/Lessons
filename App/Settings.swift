@@ -76,7 +76,7 @@ struct SettingsView: View {
         case .link: switch peer.state { case .off: return ("לא מחובר", false); case .searching: return ("מחפש את המכשיר השני", false); case .connected(let n): return ("מחובר ל\(n)", false) }
         case .backup: return backupFailed ? ("בחר תיקייה מחדש", true) : backupName.isEmpty ? ("עוד לא נבחרה תיקייה", true) : ("אחרי כל שינוי, אל \(backupName)", false)
         case .looks: return (theme == "light" ? "בהיר" : theme == "auto" ? "אוטומטי" : "כהה", false)
-        case .colors: return ("בווידג׳טים", false)
+        case .colors: return ("באי הדינמי, במסך הנעילה ובווידג׳טים", false)
         }
     }
 

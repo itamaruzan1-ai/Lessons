@@ -74,7 +74,7 @@ struct LiveCard<Buttons: View>: View {
                         Spacer(minLength: 4)
                         VStack(alignment: .trailing, spacing: 0) {
                             He("מתחיל בעוד").font(.he(13, .medium)).foregroundStyle(.white.opacity(0.85))
-                            LiveTimer(start: start, end: end, phase: phase).font(.he(28, .black)).foregroundStyle(liveTeal).multilineTextAlignment(.trailing).frame(maxWidth: 112, alignment: .trailing)
+                            LiveTimer(start: start, end: end, phase: phase).font(.he(28, .black)).foregroundStyle(color).multilineTextAlignment(.trailing).frame(maxWidth: 112, alignment: .trailing)
                         }
                     }
                     LiveBar(start: start, end: end, phase: phase, color: color)
@@ -126,7 +126,7 @@ struct LiveStopwatch: View {
     }
 }
 
-let liveTeal = Color(rgb: 0x3DEBD5), liveOrange = Color(rgb: 0xFF8A62)
+let liveOrange = Color(rgb: 0xFF8A62)
 
 struct LiveTimer: View {
     let start: Date, end: Date, phase: LivePhase
