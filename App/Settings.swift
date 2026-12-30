@@ -144,7 +144,7 @@ struct SettingsView: View {
             Field(title: "בבית", text: Binding(get: { store.doc.setting("fh") }, set: { store.set("fh", $0) }), keys: .decimalPad)
             Field(title: "זום", text: Binding(get: { store.doc.setting("fz") }, set: { store.set("fz", $0) }), keys: .decimalPad)
         }
-        note("בשיעור הראשון של תלמיד חדש המחיר הזה נבחר לבד, ואפשר לכבות אותו באותו מסך. בשיעור ארוך יותר הוא חל רק על השעה הראשונה. שדה ריק מבטל.")
+        note("בשיעור הראשון של תלמיד חדש יופיע מתג להפעלת המחיר הזה. הוא כבוי עד שתדליק אותו. בשיעור ארוך יותר הוא חל רק על השעה הראשונה. שדה ריק מבטל.")
     }
 
     @ViewBuilder private var live: some View {
