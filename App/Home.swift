@@ -233,6 +233,7 @@ struct Hero: View {
     }
 }
 
+/// Nothing until an hour before the lesson, then the ring, and the stopwatch during the lesson.
 /// The ring or the stopwatch. Redrawn every second, and everything in it comes from that same moment.
 struct HeroClock: View {
     @EnvironmentObject var store: Store
@@ -244,6 +245,7 @@ struct HeroClock: View {
     @ViewBuilder private func clock(_ now: Date) -> some View {
         let running = l.start <= now
         let left = max(0, (running ? l.finish : l.start).timeIntervalSince(now)), m = Int((left / 60).rounded(.up))
+        let near = left <= 3600, soon = left <= 600
         Group {
             if running {
                 let part = left / max(60, l.finish.timeIntervalSince(l.start))
@@ -257,10 +259,9 @@ struct HeroClock: View {
                         if m < 60 { He("דק׳").font(.he(9 / Face.scale, .bold)) }
                     }.foregroundStyle(watchPurple).lineLimit(1).minimumScaleFactor(0.6)
                 }
-            } else {
-                // Full until half an hour before, then it empties. The arc brightens in the last five minutes.
-                let part = min(1, left / 1800), glow = max(0, min(1, 1 - left / 300))
-                let tone = Color(red: (38 + 122 * glow) / 255, green: (220 + 35 * glow) / 255, blue: (205 + 23 * glow) / 255)
+            } else if near {
+                // It empties through the last hour, and turns orange for the last ten minutes
+                let part = left / 3600, tone = soon ? Color(rgb: 0xFF8A3D) : Color(rgb: 0x26DCCD)
                 ZStack {
                     Circle().fill(.ultraThinMaterial).environment(\.colorScheme, .dark)
                     Circle().fill(Color(rgb: 0x07063A).opacity(0.38))
@@ -273,9 +274,10 @@ struct HeroClock: View {
                         He(short(m)).font(.he(22 / Face.scale, .black)).contentTransition(.numericText())
                         if m < 60 { He("דק׳").font(.he(12 / Face.scale, .medium)) }
                     }.lineLimit(1).minimumScaleFactor(0.6).padding(18)
-                }.frame(width: 100, height: 100).environment(\.layoutDirection, .leftToRight)
+                }.frame(width: 100, height: 100).environment(\.layoutDirection, .leftToRight).animation(.easeInOut(duration: 1.2), value: soon)
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
             }
-        }.accessibilityElement(children: .ignore).accessibilityLabel(running ? "נותרו לסיום \(Day.span(m))" : "בעוד \(Day.span(m))")
+        }.animation(.spring(duration: 0.8, bounce: 0.25), value: near).animation(.easeInOut(duration: 0.5), value: running).accessibilityElement(children: .ignore).accessibilityLabel(running ? "נותרו לסיום \(Day.span(m))" : "בעוד \(Day.span(m))")
     }
     private func short(_ m: Int) -> String {
         if m < 60 { return "\(m)" }
@@ -367,7 +369,9 @@ struct WeekCard: View {
     private func compare(_ w: Store.Week) -> String? {
         guard n <= 0, w.lessons > 0 else { return nil }
         let d = ((w.hours - store.week(n - 1).hours) * 10).rounded() / 10
-        return d == 0 ? "כמו בשבוע שלפניו" : "\(Money.plain(abs(d))) שעות \(d > 0 ? "יותר" : "פחות") מבשבוע שלפניו"
+        if d == 0 { return "כמו בשבוע שלפניו" }
+        let n = abs(d), t = n == 1 ? "שעה אחת" : n == 2 ? "שעתיים" : "\(Money.plain(n)) שעות"
+        return "\(t) \(d > 0 ? "יותר" : "פחות") מבשבוע שלפניו"
     }
     private func arrow(_ icon: String, _ label: String, _ go: @escaping () -> Void) -> some View {
         Button { withAnimation(.snappy) { open = nil; go() } } label: { Image(systemName: icon).font(.system(size: 14, weight: .bold)).foregroundStyle(Ink.accent).frame(width: 44, height: 44).contentShape(Rectangle()) }.buttonStyle(PressStyle()).accessibilityLabel(label)
