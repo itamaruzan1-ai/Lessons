@@ -142,7 +142,7 @@ struct LessonEditor: View {
         if isNew {
             l.mode = x.dm
             if let p = previous { l.end = Day.clock(min(Day.minutes(l.time) + p.length, 1439)) }
-            l.fm = store.doc.isFirst(l) && store.doc.firstPrice(l.mode) > 0
+            l.fm = false      // the discount is his decision, never on by itself
         }
         propose()
     }

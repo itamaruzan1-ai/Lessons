@@ -92,11 +92,11 @@ struct LessonLive: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: LessonAttributes.self) { c in
             let a = c.attributes, from = a.from(c.state), to = a.to(c.state), p = a.phase(c.state, stale: c.isStale)
-            LiveCard(name: a.name, place: a.place, start: from, end: to, color: Color(rgb: 0x1FDCC4), zoom: a.place == "זום", phase: p) { buttons(a, c.state, p) }
-                .modifier(Hebrew()).activityBackgroundTint(Color(rgb: 0x110B52).opacity(0.88)).activitySystemActionForegroundColor(.white)
+            LiveCard(name: a.name, place: a.place, start: from, end: to, color: Tint.bright(a.color), zoom: a.place == "זום", phase: p) { buttons(a, c.state, p) }
+                .modifier(Hebrew()).activityBackgroundTint((p == .soon ? Tint.deep(a.color) : Color(rgb: 0x110B52)).opacity(0.88)).activitySystemActionForegroundColor(.white)
                 .widgetURL(URL(string: "uzanlessons://lesson/" + a.lesson))
         } dynamicIsland: { c in
-            let a = c.attributes, from = a.from(c.state), to = a.to(c.state), p = a.phase(c.state, stale: c.isStale), tint = Color(rgb: 0x1FDCC4)
+            let a = c.attributes, from = a.from(c.state), to = a.to(c.state), p = a.phase(c.state, stale: c.isStale), tint = Tint.bright(a.color)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     Group {
@@ -106,7 +106,7 @@ struct LessonLive: Widget {
                 DynamicIslandExpandedRegion(.trailing) {
                     VStack(spacing: -1) {
                         He(p == .soon ? "מתחיל בעוד" : p == .running ? "נותרו לסיום" : "השיעור").font(.he(12, .medium)).foregroundStyle(.white.opacity(0.88)).lineLimit(1).minimumScaleFactor(0.8)
-                        LiveTimer(start: from, end: to, phase: p).font(.he(27, .black)).multilineTextAlignment(.center).foregroundStyle(p == .soon ? liveTeal : liveOrange).lineLimit(1).minimumScaleFactor(0.6)
+                        LiveTimer(start: from, end: to, phase: p).font(.he(27, .black)).multilineTextAlignment(.center).foregroundStyle(p == .soon ? tint : liveOrange).lineLimit(1).minimumScaleFactor(0.6)
                     }.frame(width: 94, height: 56)
                 }
                 DynamicIslandExpandedRegion(.center) {
@@ -121,11 +121,11 @@ struct LessonLive: Widget {
             } compactLeading: {
                 if p == .soon { PlaceArt(zoom: a.place == "זום", size: 24) } else { LiveStopwatch(start: from, end: to, phase: p, size: 27, time: false) }
             } compactTrailing: {
-                LiveTimer(start: from, end: to, phase: p, hours: false).font(.he(15, .black)).multilineTextAlignment(.center).foregroundStyle(p == .soon ? liveTeal : liveOrange).lineLimit(1).minimumScaleFactor(0.7).frame(width: 52)
+                LiveTimer(start: from, end: to, phase: p, hours: false).font(.he(15, .black)).multilineTextAlignment(.center).foregroundStyle(p == .soon ? tint : liveOrange).lineLimit(1).minimumScaleFactor(0.7).frame(width: 52)
             } minimal: {
                 // Beside music only this small circle is left, so the time comes before any picture
                 if p == .over { Image(systemName: "checkmark").font(.system(size: 13, weight: .black)).foregroundStyle(liveOrange) }
-                else { LiveTimer(start: from, end: to, phase: p, hours: false).font(.he(13, .black)).multilineTextAlignment(.center).foregroundStyle(p == .soon ? liveTeal : liveOrange).lineLimit(1).minimumScaleFactor(0.7).frame(width: 38) }
+                else { LiveTimer(start: from, end: to, phase: p, hours: false).font(.he(13, .black)).multilineTextAlignment(.center).foregroundStyle(p == .soon ? tint : liveOrange).lineLimit(1).minimumScaleFactor(0.7).frame(width: 38) }
             }.keylineTint(tint).widgetURL(URL(string: "uzanlessons://lesson/" + a.lesson))
         }
     }

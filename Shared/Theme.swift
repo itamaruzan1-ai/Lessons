@@ -51,6 +51,22 @@ extension Color {
     init(rgb: UInt32) { self.init(uiColor: UIColor(rgb: rgb)) }
 }
 
+/// The colour he chose for home or zoom, made to read well on black
+enum Tint {
+    /// On black the palette's purple turns pink and its light blue turns green, so these two get a truer tone
+    private static let clear: [UInt32: UInt32] = [0x8E24AA: 0x7A45F0, 0x039BE5: 0x2F74F5]
+    private static func shade(_ rgb: UInt32, _ change: (CGFloat, CGFloat) -> (CGFloat, CGFloat)) -> Color {
+        var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        UIColor(rgb: clear[rgb] ?? rgb).getHue(&h, saturation: &s, brightness: &b, alpha: &a)
+        let (x, y) = change(s, b)
+        return Color(uiColor: UIColor(hue: h, saturation: x, brightness: y, alpha: 1))
+    }
+    /// For the digits and the bar
+    static func bright(_ rgb: UInt32) -> Color { shade(rgb) { s, _ in (min(s, 0.6), 1) } }
+    /// For the whole card on the lock screen
+    static func deep(_ rgb: UInt32) -> Color { shade(rgb) { s, _ in (min(s, 0.85), 0.32) } }
+}
+
 enum Face {
     /// Text size chosen in the settings
     static var scale: CGFloat = 1

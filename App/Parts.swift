@@ -402,7 +402,7 @@ struct Sky: View {
                with: .radialGradient(Gradient(colors: [k.glow.opacity(0.5), k.glow.opacity(0)]), center: c, startRadius: 0, endRadius: halo))
         // Clouds fade out before they reach the words on the right
         let from: Double = -120, to: Double = min(Double(s.width) * 0.72, 330)
-        // The big one passes behind the sun, the small ones in front of it
+        // Only the smallest one passes in front of the sun
         for (name, w, y, time, begin, strength) in Sky.clouds.reversed() {
             let part: Double = (t / time + begin).truncatingRemainder(dividingBy: 1)
             let x: Double = from + (to - from) * part
@@ -410,7 +410,7 @@ struct Sky: View {
             one.opacity = strength * min(1, max(0, (1 - part) / 0.25))
             one.addFilter(.colorMultiply(k.tint))
             paint(&one, name, width: w, at: CGPoint(x: x, y: y + sin(t * 0.35 + begin * 9) * 2))
-            if name == "cloud-1" && strength == 1 { body(g, k, c, t) }
+            if name == "cloud-2" { body(g, k, c, t) }
         }
     }
     private func body(_ g: GraphicsContext, _ k: Look, _ c: CGPoint, _ t: Double) {
