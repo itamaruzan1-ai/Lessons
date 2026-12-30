@@ -53,9 +53,11 @@ extension Color {
 
 /// The colour he chose for home or zoom, made to read well on black
 enum Tint {
+    /// On black the palette's purple turns pink and its light blue turns green, so these two get a truer tone
+    private static let clear: [UInt32: UInt32] = [0x8E24AA: 0x7A45F0, 0x039BE5: 0x2F74F5]
     private static func shade(_ rgb: UInt32, _ change: (CGFloat, CGFloat) -> (CGFloat, CGFloat)) -> Color {
         var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        UIColor(rgb: rgb).getHue(&h, saturation: &s, brightness: &b, alpha: &a)
+        UIColor(rgb: clear[rgb] ?? rgb).getHue(&h, saturation: &s, brightness: &b, alpha: &a)
         let (x, y) = change(s, b)
         return Color(uiColor: UIColor(hue: h, saturation: x, brightness: y, alpha: 1))
     }
