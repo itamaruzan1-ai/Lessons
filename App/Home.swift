@@ -370,7 +370,7 @@ struct WeekCard: View {
         guard n <= 0, w.lessons > 0 else { return nil }
         let d = ((w.hours - store.week(n - 1).hours) * 10).rounded() / 10
         if d == 0 { return "כמו בשבוע שלפניו" }
-        let n = abs(d), t = n == 1 ? "שעה אחת" : n == 2 ? "שעתיים" : "\(Money.plain(n)) שעות"
+        let gap = abs(d), t = gap == 1 ? "שעה אחת" : gap == 2 ? "שעתיים" : "\(Money.plain(gap)) שעות"
         return "\(t) \(d > 0 ? "יותר" : "פחות") מבשבוע שלפניו"
     }
     private func arrow(_ icon: String, _ label: String, _ go: @escaping () -> Void) -> some View {
