@@ -1,9 +1,14 @@
-# A second place to build, for when GitHub has no free Mac. Started by hand only.
+# A second place to build, for when GitHub has no free Mac. A push to the branch `codemagic` starts it.
 workflows:
   lessons-ipa:
     name: Lessons IPA
     instance_type: mac_mini_m2
     max_build_duration: 40
+    triggering:
+      events: [push]
+      branch_patterns:
+        - pattern: codemagic
+          include: true
     environment:
       xcode: latest
     scripts:
