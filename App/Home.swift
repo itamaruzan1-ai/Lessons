@@ -19,7 +19,7 @@ struct HomeView: View {
         ForEach(store.luck.prefix(3)) { e in LuckCard(e: e, after: false).transition(.asymmetric(insertion: .scale(scale: 0.9).combined(with: .opacity), removal: .opacity)) }
         ForEach(store.asks.prefix(3)) { e in LuckCard(e: e, after: true).transition(.asymmetric(insertion: .scale(scale: 0.9).combined(with: .opacity), removal: .opacity)) }
     }
-    private var next: Lesson? { store.ordered.first { !$0.cx && $0.finish > store.now } }
+    private var next: Lesson? { store.doc.focus(store.now) }
 
     var body: some View {
         ScrollView {
@@ -66,10 +66,10 @@ struct HomeView: View {
         }
     }
 
-    /// The lesson that has just ended and was not paid yet, for three hours
+    /// The lesson that has just ended and waits for its charge or its payment, for three hours
     private var ended: Lesson? {
         let l = store.ordered.last { !$0.cx && $0.finish <= store.now && $0.finish > store.now.addingTimeInterval(-3 * 3600) }
-        guard let l, store.status(l) == .unpaid, l.id != skip, store.doc.student(l.sid) != nil else { return nil }
+        guard let l, store.doc.stage(l, store.now) == .ended, l.id != next?.id, l.id != skip, store.status(l) == .unpaid || l.bm.isEmpty && l.proposed != l.length, store.doc.student(l.sid) != nil else { return nil }
         return l
     }
     @ViewBuilder private var wrap: some View {
@@ -77,14 +77,12 @@ struct HomeView: View {
             VStack(spacing: 11) {
                 HStack(spacing: 12) {
                     Avatar(id: l.sid, size: 44)
-                    VStack(alignment: .leading, spacing: 0) { He("השיעור עם \(store.name(l)) הסתיים").font(.he(17, .bold)).lineLimit(2); He(store.due(l) > 0 ? "\(l.hours) · \(Money.shekel(store.due(l)))" : l.hours).font(.he(14)).foregroundStyle(Ink.mute) }
+                    VStack(alignment: .leading, spacing: 0) { He("השיעור עם \(store.name(l)) הסתיים").font(.he(17, .bold)).lineLimit(2); He("\(l.hours) · בפועל \(Day.span(l.taught))").font(.he(14)).foregroundStyle(Ink.mute) }
                     Spacer(minLength: 0)
                     Button { withAnimation(.snappy) { skip = l.id } } label: { Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Ink.mute).frame(width: 44, height: 44) }.buttonStyle(PressStyle()).accessibilityLabel("לא עכשיו")
                 }
-                HStack(spacing: 9) {
-                    Button { ui.sheet = .pay(l.id) } label: { He("רישום תשלום").font(.he(16, .bold)).frame(maxWidth: .infinity, minHeight: 44).modifier(TealPill(radius: 14)) }.buttonStyle(PressStyle())
-                    if l.date == store.today { Button { withAnimation(.snappy) { store.change(l.id, .more(15)) } } label: { He("ממשיך עוד 15 דק׳").font(.he(16, .bold)).foregroundStyle(Ink.text).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 44).background(Ink.card2, in: RoundedRectangle(cornerRadius: 14, style: .continuous)) }.buttonStyle(PressStyle(quiet: true)) }
-                }
+                // First the charge, and only then the payment
+                Button { ui.sheet = l.bm.isEmpty ? .wrap(l.id) : .pay(l.id) } label: { He(l.bm.isEmpty ? "אישור החיוב" : "רישום תשלום").font(.he(16, .bold)).frame(maxWidth: .infinity, minHeight: 44).modifier(TealPill(radius: 14)) }.buttonStyle(PressStyle())
             }.padding(14).panel(Ink.accent, radius: 22).rise(1).transition(.opacity)
         }
     }
@@ -194,12 +192,12 @@ struct Hero: View {
     }
 
     @ViewBuilder private func lesson(_ l: Lesson) -> some View {
-        let running = l.start <= store.now, today = l.date == store.today
+        let stage = store.doc.stage(l, store.now), running = stage != .before, today = l.date == store.today
         let s = store.doc.student(l.sid)
         Button { ui.sheet = .lesson(l.id) } label: {
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 0) {
-                    He(running ? "מתקיים עכשיו" : "השיעור הבא").font(.he(15, .medium)).foregroundStyle(.white.opacity(0.92))
+                    He(head(stage)).font(.he(15, .medium)).foregroundStyle(.white.opacity(0.92))
                     He(store.name(l)).font(.he(31, .black)).lineLimit(1).minimumScaleFactor(0.6)
                     if !today { He("\(Day.near(l.date, now: store.now)) \(Day.short(l.date))").font(.he(16, .medium)) }
                     HStack(spacing: 7) {
@@ -212,22 +210,27 @@ struct Hero: View {
                 HeroClock(l: l)
             }.contentShape(Rectangle())
         }.buttonStyle(PressStyle()).padding(.top, running ? 12 : 16)
-        if running {
-            HStack(spacing: 8) {
-                act("עוד 15 דק׳" + (extra(l) > 0 ? " · +\(Money.shekel(extra(l)))" : "")) { store.change(l.id, .more(15)) }
-                act("סיים שיעור") { store.change(l.id, .ended) }
+        if stage != .before || l.start.timeIntervalSince(store.now) <= 3600 { HStack(spacing: 8) {
+            switch stage {
+            case .before: act("מתחילים עכשיו") { store.change(l.id, .started) }
+            case .ask: act("התחל עכשיו") { store.change(l.id, .started) }; act("עוד לא") { store.change(l.id, .notYet) }; act("התחיל בזמן") { store.change(l.id, .onTime) }
+            case .waiting: act("התחל עכשיו") { store.change(l.id, .started) }
+            case .running: act("סיים שיעור") { store.change(l.id, .ended); ui.sheet = .wrap(l.id) }
+            case .overtime:
+                ForEach(l.longer, id: \.self) { n in act(n == 90 ? "לשעה וחצי" : "לשעתיים") { store.change(l.id, .extend(n)) } }
+                act("סיימנו בזמן") { store.change(l.id, .asPlanned); ui.sheet = .wrap(l.id) }
+            case .ended: EmptyView()
             }
-        }
+        } }
+        if running, let n = store.doc.after(l) { He("אחריו \(store.name(n)) ב־\(Day.time(n.start))").font(.he(15, .medium)).foregroundStyle(.white.opacity(0.92)) }
         HStack(spacing: 9) {
             if l.isZoom, let z = s?.zl, !z.isEmpty, let u = URL(string: z) { pill("פתח זום", "video.fill", u) }
             if let u = Phone.whatsapp(s?.anyPhone ?? "") { pill("וואטסאפ", "whatsapp", u) }
             if let u = Phone.call(s?.anyPhone ?? "") { pill("חיוג", "phone.fill", u) }
         }
     }
-    /// What another quarter of an hour would add to the price
-    private func extra(_ l: Lesson) -> Double {
-        var x = l; x.te = Day.time(l.finish.addingTimeInterval(900)); x.ba = true
-        return Doc.cents(max(0, store.doc.cost(x) - store.doc.cost(l)))
+    private func head(_ s: Stage) -> String {
+        switch s { case .before: "השיעור הבא"; case .ask: "התחלתם?"; case .waiting: "עוד לא התחיל"; case .running: "מתקיים עכשיו"; case .overtime, .ended: "ממשיכים?" }
     }
     private func act(_ t: String, _ go: @escaping () -> Void) -> some View {
         Button { withAnimation(.snappy) { go() } } label: { He(t).font(.he(15, .bold)).lineLimit(1).minimumScaleFactor(0.65).padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 44).background(Color(rgb: 0x1FDCC4).opacity(0.3), in: Capsule()).overlay(Capsule().strokeBorder(Color(rgb: 0x1FDCC4).opacity(0.8))) }.buttonStyle(PressStyle(quiet: true))
@@ -247,8 +250,8 @@ struct HeroClock: View {
     }
 
     @ViewBuilder private func clock(_ now: Date) -> some View {
-        let running = l.start <= now
-        let left = max(0, (running ? l.finish : l.start).timeIntervalSince(now)), m = Int((left / 60).rounded(.up))
+        let running = l.start <= now, over = running && l.finish <= now
+        let left = max(0, (running ? l.finish : l.start).timeIntervalSince(now)), m = over ? Int(now.timeIntervalSince(l.finish) / 60) : Int((left / 60).rounded(.up))
         let near = left <= 3600, soon = left <= 600
         Group {
             if running {
@@ -258,8 +261,8 @@ struct HeroClock: View {
                     Circle().trim(from: 0, to: min(1, part)).stroke(watchOrange, style: StrokeStyle(lineWidth: 6, lineCap: .round)).rotationEffect(.degrees(-90)).animation(.linear(duration: 1), value: part)
                 } label: {
                     VStack(spacing: -4) {
-                        He("נותרו").font(.he(9 / Face.scale, .bold))
-                        He(short(m)).font(.he(21 / Face.scale, .black)).contentTransition(.numericText())
+                        He(over ? "מעבר לזמן" : "נותרו").font(.he(9 / Face.scale, .bold))
+                        He((over ? "+" : "") + short(m)).font(.he(21 / Face.scale, .black)).contentTransition(.numericText())
                         if m < 60 { He("דק׳").font(.he(9 / Face.scale, .bold)) }
                     }.foregroundStyle(watchPurple).lineLimit(1).minimumScaleFactor(0.6)
                 }
@@ -281,7 +284,7 @@ struct HeroClock: View {
                 }.frame(width: 100, height: 100).environment(\.layoutDirection, .leftToRight).animation(.easeInOut(duration: 1.2), value: soon)
                     .transition(.scale(scale: 0.6).combined(with: .opacity))
             }
-        }.animation(.spring(duration: 0.8, bounce: 0.25), value: near).animation(.easeInOut(duration: 0.5), value: running).accessibilityElement(children: .ignore).accessibilityLabel(running ? "נותרו לסיום \(Day.span(m))" : "בעוד \(Day.span(m))")
+        }.animation(.spring(duration: 0.8, bounce: 0.25), value: near).animation(.easeInOut(duration: 0.5), value: running).accessibilityElement(children: .ignore).accessibilityLabel(over ? "\(m) דקות מעבר לזמן" : running ? "נותרו לסיום \(Day.span(m))" : "בעוד \(Day.span(m))")
     }
     private func short(_ m: Int) -> String {
         if m < 60 { return "\(m)" }

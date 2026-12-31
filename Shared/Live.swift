@@ -5,43 +5,31 @@ import AppIntents
 
 struct LessonAttributes: ActivityAttributes {
     struct ContentState: Codable, Hashable {
-        /// Set when the app itself updated the activity after the lesson began.
-        /// Otherwise the system redraws it at the stale date, which is the start of the lesson.
-        var began = false
-        /// The times as they are now, when they differ from the plan
-        var start: Date?, end: Date?
-        var paid: Bool?
+        /// Where the lesson stands, as a LivePhase. The app can be asleep, so the system itself moves on once:
+        /// from "soon" to the question at the beginning, and from a running lesson to the time beyond its end.
+        var stage: String
+        var start: Date, end: Date
+        /// The length it is meant to have now, in minutes
+        var length: Int
+        /// "מאיה ב־18:30"
+        var next: String?
     }
     var lesson: String
     var name: String
     var place: String
     var zoom: String
-    var start: Date
-    var end: Date
     var color: UInt32
 }
 
 extension LessonAttributes {
-    func from(_ s: ContentState) -> Date { s.start ?? start }
-    func to(_ s: ContentState) -> Date { max(s.end ?? end, from(s)) }
-    func phase(_ s: ContentState, stale: Bool) -> LivePhase { s.began ? (stale ? .over : .running) : (stale ? .running : .soon) }
-}
-
-/// "שולם" on the lock screen and in the Dynamic Island. Runs in the app's own process.
-struct LivePaidIntent: LiveActivityIntent {
-    static var title: LocalizedStringResource = "סימון שיעור כשולם"
-    static var isDiscoverable = false
-    @Parameter(title: "שיעור") var lesson: String
-    init() {}
-    init(_ id: String) { lesson = id }
-    static var run: ((String) async -> Void)?
-    func perform() async throws -> some IntentResult {
-        await LivePaidIntent.run?(lesson)
-        return .result()
+    func phase(_ s: ContentState, stale: Bool) -> LivePhase {
+        let p = LivePhase(rawValue: s.stage) ?? .soon
+        guard stale else { return p }
+        return p == .soon ? .ask : p == .waiting ? .waiting : .overtime
     }
 }
 
-/// "סיים שיעור" and "עוד 15 דק׳"
+/// Everything that can be answered from the lock screen and the Dynamic Island. Runs in the app's own process.
 struct LiveTimeIntent: LiveActivityIntent {
     static var title: LocalizedStringResource = "עדכון זמן השיעור"
     static var isDiscoverable = false
@@ -57,52 +45,53 @@ struct LiveTimeIntent: LiveActivityIntent {
 }
 #endif
 
-enum LivePhase { case soon, running, over }
+enum LivePhase: String { case soon, ask, waiting, running, overtime, over }
 
 /// The countdown card, as shown on the lock screen
 struct LiveCard<Buttons: View>: View {
-    let name: String, place: String, start: Date, end: Date, color: Color, zoom: Bool, phase: LivePhase
+    let name: String, start: Date, end: Date, color: Color, zoom: Bool, phase: LivePhase
+    var next: String?
     @ViewBuilder var buttons: Buttons
 
     var body: some View {
-        Group {
-            if phase == .soon {
-                VStack(spacing: 11) {
-                    HStack(spacing: 12) {
-                        PlaceArt(zoom: zoom, size: 40)
-                        title
-                        Spacer(minLength: 4)
-                        VStack(alignment: .trailing, spacing: 0) {
-                            He("מתחיל בעוד").font(.he(13, .medium)).foregroundStyle(.white.opacity(0.85))
-                            LiveTimer(start: start, end: end, phase: phase).font(.he(28, .black)).foregroundStyle(color).multilineTextAlignment(.trailing).frame(maxWidth: 112, alignment: .trailing)
-                        }
-                    }
-                    LiveBar(start: start, end: end, phase: phase, color: color)
-                    buttons
+        VStack(spacing: 10) {
+            HStack(spacing: 11) {
+                LiveMark(start: start, end: end, zoom: zoom, phase: phase, size: 62)
+                VStack(alignment: .leading, spacing: 1) {
+                    He(name).font(.he(21, .black)).lineLimit(1).minimumScaleFactor(0.7)
+                    He(Day.range(start, end)).font(.he(17, .bold)).monospacedDigit().foregroundStyle(.white).lineLimit(1).fixedSize()
+                    if phase == .soon { He(zoom ? "זום" : "בבית").font(.he(13, .medium)).foregroundStyle(.white.opacity(0.85)) }
                 }
-            } else {
-                VStack(spacing: 8) {
-                    // The number stands beside the stopwatch, where it can be large
-                    HStack(spacing: 10) {
-                        LiveStopwatch(start: start, end: end, phase: phase, size: 70, time: phase == .over)
-                        title
-                        Spacer(minLength: 4)
-                        VStack(alignment: .trailing, spacing: -2) {
-                            He(phase == .over ? "השיעור הסתיים" : "נותרו לסיום").font(.he(13, .medium)).foregroundStyle(.white.opacity(0.85))
-                            if phase == .running { LiveTimer(start: start, end: end, phase: phase).font(.he(38, .black)).foregroundStyle(liveOrange).multilineTextAlignment(.trailing).lineLimit(1).minimumScaleFactor(0.5).frame(maxWidth: 124, alignment: .trailing) }
-                        }
-                    }
-                    buttons
+                Spacer(minLength: 4)
+                VStack(alignment: .trailing, spacing: -2) {
+                    He(LiveTimer.label(phase)).font(.he(13, .medium)).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
+                    LiveTimer(start: start, end: end, phase: phase).font(.he(phase == .running ? 36 : 28, .black)).foregroundStyle(LiveTimer.tone(phase, color))
+                        .multilineTextAlignment(.trailing).lineLimit(1).minimumScaleFactor(0.5).frame(maxWidth: 124, alignment: .trailing)
                 }
             }
+            if let next, phase != .soon { He("אחריו \(next)").font(.he(14, .medium)).foregroundStyle(.white.opacity(0.9)).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading) }
+            buttons
         }
-        .foregroundStyle(.white).padding(.horizontal, 16).padding(.vertical, phase == .soon ? 14 : 10)
+        .foregroundStyle(.white).padding(.horizontal, 16).padding(.vertical, 12)
     }
-    private var title: some View {
-        VStack(alignment: .leading, spacing: 1) {
-            He(name).font(.he(21, .black)).lineLimit(1).minimumScaleFactor(0.7)
-            He(Day.range(start, end)).font(.he(17, .bold)).monospacedDigit().foregroundStyle(.white).lineLimit(1).fixedSize()
+}
+
+/// Before a lesson: its place, inside a ring that fills through the last hour, and turns golden in the last ten minutes.
+/// Both rings are moved by the system, each through its own stretch of time, so nothing has to wake up for it.
+struct LiveMark: View {
+    let start: Date, end: Date, zoom: Bool, phase: LivePhase, size: CGFloat
+    var body: some View {
+        if phase == .soon {
+            ZStack {
+                ring(3600, Color(rgb: 0x26DCCD)); ring(600, Ink.gold)
+                PlaceArt(zoom: zoom, size: size * 0.52)
+            }.frame(width: size, height: size).environment(\.layoutDirection, .leftToRight)
+        } else {
+            LiveStopwatch(start: start, end: end, phase: phase, size: size * 1.12, time: false)
         }
+    }
+    private func ring(_ last: Double, _ tone: Color) -> some View {
+        ProgressView(timerInterval: start.addingTimeInterval(-last)...start, countsDown: false, label: { EmptyView() }, currentValueLabel: { EmptyView() }).progressViewStyle(.circular).tint(tone)
     }
 }
 
@@ -112,15 +101,22 @@ struct LiveStopwatch: View {
     var digits: CGFloat = 0.165
     var body: some View {
         Stopwatch(size: size) {
-            if phase == .running {
+            if phase == .running || phase == .ask {
                 ProgressView(timerInterval: start...max(end, start), countsDown: true, label: { EmptyView() }, currentValueLabel: { EmptyView() })
                     .progressViewStyle(.circular).tint(watchOrange)
             }
         } label: {
+            if !time && phase == .overtime { Image(systemName: "plus").font(.system(size: size * 0.2, weight: .black)).foregroundStyle(watchOrange) }
+            if !time && phase == .waiting { Image(systemName: "hourglass").font(.system(size: size * 0.2, weight: .black)).foregroundStyle(watchPurple) }
             if time {
                 if phase == .running {
                     Text(timerInterval: start...max(end, start), countsDown: true).monospacedDigit().multilineTextAlignment(.center)
                         .font(.he(size * digits, .black)).lineLimit(1).minimumScaleFactor(0.5).foregroundStyle(watchPurple)
+                } else if phase == .overtime {
+                    VStack(spacing: -2) {
+                        He("מעבר לזמן").font(.he(size * 0.075, .bold))
+                        LiveTimer(start: start, end: end, phase: phase).multilineTextAlignment(.center).font(.he(size * digits, .black)).lineLimit(1).minimumScaleFactor(0.5)
+                    }.foregroundStyle(watchPurple)
                 } else { Image(systemName: "checkmark").font(.system(size: size * 0.2, weight: .black)).foregroundStyle(watchPurple) }
             }
         }
@@ -136,19 +132,15 @@ struct LiveTimer: View {
     var body: some View {
         switch phase {
         case .soon: Text(timerInterval: min(Date(), start)...start, countsDown: true, showsHours: hours).monospacedDigit()
-        case .running: Text(timerInterval: start...max(end, start), countsDown: true, showsHours: hours).monospacedDigit()
+        case .ask, .running: Text(timerInterval: start...max(end, start), countsDown: true, showsHours: hours).monospacedDigit()
+        // Forward: how late it begins, or how long it goes on beyond its time
+        case .waiting: Text(timerInterval: start...start.addingTimeInterval(4 * 3600), countsDown: false, showsHours: hours).monospacedDigit()
+        case .overtime: Text(timerInterval: end...end.addingTimeInterval(4 * 3600), countsDown: false, showsHours: hours).monospacedDigit()
         case .over: He("הסתיים")
         }
     }
-}
-
-struct LiveBar: View {
-    let start: Date, end: Date, phase: LivePhase, color: Color
-    var body: some View {
-        switch phase {
-        case .soon: ProgressView(timerInterval: min(Date(), start)...start, countsDown: true, label: { EmptyView() }, currentValueLabel: { EmptyView() }).tint(color)
-        case .running: ProgressView(timerInterval: start...max(end, start), countsDown: false, label: { EmptyView() }, currentValueLabel: { EmptyView() }).tint(color)
-        case .over: ProgressView(value: 1).tint(color)
-        }
+    static func label(_ p: LivePhase) -> String {
+        switch p { case .soon: "מתחיל בעוד"; case .ask: "התחלתם?"; case .waiting: "עוד לא התחיל"; case .running: "נותרו לסיום"; case .overtime: "מעבר לזמן"; case .over: "השיעור" }
     }
+    static func tone(_ p: LivePhase, _ color: Color) -> Color { p == .soon ? color : p == .overtime || p == .waiting ? Ink.gold : liveOrange }
 }

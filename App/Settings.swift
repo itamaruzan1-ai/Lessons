@@ -13,7 +13,7 @@ struct SettingsView: View {
     @AppStorage("halfHour") private var halfHour = true
     @AppStorage("askLuck") private var askLuck = true
     @AppStorage("liveOn") private var liveOn = true
-    @AppStorage("liveLead") private var liveLead = 30
+    @AppStorage("liveLead") private var liveLead = 120
     @AppStorage("backupName") private var backupName = ""
     @AppStorage("backupFailed") private var backupFailed = false
     @State private var allowed = true
@@ -76,7 +76,7 @@ struct SettingsView: View {
         case .intro:
             let h = store.doc.firstPrice("home"), z = store.doc.firstPrice("zoom")
             return (h == 0 && z == 0 ? "כבוי" : [h > 0 ? "\(Money.shekel(h)) בבית" : nil, z > 0 ? "\(Money.shekel(z)) זום" : nil].compactMap { $0 }.joined(separator: " · "), false)
-        case .live: return (liveOn ? "\(liveLead) דק׳ לפני השיעור" : "כבויה", false)
+        case .live: return (liveOn ? "\(Day.span(liveLead)) לפני השיעור" : "כבויה", false)
         case .link: switch peer.state { case .off: return ("לא מחובר", false); case .searching: return ("מחפש את המכשיר השני", false); case .connected(let n): return ("מחובר ל\(n)", false) }
         case .backup: return backupFailed ? ("בחר תיקייה מחדש", true) : backupName.isEmpty ? ("עוד לא נבחרה תיקייה", true) : ("אחרי כל שינוי, אל \(backupName)", false)
         case .looks: return (theme == "light" ? "בהיר" : theme == "auto" ? "אוטומטי" : "כהה", false)
@@ -107,10 +107,10 @@ struct SettingsView: View {
             if !store.doc.morning.isEmpty {
                 row("שעת הסיכום") { DatePicker("שעת הסיכום", selection: Binding(get: { Day.date(store.today, store.doc.morning) }, set: { store.set("rm", Day.time($0)) }).ticking(), displayedComponents: .hourAndMinute).labelsHidden() }
             }
-            Toggle(isOn: $askPaid) { He("בסוף שיעור לשאול אם שולם").font(.he(17)) }.tint(Ink.green).onChange(of: askPaid) { Task { await store.settle() } }
+            Toggle(isOn: $askPaid) { He("עשר דקות אחרי הסוף לשאול אם ממשיכים").font(.he(17)) }.tint(Ink.green).onChange(of: askPaid) { Task { await store.settle() } }
             if store.doc.before != 30 { Toggle(isOn: $halfHour) { He("רטט חצי שעה לפני שיעור, בלי צליל").font(.he(17)) }.tint(Ink.green).onChange(of: halfHour) { Task { await store.settle() } } }
             Toggle(isOn: $askLuck) { He("בבוקר של מבחן להזכיר לאחל בהצלחה").font(.he(17)) }.tint(Ink.green).onChange(of: askLuck) { Task { await store.settle() } }
-            note("בלחיצה ארוכה על ההתראה אפשר לסמן ביט, מזומן או פייבוקס בלי לפתוח את האפליקציה.")
+            note("בלחיצה ארוכה על ההתראה אפשר לענות, לאשר חיוב ולרשום תשלום בלי לפתוח את האפליקציה.")
     }
 
     @ViewBuilder private var hours: some View {
@@ -154,10 +154,16 @@ struct SettingsView: View {
         note("בשיעור הראשון של תלמיד חדש יופיע מתג להפעלת המחיר הזה. הוא כבוי עד שתדליק אותו. בשיעור ארוך יותר הוא חל רק על השעה הראשונה. שדה ריק מבטל.")
     }
 
+    private let leads = [(15, "15 דק׳ לפני"), (30, "30 דק׳ לפני"), (60, "שעה לפני"), (120, "שעתיים לפני"), (0, "כבוי")]
     @ViewBuilder private var live: some View {
-            Toggle(isOn: $liveOn) { He("\u{200F}Dynamic Island ומסך הנעילה").font(.he(17)) }.tint(Ink.green).onChange(of: liveOn) { Task { await LiveLessons.update(store.doc) } }
+            row("מתי תופיע") {
+                Picker("מתי תופיע", selection: Binding(get: { liveOn ? liveLead : 0 }, set: { liveOn = $0 > 0; if $0 > 0 { liveLead = $0 } }).ticking()) {
+                    ForEach(leads, id: \.0) { He($0.1).tag($0.0) }
+                    if liveOn && !leads.contains(where: { $0.0 == liveLead }) { He("\(liveLead) דק׳ לפני").tag(liveLead) }
+                }.onChange(of: liveLead) { Task { await LiveLessons.restart(store.doc) } }.onChange(of: liveOn) { Task { await LiveLessons.update(store.doc); await store.settle() } }
+            }
+            note("עד אז מסך הנעילה נשאר נקי. היא נעלמת כשהשיעור מסתיים.")
             if liveOn {
-                row("מתי תופיע") { Picker("מתי תופיע", selection: $liveLead.ticking()) { ForEach([10, 15, 30, 45, 60, 90], id: \.self) { He("\($0) דק׳ לפני").tag($0) } }.onChange(of: liveLead) { Task { await LiveLessons.restart(store.doc) } } }
                 if !LiveLessons.allowed { note("הפעילויות החיות כבויות לאפליקציה הזו בהגדרות האייפון.") }
                 if #available(iOS 26.0, *) { note("מתוזמנת מראש לשיעורים הקרובים. פתח את האפליקציה פעם בכמה ימים כדי שגם הבאים יתוזמנו.") }
                 else { note("בגרסת iOS הזו היא מתחילה רק כשפותחים את האפליקציה סמוך לשיעור. מ-iOS 26 היא עולה לבד. ההתראות הרגילות עובדות בכל מקרה.") }

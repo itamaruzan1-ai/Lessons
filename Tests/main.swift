@@ -103,6 +103,23 @@ real.ts = ""; real.te = "18:25"; check(real.taught == 85 && w.listPrice(real) ==
 real.ba = true; check(w.listPrice(real) == 142, "longer, charged by the minute")
 real.ts = "18:30"; check(real.finish > real.start, "an end before the start is ignored")
 
+// A lesson while it goes on
+var live = Doc(); live.students = [Student(id: "p", name: "נועה")]
+live.lessons = [Lesson(id: "l1", sid: "p", date: "2026-12-29", time: "17:00", end: "18:00"), Lesson(id: "l2", sid: "p", date: "2026-12-29", time: "18:30", end: "19:30")]
+func on(_ h: String) -> Date { Day.date("2026-12-29", h) }
+func stage(_ h: String) -> Stage { live.stage(live.lessons[0], on(h)) }
+check(stage("16:59") == .before && stage("17:00") == .ask && stage("18:10") == .overtime && stage("18:30") == .ended, "asks at the hour, counts past the end, and gives way to the next one")
+live.lessons[0].wt = true; check(stage("17:10") == .waiting && stage("18:05") == .ended, "not begun yet")
+live.lessons[0].wt = false; live.lessons[0].ts = "16:50"
+check(stage("16:55") == .running && live.lessons[0].finish == on("17:50"), "an early start is counted from the start itself")
+check(live.focus(on("17:55"))!.id == "l1" && live.focus(on("18:40"))!.id == "l2" && live.after(live.lessons[0])!.id == "l2", "one lesson at a time")
+check(live.lessons[0].longer == [90, 120], "an hour may become an hour and a half or two")
+live.lessons[0].ex = "90"; check(live.lessons[0].finish == on("18:20") && live.lessons[0].longer == [120] && live.lessons[0].billed == 60, "longer, and charged as planned until approved")
+live.lessons[0].te = "18:12"; check(live.lessons[0].taught == 82 && live.lessons[0].proposed == 90, "82 minutes suggest an hour and a half")
+live.lessons[0].bm = "90"; check(live.lessons[0].billed == 90 && stage("18:13") == .ended, "and that is final once approved")
+check(try Doc.read(live.json()) == live.sorted(), "it is all written and read")
+var three = live.lessons[0]; three.ex = ""; three.bm = ""; three.te = "18:05"; check(three.proposed == 60, "exactly between two, the plan wins")
+
 // Teaching hours
 var hab = Doc(); hab.students = [Student(id: "p", name: "נועה")]
 check(hab.suggest("2026-12-29", sid: "", length: 60, now: Day.date("2026-12-27", "10:00")) == nil, "nothing is guessed without history")

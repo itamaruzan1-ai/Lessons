@@ -57,8 +57,7 @@ final class Delegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterD
         UNUserNotificationCenter.current().delegate = self
         Reminders.register()
         #if canImport(ActivityKit) && !targetEnvironment(macCatalyst)
-        LivePaidIntent.run = { id in await Delegate.paid(id, "") }
-        LiveTimeIntent.run = { id, act in await Delegate.time(id, act == "end" ? .ended : .more(15)) }
+        LiveTimeIntent.run = { id, act in if let m = Reminders.moves[act] { await Delegate.time(id, m) } }
         #endif
         return true
     }
@@ -69,8 +68,20 @@ final class Delegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterD
     }
 
     @MainActor static func time(_ id: String, _ m: Store.Move) async {
-        Store.shared.change(id, m)
-        await Store.shared.settle()
+        let store = Store.shared
+        store.change(id, m)
+        await store.settle()
+        guard UIApplication.shared.applicationState != .active, let l = store.doc.lesson(id), l.bm.isEmpty else { return }
+        // It ended with the phone locked: the charge waits for his approval
+        switch m { case .ended, .asPlanned: await Reminders.shared.bill(l, store.doc); default: break }
+    }
+    /// The charge was approved from a notification, and now the payment can be marked as well
+    @MainActor static func billed(_ id: String, _ minutes: Int) async {
+        let store = Store.shared
+        guard let l = store.doc.lesson(id) else { return }
+        store.approve(l, minutes)
+        await store.settle()
+        if let x = store.doc.lesson(id), store.due(x) > 0 { await Reminders.shared.payment(x, store.doc) }
     }
 
     func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification) async -> UNNotificationPresentationOptions {
@@ -86,7 +97,8 @@ final class Delegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterD
     @MainActor private func handle(_ id: String, _ action: String) async {
         let store = Store.shared
         if let m = Reminders.methods[action] { await Delegate.paid(id, m); return }
-        if action == "more" { await Delegate.time(id, .more(15)); return }
+        if let m = Reminders.moves[action] { await Delegate.time(id, m); return }
+        if let n = Reminders.charges[action] { await Delegate.billed(id, n); return }
         if let e = store.doc.exams.first(where: { $0.id == id }) {
             guard action == "luck", let s = store.doc.student(e.sid) else { return }
             var x = e; x.wished = true

@@ -229,33 +229,49 @@ final class Store: ObservableObject {
 
     // MARK: The lesson itself
 
-    enum Move { case started, more(Int), ended }
+    enum Move { case started, onTime, notYet, extend(Int), asPlanned, ended }
     /// Changes only what happened, never the plan
     func change(_ id: String, _ m: Move) {
         now = Date()
         guard let old = doc.lesson(id), !old.cx, old.date == today else { return }
-        var l = old, moved: Pay?
+        var l = old, others = [Lesson]()
         switch m {
         case .started:
-            guard now < l.planEnd else { return }
-            l.ts = Day.time(now); l.te = ""; l.ba = false
+            // Early is fine too
+            guard l.te.isEmpty, now < l.planEnd, now > l.planStart.addingTimeInterval(-4 * 3600) else { return }
+            l.ts = Day.time(now); l.wt = false
+            // Whoever was here before has finished
+            others = doc.lessons.filter { let g = doc.stage($0, now); return $0.id != id && $0.date == today && (g == .running || g == .overtime || g == .ask) && $0.start < now }
+                .map { var x = $0; x.te = Day.time(max(now, x.start.addingTimeInterval(60))); return x }
+        case .onTime:
+            guard l.te.isEmpty, l.start <= now else { return }
+            l.ts = l.time; l.wt = false
+        case .notYet:
+            guard l.ts.isEmpty, l.te.isEmpty else { return }
+            l.wt = true
+        case .extend(let n):
+            guard l.te.isEmpty, l.start <= now, l.longer.contains(n) else { return }
+            l.ex = String(n); l.wt = false
+            if l.ts.isEmpty { l.ts = l.time }
+        case .asPlanned:
+            guard l.te.isEmpty, l.finish <= now else { return }
+            l.te = Day.time(l.finish)
         case .ended:
-            guard l.start < now else { return }
-            // Pressed after the end: it already ended, and the time stays as it was
-            guard now < l.finish else { return }
+            guard l.te.isEmpty, l.start < now else { return }
             l.te = Day.time(max(now, l.start.addingTimeInterval(60)))
-            if l.taught <= l.length { l.ba = false }
-        case .more(let n):
-            // An answer long after the end is counted from now
-            let to = max(l.finish, now).addingTimeInterval(Double(n) * 60)
-            guard Day.key(to) == l.date else { return }
-            // The longer lesson costs more, so what was already paid has to be a sum and not only a mark
-            let (x, p) = opened(l)
-            if let p { l = x; moved = p }
-            l.te = Day.time(to); l.ba = true
         }
-        record(moved.map { [$0] } ?? [], lessons: [l])
-        if case .more = m { Buzz.shared.play(.notch) }
+        record([], lessons: [l] + others)
+        if case .extend = m { Buzz.shared.play(.notch) }
+    }
+    /// The charge is final only from here. It is one of the few fixed lengths, and never by the minute.
+    func approve(_ x: Lesson, _ minutes: Int) {
+        guard let old = doc.lesson(x.id) else { return }
+        var l = x, pays = [Pay]()
+        if l.te.isEmpty { l.te = Day.time(l.finish) }
+        l.bm = String(minutes); l.ba = false
+        // A lesson that got dearer after it was marked as paid
+        if l.paid, doc.cost(l) > doc.cost(old) + 0.005 { let (y, p) = opened(l); if let p { l = y; pays = [p] } }
+        record(pays, lessons: [l])
     }
 
     /// With `money` false the payments that were only for this lesson go too. Otherwise the money waits for the next lesson.
@@ -330,7 +346,7 @@ final class Store: ObservableObject {
     private func glance() -> Glance {
         let t = Date(), b = doc.book(t), from = Day.today(t), to = Day.add(from, 21)
         let a = ordered.filter { !$0.cx && $0.date >= from && $0.date <= to }.prefix(60)
-        return Glance(items: a.map { .init(id: $0.id, name: name($0), start: $0.start, end: $0.finish, zoom: $0.isZoom, color: rgb($0), tint: Ink.tones[abs(Int(doc.student($0.sid)?.tone ?? "") ?? 0) % Ink.tones.count], plan: $0.planEnd) },
+        return Glance(items: a.map { .init(id: $0.id, name: name($0), start: $0.start, end: $0.finish, zoom: $0.isZoom, color: rgb($0), tint: Ink.tones[abs(Int(doc.student($0.sid)?.tone ?? "") ?? 0) % Ink.tones.count], plan: $0.start.addingTimeInterval(Double($0.length) * 60), done: !$0.te.isEmpty || !$0.bm.isEmpty, ask: $0.ts.isEmpty && $0.te.isEmpty) },
                       unpaid: doc.lessons.filter { doc.status($0, now: t, b) == .unpaid }.count)
     }
 }

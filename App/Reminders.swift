@@ -8,32 +8,33 @@ actor Reminders {
     private var turn = 0
 
     static let methods = ["pay.bit": "ביט", "pay.cash": "מזומן", "pay.box": "פייבוקס"]
+    static let moves: [String: Store.Move] = ["start": .started, "ontime": .onTime, "notyet": .notYet, "m90": .extend(90), "m120": .extend(120), "planned": .asPlanned, "end": .ended]
+    static let charges = ["bill.60": 60, "bill.90": 90, "bill.120": 120]
 
     static func register() {
         func pay(_ id: String) -> UNNotificationAction { UNNotificationAction(identifier: id, title: "שולם ב" + methods[id]!) }
         let open = UNNotificationAction(identifier: "zoom", title: "פתח זום", options: [.foreground])
-        let more = UNNotificationAction(identifier: "more", title: "ממשיך עוד 15 דק׳")
+        func act(_ id: String, _ t: String) -> UNNotificationAction { UNNotificationAction(identifier: id, title: t) }
+        let done = act("planned", "סיימנו בזמן")
         let msg = UNNotificationAction(identifier: "whatsapp", title: "וואטסאפ לתלמיד", options: [.foreground])
         UNUserNotificationCenter.current().setNotificationCategories([
             UNNotificationCategory(identifier: "before", actions: [msg], intentIdentifiers: []),
             UNNotificationCategory(identifier: "beforeZoom", actions: [open, msg], intentIdentifiers: []),
             UNNotificationCategory(identifier: "exam", actions: [UNNotificationAction(identifier: "luck", title: "לאחל בהצלחה 🍀", options: [.foreground])], intentIdentifiers: []),
-            UNNotificationCategory(identifier: "after", actions: [pay("pay.bit"), pay("pay.cash"), pay("pay.box"), more], intentIdentifiers: [])
+            UNNotificationCategory(identifier: "after", actions: [pay("pay.bit"), pay("pay.cash"), pay("pay.box")], intentIdentifiers: []),
+            UNNotificationCategory(identifier: "start", actions: [act("start", "התחל עכשיו"), act("notyet", "עוד לא"), act("ontime", "התחיל בזמן המתוכנן")], intentIdentifiers: []),
+            UNNotificationCategory(identifier: "go60", actions: [act("m90", "ממשיכים לשעה וחצי"), act("m120", "ממשיכים לשעתיים"), done], intentIdentifiers: []),
+            UNNotificationCategory(identifier: "go90", actions: [act("m120", "ממשיכים לשעתיים"), done], intentIdentifiers: []),
+            UNNotificationCategory(identifier: "go120", actions: [done], intentIdentifiers: []),
+            UNNotificationCategory(identifier: "bill", actions: [act("bill.60", "לחייב שעה"), act("bill.90", "לחייב שעה וחצי"), act("bill.120", "לחייב שעתיים")], intentIdentifiers: [])
         ])
     }
     func ask() async -> Bool { (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false }
 
     private struct Plan { var id: String, at: Date, title: String, body: String, category = "", lesson = "", quiet = false }
 
-    private func plans(_ doc: Doc, _ now: Date, askPaid: Bool) -> [Plan] {
+    private func plans(_ doc: Doc, _ now: Date, askEnd: Bool, alone: Bool) -> [Plan] {
         var out: [Plan] = []
-        let book = doc.book(now)
-        /// Money left over from before pays for the lesson by itself when it ends
-        func missing(_ l: Lesson) -> Bool {
-            if doc.covered(l, book) { return false }
-            guard book.credit[l.sid] != nil else { return true }
-            return !doc.covered(l, doc.book(l.finish))
-        }
         let lessons = doc.lessons.filter { !$0.cx && $0.finish > now.addingTimeInterval(-3600) }
         for l in lessons {
             let s = doc.student(l.sid), name = s?.name ?? "תלמיד"
@@ -47,10 +48,15 @@ actor Reminders {
                 out.append(Plan(id: "ls-h-" + l.id, at: l.start.addingTimeInterval(-1800), title: "\(name) בעוד חצי שעה", body: "\(l.hours) · \(l.place)",
                                 category: l.isZoom && !(s?.zl ?? "").isEmpty ? "beforeZoom" : "before", lesson: l.id, quiet: true))
             }
-            if askPaid && missing(l) {
-                let c = doc.due(l, book), extra = l.taught - l.length
-                out.append(Plan(id: "ls-a-" + l.id, at: l.finish, title: "השיעור עם \(name) הסתיים",
-                                body: c > 0 ? "שולם? \(Money.shekel(c))\(l.ba && extra > 0 ? " כולל \(extra) דק׳ נוספות" : ""). לחיצה ארוכה לסימון מהיר" : "שולם? לחיצה ארוכה לסימון מהיר", category: "after", lesson: l.id))
+            // Without the live activity the question at the beginning comes as a notification
+            if !alone && l.ts.isEmpty && l.te.isEmpty && !l.wt {
+                out.append(Plan(id: "ls-s-" + l.id, at: l.planStart, title: "התחלתם עם \(name)?", body: "בלי תשובה, השיעור נרשם לפי השעה שנקבעה", category: "start", lesson: l.id))
+            }
+            // Ten minutes past the time, unless the next one is already in
+            let ask = l.finish.addingTimeInterval(600)
+            if askEnd && l.te.isEmpty && l.bm.isEmpty && !(l.wt && l.ts.isEmpty) && !lessons.contains(where: { $0.id != l.id && $0.start > l.start && $0.start < ask }) {
+                out.append(Plan(id: "ls-a-" + l.id, at: ask, title: "ממשיכים עם \(name)?", body: "עברו עשר דקות מהשעה שנקבעה. לחיצה ארוכה לבחירה",
+                                category: l.longer.contains(90) ? "go60" : l.longer.contains(120) ? "go90" : "go120", lesson: l.id))
             }
         }
         for e in doc.exams where !e.wished && UserDefaults.standard.object(forKey: "askLuck") as? Bool ?? true {
@@ -73,17 +79,35 @@ actor Reminders {
         return Array(out.filter { $0.at > now.addingTimeInterval(2) }.sorted { $0.at < $1.at }.prefix(60))
     }
 
+    private func now(_ id: String, _ title: String, _ body: String, _ category: String, _ lesson: String) async {
+        let c = UNMutableNotificationContent()
+        c.title = "\u{200F}" + title; c.body = "\u{200F}" + body; c.sound = .default; c.categoryIdentifier = category; c.userInfo = ["lesson": lesson]
+        try? await center.add(UNNotificationRequest(identifier: id, content: c, trigger: nil))
+    }
+    /// The lesson ended from the lock screen. What really happened, and the charge that fits it.
+    func bill(_ l: Lesson, _ doc: Doc) async {
+        var x = l; x.bm = String(l.proposed)
+        let sum = doc.cost(x)
+        await now("ls-c-" + l.id, "השיעור עם \(doc.student(l.sid)?.name ?? "תלמיד") נמשך \(Day.span(l.taught))", "הצעה לחיוב: \(Day.long(l.proposed))\(sum > 0 ? ", " + Money.shekel(sum) : ""). לחיצה ארוכה לאישור", "bill", l.id)
+    }
+    func payment(_ l: Lesson, _ doc: Doc) async {
+        center.removeDeliveredNotifications(withIdentifiers: ["ls-c-" + l.id])
+        await now("ls-p-" + l.id, "החיוב אושר: \(Day.long(l.billed))", "\(doc.student(l.sid)?.name ?? "תלמיד") שילם \(Money.shekel(doc.due(l, doc.book(Date()))))? לחיצה ארוכה לרישום", "after", l.id)
+    }
+
     func update(_ doc: Doc) async {
         turn += 1
         let mine = turn
         let now = Date()
-        let plan = plans(doc, now, askPaid: UserDefaults.standard.object(forKey: "askPaid") as? Bool ?? true)
+        let alone = await LiveLessons.alone
+        let plan = plans(doc, now, askEnd: UserDefaults.standard.object(forKey: "askPaid") as? Bool ?? true, alone: alone)
         let ids = Set(plan.map(\.id))
         let waiting = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix("ls-") && !ids.contains($0) }
         guard mine == turn else { return }
         center.removePendingNotificationRequests(withIdentifiers: waiting)
         let book = doc.book(now)
-        let settled = doc.lessons.filter { $0.cx || doc.covered($0, book) }.map { "ls-a-" + $0.id } + doc.del.keys.map { "ls-a-" + $0 } + doc.exams.filter(\.wished).map { "ls-x-" + $0.id }
+        let settled = doc.lessons.filter { $0.cx || !$0.te.isEmpty || !$0.ex.isEmpty }.map { "ls-a-" + $0.id } + doc.lessons.filter { $0.cx || !$0.ts.isEmpty || $0.wt }.map { "ls-s-" + $0.id }
+            + doc.lessons.filter { $0.cx || !$0.bm.isEmpty }.map { "ls-c-" + $0.id } + doc.lessons.filter { $0.cx || doc.covered($0, book) }.map { "ls-p-" + $0.id } + doc.del.keys.map { "ls-a-" + $0 } + doc.exams.filter(\.wished).map { "ls-x-" + $0.id }
         center.removeDeliveredNotifications(withIdentifiers: settled)
         for p in plan {
             guard mine == turn else { return }

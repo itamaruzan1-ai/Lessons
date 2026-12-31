@@ -34,19 +34,19 @@ struct LessonEditor: View {
         if d != l.planStart { Buzz.shared.play(.tick) }
         if day != l.date { pick(day) } else { auto = false; move(Day.minutes(Day.time(d))) }
     }) }
-    private var end: Binding<Date> { Binding(get: { l.planEnd }, set: { let old = l.length; l.end = Day.time($0); l.te = ""; l.ba = false; Buzz.shared.length(old, l.length) }) }
+    private var end: Binding<Date> { Binding(get: { l.planEnd }, set: { let old = l.length; l.end = Day.time($0); let t = l.ts; l.reset(); l.ts = t; Buzz.shared.length(old, l.length) }) }
     /// Moves the lesson and keeps its length. A new plan clears what was marked about the old one.
     private func move(_ minute: Int) {
         let len = l.length, m = min(minute, 23 * 60 + 58)
-        l.time = Day.clock(m); l.end = Day.clock(min(m + len, 1439)); l.ts = ""; l.te = ""; l.ba = false
+        l.time = Day.clock(m); l.end = Day.clock(min(m + len, 1439)); l.reset()
     }
     private func pick(_ day: String) {
-        l.date = day; l.ts = ""; l.te = ""; l.ba = false
+        l.date = day; l.reset()
         propose()
     }
     private func setLength(_ n: Int) {
         let m = Day.minutes(l.time) + n, old = l.length
-        if m <= 1439 { Buzz.shared.length(old, n); l.end = Day.clock(m); l.te = ""; l.ba = false; propose() } else { store.fail("השיעור צריך להסתיים באותו יום") }
+        if m <= 1439 { Buzz.shared.length(old, n); l.end = Day.clock(m); let t = l.ts; l.reset(); l.ts = t; propose() } else { store.fail("השיעור צריך להסתיים באותו יום") }
     }
     private func propose() {
         guard auto, let s = store.doc.suggest(l.date, sid: l.sid, length: l.length, now: store.now, except: l.id) else { return }
@@ -341,8 +341,8 @@ struct LessonEditor: View {
                 }.padding(14).panel(radius: 20).contentShape(Rectangle())
             }.buttonStyle(PressStyle())
         }
-        if first.start <= store.now && store.now < first.finish && first.ts.isEmpty && !l.cx {
-            Button { store.change(l.id, .started); dismiss(); store.say("הספירה התחילה מעכשיו") } label: { He("התחלתם באיחור? התחל מעכשיו").font(.he(16, .bold)).frame(maxWidth: .infinity, minHeight: 46).modifier(TealPill(radius: 15)) }.buttonStyle(PressStyle(quiet: true))
+        if !isNew && !l.cx && first.date == store.today && first.ts.isEmpty && first.te.isEmpty && store.now < first.planEnd && store.now > first.planStart.addingTimeInterval(-7200) {
+            Button { store.change(l.id, .started); dismiss(); store.say("הספירה התחילה מעכשיו") } label: { He(store.now < first.planStart ? "מתחילים מוקדם? התחל עכשיו" : "התחלתם באיחור? התחל עכשיו").font(.he(16, .bold)).frame(maxWidth: .infinity, minHeight: 46).modifier(TealPill(radius: 15)) }.buttonStyle(PressStyle(quiet: true))
         }
         if let p = store.doc.lastNote(l.sid, before: l.startKey) { LastNote(p: p) }
         NoteCard(l: $l)

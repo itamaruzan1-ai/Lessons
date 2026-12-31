@@ -47,6 +47,8 @@ struct Glance: Codable {
         var tint: UInt32? = nil
         /// When it was meant to end
         var plan: Date? = nil
+        /// He said that it ended, or has not said yet that it began
+        var done: Bool? = nil, ask: Bool? = nil
     }
     var items: [Item] = []
     var unpaid = 0

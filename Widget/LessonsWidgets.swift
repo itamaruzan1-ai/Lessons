@@ -18,7 +18,7 @@ struct Provider: TimelineProvider {
         let now = Date(), g = Glance.load() ?? Glance()
         // Redraws exactly when something changes: a lesson starts or ends, or a new day begins
         var at: Set<Date> = [now]
-        for l in g.items { for d in [l.start, l.end, l.end.addingTimeInterval(Moment.after), l.start.addingTimeInterval(-12 * 3600 + 1), l.start.addingTimeInterval(-3600), l.start.addingTimeInterval(-600)] where d > now { at.insert(d) } }
+        for l in g.items { for d in [l.start, l.end, l.end.addingTimeInterval(3600), l.start.addingTimeInterval(-12 * 3600 + 1), l.start.addingTimeInterval(-3600), l.start.addingTimeInterval(-600)] where d > now { at.insert(d) } }
         let midnight = Calendar.current.startOfDay(for: now)
         for i in 1...7 { at.insert(midnight.addingTimeInterval(Double(i) * 86400 + 5)) }
         // And the sky changes with the hour
@@ -40,7 +40,7 @@ struct NextWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "next", provider: Provider()) { NextView(e: $0).modifier(Hebrew()).widgetURL(link($0)) }
             .configurationDisplayName("השיעור הבא").description("ספירה לאחור לשיעור הקרוב")
-            .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryCircular, .accessoryInline])
+            .supportedFamilies([.systemSmall, .systemMedium])
     }
 }
 
@@ -48,17 +48,7 @@ private struct NextView: View {
     @Environment(\.widgetFamily) private var family
     let e: Entry
     var body: some View {
-        let run = e.g.current(e.date), l = run ?? e.g.next(e.date)
-        switch family {
-        case .accessoryInline:
-            He(l.map { run != nil ? "\($0.name) עד \(Day.time($0.end))" : "\($0.name) \(Day.near(Day.key($0.start), now: e.date)) \(Day.time($0.start))" } ?? "אין שיעורים קרובים").containerBackground(.clear, for: .widget)
-        case .accessoryCircular:
-            ZStack { AccessoryWidgetBackground(); LockFace(g: e.g, now: e.date, round: true) }.containerBackground(.clear, for: .widget)
-        case .accessoryRectangular:
-            LockFace(g: e.g, now: e.date, round: false).widgetAccentable().containerBackground(.clear, for: .widget)
-        default:
-            NextFace(g: e.g, now: e.date, wide: family == .systemMedium).environment(\.colorScheme, .dark).containerBackground(for: .widget) { WidgetSky(now: e.date, wide: family == .systemMedium) }
-        }
+        NextFace(g: e.g, now: e.date, wide: family == .systemMedium).environment(\.colorScheme, .dark).containerBackground(for: .widget) { WidgetSky(now: e.date, wide: family == .systemMedium) }
     }
 }
 
@@ -90,60 +80,68 @@ struct WeekWidget: Widget {
 struct LessonLive: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: LessonAttributes.self) { c in
-            let a = c.attributes, from = a.from(c.state), to = a.to(c.state), p = a.phase(c.state, stale: c.isStale)
-            LiveCard(name: a.name, place: a.place, start: from, end: to, color: Tint.bright(a.color), zoom: a.place == "זום", phase: p) { buttons(a, c.state, p) }
+            let a = c.attributes, s = c.state, p = a.phase(s, stale: c.isStale), zoom = a.place == "זום"
+            LiveCard(name: a.name, start: s.start, end: s.end, color: Tint.bright(a.color), zoom: zoom, phase: p, next: s.next) { buttons(a, s, p) }
                 .modifier(Hebrew()).activityBackgroundTint((p == .soon ? Tint.deep(a.color) : Color(rgb: 0x110B52)).opacity(0.88)).activitySystemActionForegroundColor(.white)
                 .widgetURL(URL(string: "uzanlessons://lesson/" + a.lesson))
         } dynamicIsland: { c in
-            let a = c.attributes, from = a.from(c.state), to = a.to(c.state), p = a.phase(c.state, stale: c.isStale), tint = Tint.bright(a.color)
+            let a = c.attributes, s = c.state, p = a.phase(s, stale: c.isStale), zoom = a.place == "זום", tone = LiveTimer.tone(p, Tint.bright(a.color))
             return DynamicIsland {
-                DynamicIslandExpandedRegion(.leading) {
-                    Group {
-                        if p == .soon { PlaceArt(zoom: a.place == "זום", size: 38).frame(width: 46, height: 52) } else { LiveStopwatch(start: from, end: to, phase: p, size: 58, time: false) }
-                    }.padding(.leading, 4)
-                }
+                DynamicIslandExpandedRegion(.leading) { LiveMark(start: s.start, end: s.end, zoom: zoom, phase: p, size: 52).padding(.leading, 4) }
                 DynamicIslandExpandedRegion(.trailing) {
                     VStack(spacing: -1) {
-                        He(p == .soon ? "מתחיל בעוד" : p == .running ? "נותרו לסיום" : "השיעור").font(.he(12, .medium)).foregroundStyle(.white.opacity(0.88)).lineLimit(1).minimumScaleFactor(0.8)
-                        LiveTimer(start: from, end: to, phase: p).font(.he(27, .black)).multilineTextAlignment(.center).foregroundStyle(p == .soon ? tint : liveOrange).lineLimit(1).minimumScaleFactor(0.6)
+                        He(LiveTimer.label(p)).font(.he(12, .medium)).foregroundStyle(.white.opacity(0.88)).lineLimit(1).minimumScaleFactor(0.8)
+                        timer(s, p, 27, tone)
                     }.frame(width: 94, height: 56)
                 }
                 DynamicIslandExpandedRegion(.center) {
                     VStack(spacing: 0) {
                         He(a.name).font(.he(20, .black)).lineLimit(1).minimumScaleFactor(0.7)
-                        He(Day.range(from, to)).font(.he(16, .bold)).monospacedDigit().foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
+                        He(Day.range(s.start, s.end)).font(.he(16, .bold)).monospacedDigit().foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
                     }.modifier(Hebrew())
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(spacing: 9) { if p == .soon { LiveBar(start: from, end: to, phase: p, color: tint) }; buttons(a, c.state, p) }.padding(.top, 4).modifier(Hebrew())
+                    VStack(spacing: 7) {
+                        if let n = s.next, p != .soon { He("אחריו \(n)").font(.he(13, .medium)).foregroundStyle(.white.opacity(0.9)).lineLimit(1) }
+                        buttons(a, s, p)
+                    }.padding(.top, 4).modifier(Hebrew())
                 }
             } compactLeading: {
-                if p == .soon { PlaceArt(zoom: a.place == "זום", size: 24) } else { LiveStopwatch(start: from, end: to, phase: p, size: 27, time: false) }
+                if p == .soon { PlaceArt(zoom: zoom, size: 24) } else { LiveStopwatch(start: s.start, end: s.end, phase: p, size: 27, time: false) }
             } compactTrailing: {
-                LiveTimer(start: from, end: to, phase: p, hours: false).font(.he(15, .black)).multilineTextAlignment(.center).foregroundStyle(p == .soon ? tint : liveOrange).lineLimit(1).minimumScaleFactor(0.7).frame(width: 52)
+                timer(s, p, 15, tone, hours: false).frame(width: 50)
             } minimal: {
                 // Beside music only this small circle is left, so the time comes before any picture
-                if p == .over { Image(systemName: "checkmark").font(.system(size: 13, weight: .black)).foregroundStyle(liveOrange) }
-                else { LiveTimer(start: from, end: to, phase: p, hours: false).font(.he(13, .black)).multilineTextAlignment(.center).foregroundStyle(p == .soon ? tint : liveOrange).lineLimit(1).minimumScaleFactor(0.7).frame(width: 38) }
-            }.keylineTint(tint).widgetURL(URL(string: "uzanlessons://lesson/" + a.lesson))
+                timer(s, p, 13, tone, hours: false)
+            }.keylineTint(tone).widgetURL(URL(string: "uzanlessons://lesson/" + a.lesson))
         }
+    }
+    private func timer(_ s: LessonAttributes.ContentState, _ p: LivePhase, _ size: CGFloat, _ tone: Color, hours: Bool = true) -> some View {
+        LiveTimer(start: s.start, end: s.end, phase: p, hours: hours).font(.he(size, .black)).multilineTextAlignment(.center).foregroundStyle(tone).lineLimit(1).minimumScaleFactor(0.6)
     }
 
     @ViewBuilder private func buttons(_ a: LessonAttributes, _ s: LessonAttributes.ContentState, _ p: LivePhase) -> some View {
         HStack(spacing: 7) {
-            if p != .over, !a.zoom.isEmpty, let u = URL(string: a.zoom) {
-                Link(destination: u) {
-                    Group { if p == .soon { Label("פתח זום", systemImage: "video.fill").frame(maxWidth: .infinity) } else { Image(systemName: "video.fill").frame(width: 42) } }
-                        .font(.he(15, .bold)).frame(minHeight: 36).background(.white.opacity(0.16), in: Capsule())
-                }.accessibilityLabel("פתח זום")
+            switch p {
+            case .soon:
+                if !a.zoom.isEmpty, let u = URL(string: a.zoom) { Link(destination: u) { face("פתח זום") } }
+                act(a, "start", "מתחילים עכשיו")
+            case .ask: act(a, "start", "התחל עכשיו", true); act(a, "notyet", "עוד לא"); act(a, "ontime", "התחיל בזמן")
+            case .waiting: act(a, "start", "התחל עכשיו", true)
+            case .running: act(a, "end", "סיים שיעור")
+            case .overtime:
+                if s.length < 90 { act(a, "m90", "לשעה וחצי") }
+                if s.length < 120 { act(a, "m120", "לשעתיים") }
+                act(a, "planned", "סיימנו בזמן", true)
+            case .over: EmptyView()
             }
-            // Money is asked about only after the end
-            if p == .running { Button(intent: LiveTimeIntent(a.lesson, "end")) { face("סיים שיעור", .white, .white.opacity(0.16)) }.buttonStyle(.plain) }
-            if p == .over && s.paid != true { Button(intent: LivePaidIntent(a.lesson)) { face("שולם", Color(rgb: 0x0B1220), Color(rgb: 0x1FDCC4)) }.buttonStyle(.plain) }
-            if p != .soon { Button(intent: LiveTimeIntent(a.lesson, "more")) { face("עוד 15 דק׳", .white, .white.opacity(0.16)) }.buttonStyle(.plain) }
         }
     }
-    private func face(_ t: String, _ ink: Color, _ fill: Color) -> some View {
-        He(t).font(.he(15, .bold)).foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 36).background(fill, in: Capsule())
+    private func act(_ a: LessonAttributes, _ id: String, _ t: String, _ main: Bool = false) -> some View {
+        Button(intent: LiveTimeIntent(a.lesson, id)) { face(t, main) }.buttonStyle(.plain)
+    }
+    private func face(_ t: String, _ main: Bool = false) -> some View {
+        He(t).font(.he(15, .bold)).foregroundStyle(main ? Color(rgb: 0x0B1220) : .white).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 36)
+            .background(main ? Color(rgb: 0x1FDCC4) : .white.opacity(0.16), in: Capsule())
     }
 }

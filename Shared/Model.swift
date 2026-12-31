@@ -112,6 +112,10 @@ struct Lesson: Codable, Equatable, Identifiable, Hashable {
     /// What really happened: start and end, and whether to charge by them. Empty means as planned.
     var ts = "", te = ""
     var ba = false
+    /// Goes on longer than planned: the new length in minutes. And the length that was approved for charging, empty until then.
+    var ex = "", bm = ""
+    /// The hour came, and he answered that they have not begun yet
+    var wt = false
     /// What was learned, only if he feels like writing it
     var ln = ""
 
@@ -119,7 +123,7 @@ struct Lesson: Codable, Equatable, Identifiable, Hashable {
         self.id = id; self.sid = sid; self.date = date; self.time = time; self.end = end; self.mode = mode
     }
 
-    enum CodingKeys: String, CodingKey { case id, u, sid, date, time, end, mode, cp, cx, paid, amount, method, note, fm, ts, te, ba, ln }
+    enum CodingKeys: String, CodingKey { case id, u, sid, date, time, end, mode, cp, cx, paid, amount, method, note, fm, ts, te, ba, ln, ex, bm, wt }
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
@@ -132,6 +136,9 @@ struct Lesson: Codable, Equatable, Identifiable, Hashable {
         cp = c.loose(.cp); cx = c.flag(.cx); paid = c.flag(.paid)
         amount = c.loose(.amount); method = c.loose(.method); note = c.loose(.note); fm = c.flag(.fm)
         ts = c.loose(.ts); te = c.loose(.te); ba = c.flag(.ba); ln = c.loose(.ln)
+        ex = c.loose(.ex); bm = c.loose(.bm); wt = c.flag(.wt)
+        if !Lesson.isLength(ex) { ex = "" }
+        if !Lesson.isLength(bm) { bm = "" }
         if !Day.isTime(ts) { ts = "" }
         if !Day.isTime(te) { te = "" }
     }
@@ -149,13 +156,28 @@ struct Lesson: Codable, Equatable, Identifiable, Hashable {
     var start: Date { ts.isEmpty ? planStart : Day.date(date, ts) }
     var finish: Date {
         let e = te.isEmpty ? .distantPast : Day.date(date, te)
-        return e > start ? e : start.addingTimeInterval(Double(length) * 60)
+        return e > start ? e : start.addingTimeInterval(Double(target) * 60)
     }
+    static func isLength(_ s: String) -> Bool { s.isEmpty || (Int(s).map { (1...1439).contains($0) } ?? false) }
+    /// How long it is meant to be now, after what he chose during it
+    var target: Int { Int(ex) ?? length }
+    /// Forgets what happened, when the plan itself changes
+    mutating func reset() { ts = ""; te = ""; ba = false; ex = ""; bm = ""; wt = false }
+
+    /// An hour, an hour and a half or two. A plan of another length is offered as well.
+    var charges: [Int] { ([60, 90, 120] + ([60, 90, 120].contains(length) ? [] : [length])).sorted() }
+    /// The nearest to what really happened, and the plan when two are as near
+    var proposed: Int { charges.min { a, b in let x = abs(a - taught), y = abs(b - taught); return x == y ? a == length : x < y } ?? length }
+    /// To what it may go on
+    var longer: [Int] { [90, 120].filter { $0 > target && Day.minutes(Day.time(start)) + $0 <= 1439 } }
     /// Minutes from the real start to the real end
     var taught: Int { max(1, Int((finish.timeIntervalSince(start) / 60).rounded())) }
-    var billed: Int { ba ? taught : length }
+    var billed: Int { Int(bm) ?? (ba ? taught : length) }
     var noted: Bool { !ln.isEmpty }
 }
+
+/// Where a lesson stands at one moment. If nothing is ever answered, it began and ended as planned.
+enum Stage { case before, ask, waiting, running, overtime, ended }
 
 /// Money that was received (new in the app). How it is divided between the lessons is computed, never stored,
 /// so two devices always agree about it.
@@ -444,6 +466,24 @@ struct Doc: Codable, Equatable {
         var score = [String: Double]()
         for l in lessons where !l.cx && l.date >= from && l.date <= today && here.contains(l.sid) { score[l.sid, default: 0] += 1 / (1 + Double(Day.gap(l.date, today)) / 7) }
         return score.sorted { ($0.value, $1.key) > ($1.value, $0.key) }.prefix(n).map(\.key)
+    }
+    func stage(_ l: Lesson, _ now: Date) -> Stage {
+        if l.cx { return .ended }
+        if now < l.start { return .before }
+        if now < l.finish { return !l.ts.isEmpty || !l.te.isEmpty ? .running : l.wt ? .waiting : .ask }
+        // For an hour after the time it may still be going on, unless he said otherwise or the next one has come
+        guard l.te.isEmpty, !(l.wt && l.ts.isEmpty), l.bm.isEmpty, now < l.finish.addingTimeInterval(3600),
+              !lessons.contains(where: { $0.id != l.id && !$0.cx && $0.date == l.date && $0.start > l.start && $0.start <= now }) else { return .ended }
+        return .overtime
+    }
+    /// The one lesson that matters now: what is going on, and otherwise the nearest ahead
+    func focus(_ now: Date) -> Lesson? {
+        let a = lessons.filter { !$0.cx && $0.finish.addingTimeInterval(3600) > now }.sorted { ($0.start, $0.id) < ($1.start, $1.id) }
+        return a.last { let s = stage($0, now); return s != .before && s != .ended } ?? a.first { $0.start > now }
+    }
+    /// Who comes after it on the same day, within two hours of its end
+    func after(_ l: Lesson) -> Lesson? {
+        lessons.filter { $0.id != l.id && !$0.cx && $0.date == l.date && $0.start > l.start && $0.start < l.finish.addingTimeInterval(7200) }.min { ($0.start, $0.id) < ($1.start, $1.id) }
     }
     /// The later lessons of the same fixed hour: same student, weekday and times
     func followers(_ l: Lesson, now: Date) -> [Lesson] {

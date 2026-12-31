@@ -26,9 +26,9 @@ struct ShotsView: View {
         for (h, n) in [(6.5, "morning"), (12, "day"), (17.5, "evening"), (17.0, "evening2"), (18.25, "evening3"), (19.5, "night2"), (7.9, "morning2"), (22, "night")] { store.demo(sample(day), now: Day.date(day, Day.clock(Int(h * 60)))); let ui = UI(); await shot("\(out)/sky-\(n).png", CGSize(width: 393, height: 520), RootView(ui: ui)) }
         UserDefaults.standard.set("0", forKey: "savedMark"); await shot("\(out)/set-backup-ok.png", phone, SettingsView().environment(\.layoutDirection, .rightToLeft).environment(\.locale, Locale(identifier: "he_IL")).preferredColorScheme(.dark))
         for (j, n) in [(Store.Job.working, "working"), (.done, "done")] { store.demo(j); await shot("\(out)/gear-\(n).png", CGSize(width: 393, height: 200), RootView(ui: UI())) }; store.demo(.idle)
-        store.demo(sample(day), now: Day.date(day, "16:23")); await shot("\(out)/running.png", phone, RootView(ui: UI()))
+        store.demo(sample(day), now: Day.date(day, "16:23")); await shot("\(out)/ask.png", phone, RootView(ui: UI())); if let i = store.doc.lessons.firstIndex(where: { $0.id == "a0" }) { var d = store.doc; d.lessons[i].ts = "16:05"; store.demo(d, now: Day.date(day, "16:23")); await shot("\(out)/running.png", phone, RootView(ui: UI())); store.demo(d, now: Day.date(day, "17:17")); await shot("\(out)/overtime.png", phone, RootView(ui: UI())) }
         for (t, n) in [("14:40", "ring80"), ("15:20", "ring40"), ("15:52", "ring8")] { store.demo(sample(day), now: Day.date(day, t)); await shot("\(out)/\(n).png", CGSize(width: 393, height: 420), RootView(ui: UI())) }
-        do { var d = sample(day); if let i = d.lessons.firstIndex(where: { $0.id == "a0" }) { d.lessons[i].ln = ""; d.lessons[i].te = "17:20"; d.lessons[i].ba = true }; store.demo(d, now: Day.date(day, "17:22")); await shot("\(out)/after.png", CGSize(width: 393, height: 1250), RootView(ui: UI())) }
+        do { var d = sample(day); if let i = d.lessons.firstIndex(where: { $0.id == "a0" }) { d.lessons[i].ln = ""; d.lessons[i].te = "17:20" }; store.demo(d, now: Day.date(day, "17:22")); await shot("\(out)/after.png", CGSize(width: 393, height: 1250), RootView(ui: UI())) }
         await shot("\(out)/week.png", CGSize(width: 393, height: 900), VStack { WeekCard(open: 0); WeekCard(open: 2, shown: true) }.environmentObject(UI()).padding(16).frame(maxHeight: .infinity, alignment: .top).background(Ink.bg).foregroundStyle(Ink.text).environment(\.layoutDirection, .rightToLeft).environment(\.locale, Locale(identifier: "he_IL")))
         do { var d = sample(day); d.exams.append(Exam(id: "x2", sid: "s1", date: day, time: "18:00", subject: "מתמטיקה")); d.exams.append(Exam(id: "x3", sid: "s0", date: Day.add(day, -1), subject: "פיזיקה")); store.demo(d, now: Day.date(day, "14:40")); await shot("\(out)/luck.png", CGSize(width: 393, height: 760), RootView(ui: UI())); await sheet("exam", .exam("s0")); store.say("נמחק", Store.Act(title: "ביטול") {}); await shot("\(out)/undo.png", CGSize(width: 393, height: 500), RootView(ui: UI())) }
         store.demo(Doc(), now: Day.date(day, "12:00")); for t in Tab.allCases { let ui = UI(); ui.tab = t; await shot("\(out)/empty-\(t.rawValue).png", phone, RootView(ui: ui)) }
@@ -36,10 +36,13 @@ struct ShotsView: View {
         await shot("\(out)/paid.png", phone, Celebration(text: "שולם!", sub: "דניאל · ₪130").environment(\.layoutDirection, .rightToLeft).preferredColorScheme(.dark))
         let t0 = Date()
         let g = Glance(items: [.init(id: "1", name: "דניאל", start: t0.addingTimeInterval(1500), end: t0.addingTimeInterval(5100), zoom: false, color: 0x8E24AA), .init(id: "2", name: "נועה", start: t0.addingTimeInterval(6000), end: t0.addingTimeInterval(9600), zoom: true, color: 0x039BE5)], unpaid: 2)
+        func card<B: View>(_ p: LivePhase, _ off: Double, _ zoom: Bool, @ViewBuilder _ b: () -> B) -> some View {
+            LiveCard(name: "דניאל", start: t0.addingTimeInterval(off), end: t0.addingTimeInterval(off + 3600), color: Tint.bright(zoom ? 0x039BE5 : 0x8E24AA), zoom: zoom, phase: p, next: p == .running ? "מאיה ב־18:30" : nil, buttons: b)
+                .frame(width: 361).background(p == .soon ? Tint.deep(zoom ? 0x039BE5 : 0x8E24AA) : Color(rgb: 0x110B52), in: RoundedRectangle(cornerRadius: 24))
+        }
         let faces = VStack(spacing: 16) {
-            LiveCard(name: "דניאל", place: "בבית", start: t0.addingTimeInterval(1500), end: t0.addingTimeInterval(5100), color: Tint.bright(0x8E24AA), zoom: false, phase: .soon) { EmptyView() }.frame(width: 361).background(Tint.deep(0x8E24AA), in: RoundedRectangle(cornerRadius: 24))
-            LiveCard(name: "נועה", place: "זום", start: t0.addingTimeInterval(1500), end: t0.addingTimeInterval(5100), color: Tint.bright(0x039BE5), zoom: true, phase: .soon) { EmptyView() }.frame(width: 361).background(Tint.deep(0x039BE5), in: RoundedRectangle(cornerRadius: 24))
-            LiveCard(name: "דניאל", place: "בבית", start: t0.addingTimeInterval(-1300), end: t0.addingTimeInterval(2300), color: Color(rgb: 0x1FDCC4), zoom: false, phase: .running) { He("עוד 15 דק׳").font(.he(15, .bold)).foregroundStyle(.black).frame(maxWidth: .infinity, minHeight: 36).background(Color(rgb: 0x3DBB7E), in: Capsule()) }.frame(width: 361).background(Color(rgb: 0x110B52), in: RoundedRectangle(cornerRadius: 24))
+            card(.soon, 1500, false) { EmptyView() }; card(.ask, -5, false) { He("התחל עכשיו · עוד לא · התחיל בזמן") }
+            card(.running, -1300, true) { He("סיים שיעור") }; card(.overtime, -4200, true) { He("לשעה וחצי · לשעתיים · סיימנו בזמן") }
             HStack { ForEach([25.0, 27, 58], id: \.self) { LiveStopwatch(start: t0.addingTimeInterval(-1300), end: t0.addingTimeInterval(2300), phase: .running, size: $0, time: false) } }.padding(8).background(.black, in: Capsule())
         }.padding(16).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(rgb: 0x3A4A66)).environment(\.layoutDirection, .rightToLeft).environment(\.locale, Locale(identifier: "he_IL")).preferredColorScheme(.dark)
         func at(_ h: String) -> Date { Day.date(Day.today(), h) }
@@ -53,7 +56,6 @@ struct ShotsView: View {
         let three = VStack(spacing: 14) { HStack(spacing: 14) { next("21:03", false); next("21:30", false) }; next("21:03", true); next("21:30", true); HStack(spacing: 14) { next("18:10", false); next("06:00", false) } }
         let two = VStack(spacing: 14) {
             plain(WeekFace(g: .sampleWeek, now: t0)); plain(DayFace(g: w, now: at("17:05"), big: false)); plain(DayFace(g: w, now: at("17:05"), big: true), 354)
-            HStack(spacing: 20) { LockFace(g: w, now: at("17:05"), round: false).frame(width: 158, height: 72); LockFace(g: w, now: at("17:05"), round: true).frame(width: 72, height: 72) }.foregroundStyle(.white).padding(12).background(Color(rgb: 0x24406B))
         }
         await shot("\(out)/widgets-next.png", CGSize(width: 393, height: 900), one.environment(\.layoutDirection, .rightToLeft))
         await shot("\(out)/widgets-states.png", CGSize(width: 393, height: 760), three.environment(\.layoutDirection, .rightToLeft))
