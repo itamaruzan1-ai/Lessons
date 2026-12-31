@@ -50,7 +50,7 @@ struct StudentsView: View {
                         VStack(alignment: .leading, spacing: 1) {
                             HStack(alignment: .firstTextBaseline, spacing: 6) { He(s.name).font(.he(18, .bold)); if !s.grade.isEmpty { He(s.grade).font(.he(13)).foregroundStyle(Ink.mute) } }.lineLimit(1)
                             He(when ?? "אין שיעור קרוב").font(.he(14)).foregroundStyle(Ink.mute).lineLimit(1)
-                            if let exam { He("🍀 \(exam.title), \(Day.near(exam.date, now: store.now)) \(Day.short(exam.date))").font(.he(14, .medium)).foregroundStyle(Ink.green).lineLimit(1) }
+                            if let exam { He("🏆 \(exam.title), \(Day.near(exam.date, now: store.now)) \(Day.short(exam.date))").font(.he(14, .medium)).foregroundStyle(Ink.green).lineLimit(1) }
                             if free { He("לא הוגדר מחיר").font(.he(14, .medium)).foregroundStyle(Ink.orange) }
                         }
                         Spacer(minLength: 0)

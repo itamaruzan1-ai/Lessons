@@ -9,7 +9,7 @@ struct LuckArt: View {
     }
 }
 
-/// A clover that lands and sways, with stars around it. When the wish is sent it flies off and the stars burst.
+/// A cup that lands and sways, with stars around it. When the wish is sent it flies off and the stars burst.
 struct LuckScene: View {
     let sent: Bool
     @State private var landed = false
@@ -21,7 +21,7 @@ struct LuckScene: View {
         ZStack {
             LuckArt(name: "exam-paper", spare: "", size: 92).offset(y: landed ? 6 : 40).opacity(landed ? 1 : 0)
             ForEach(0..<stars.count, id: \.self) { i in star(i) }
-            LuckArt(name: "exam-clover", spare: "🍀", size: 78)
+            LuckArt(name: "exam-cup", spare: "🏆", size: 78)
                 .rotationEffect(.degrees(landed ? (sway ? 7 : -7) : -160))
                 .scaleEffect(sent ? 1.5 : landed ? 1 : 0.2)
                 .offset(y: sent ? -120 : 0).opacity(sent ? 0 : landed ? 1 : 0)
@@ -88,7 +88,7 @@ struct LuckCard: View {
     }
     /// Asked once, and kept with the student
     private func know(_ s: Student, _ who: String, _ phone: String) { var x = s; x.pg = who; store.put(x); wish(x, phone) }
-    /// The clover flies first, and only then WhatsApp opens
+    /// The cup flies first, and only then WhatsApp opens
     private func wish(_ s: Student, _ phone: String) {
         let url = Phone.whatsapp(phone, text: e.wish(s, now: store.now))
         Buzz.shared.play(.placed)
@@ -119,7 +119,7 @@ struct ExamList: View {
                 Rectangle().fill(Ink.line).frame(height: 1)
                 Button { ui.sheet = .editExam(e.id) } label: {
                     HStack(spacing: 11) {
-                        LuckArt(name: "exam-clover", spare: "🍀", size: 30)
+                        LuckArt(name: "exam-cup", spare: "🏆", size: 30)
                         VStack(alignment: .leading, spacing: 0) { He(e.title).font(.he(16, .bold)).foregroundStyle(Ink.text); He(Day.full(e.date) + (e.time.isEmpty ? "" : " בשעה \(e.time)")).font(.he(14)).foregroundStyle(Ink.mute) }
                         Spacer(minLength: 4)
                         He(left(e)).font(.he(14, .bold)).foregroundStyle(Ink.green)
