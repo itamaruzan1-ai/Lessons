@@ -171,7 +171,7 @@ struct OnlineRow: View {
                 HStack(spacing: 9) {
                     Button { deliver(s) } label: { small { Image("whatsapp").renderingMode(.template).resizable().scaledToFit().frame(width: 18, height: 18); He("שלח קישור") } }.buttonStyle(PressStyle())
                     Button { UIPasteboard.general.string = l.ml; store.say("הקישור הועתק"); Buzz.shared.play(.placed) } label: { small { Image(systemName: "doc.on.doc"); He("העתק") } }.buttonStyle(PressStyle(quiet: true))
-                    Button { again = true } label: { small { if meet.busy == l.id { ProgressView() } else { Image(systemName: "arrow.triangle.2.circlepath"); He("קישור חדש") } } }.buttonStyle(PressStyle()).disabled(meet.busy != nil)
+                    Button { again = true } label: { small { if meet.busy == l.id { ProgressView() } else { Image(systemName: "arrow.triangle.2.circlepath"); He("החלף") } } }.buttonStyle(PressStyle()).disabled(meet.busy != nil)
                 }
             }
         }

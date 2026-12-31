@@ -197,7 +197,7 @@ struct StudentEditor: View {
                 Card { VStack(spacing: 12) {
                     head("תעריף לשעה")
                     HStack(spacing: 10) { Field(title: "בבית", text: $s.ph, keys: .decimalPad); Field(title: "אונליין", text: $s.pz, keys: .decimalPad) }
-                    if (s.ph.isEmpty && s.pz.isEmpty), let u = usual { Button { withAnimation(.snappy) { s.ph = u.0; s.pz = u.1 } } label: { He("כמו אצל רוב התלמידים: ₪\(u.0) בבית, ₪\(u.1) זום").font(.he(15, .bold)).foregroundStyle(Ink.accent).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading) }.buttonStyle(PressStyle()) }
+                    if (s.ph.isEmpty && s.pz.isEmpty), let u = usual { Button { withAnimation(.snappy) { s.ph = u.0; s.pz = u.1 } } label: { He("כמו אצל רוב התלמידים: ₪\(u.0) בבית, ₪\(u.1) אונליין").font(.he(15, .bold)).foregroundStyle(Ink.accent).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading) }.buttonStyle(PressStyle()) }
                     Label2("מיקום רגיל"); Choice(value: $s.dm, options: [("home", "בבית"), ("zoom", "אונליין")], art: ["home": "HomeS", "zoom": "ZoomS"])
                     if !s.zl.isEmpty { Field(title: "קישור זום קיים", text: $s.zl, keys: .URL, ltr: true) }
                 } }
