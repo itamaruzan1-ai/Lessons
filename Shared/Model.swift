@@ -367,6 +367,13 @@ struct Doc: Codable, Equatable {
         guard let top = g.max(by: { ($0.value.count, $0.value.map(\.date).max() ?? "") < ($1.value.count, $1.value.map(\.date).max() ?? "") }), top.value.count >= 2 else { return nil }
         return (top.key / 1440, top.key % 1440)
     }
+    /// Who he is most likely to book now: a lesson counts more the closer it is, so both steady and recent students rise
+    func likely(today: String, max n: Int = 4) -> [String] {
+        let from = Day.add(today, -60), here = Set(students.filter { !$0.ar }.map(\.id))
+        var score = [String: Double]()
+        for l in lessons where !l.cx && l.date >= from && l.date <= today && here.contains(l.sid) { score[l.sid, default: 0] += 1 / (1 + Double(Day.gap(l.date, today)) / 7) }
+        return score.sorted { ($0.value, $1.key) > ($1.value, $0.key) }.prefix(n).map(\.key)
+    }
     enum Why: Equatable { case habit, free }
     /// A time worth offering, or nil when there is no honest answer
     func suggest(_ day: String, sid: String, length: Int, now: Date, except id: String = "") -> (time: Int, why: Why)? {

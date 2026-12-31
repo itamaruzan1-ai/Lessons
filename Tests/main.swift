@@ -115,6 +115,10 @@ check(hab.suggest("2026-12-30", sid: "", length: 60, now: sun) == nil, "every we
 hab.set["w2"] = "off"; check(hab.window("2026-12-29", today: "2026-12-27") == .off, "a day off wins over what was learned")
 hab.set["w2"] = "09:00-12:00"; check(hab.suggest("2026-12-29", sid: "", length: 60, now: sun)!.time == 540, "fixed hours win too")
 check(Doc.valid("w1", "16:00-20:00") && !Doc.valid("w1", "20:00-16:00") && Doc.valid("w1", ""), "hours are checked")
+var top = Doc(); top.students = ["a", "b", "c", "d"].map { Student(id: $0, name: $0) }; top.students[3].ar = true
+func held(_ s: String, _ ago: Int) -> Lesson { Lesson(id: "\(s)\(ago)", sid: s, date: Day.add("2026-12-29", -ago), time: "16:00", end: "17:00") }
+top.lessons = [held("a", 40), held("b", 7), held("b", 14), held("b", 21), held("c", 1), held("d", 1), held("d", 2)]
+check(top.likely(today: "2026-12-29") == ["b", "c", "a"], "steady first, then recent, and no archive")
 check(Day.gap("2026-03-26", "2026-03-28") == 2 && Day.add("2026-12-31", 1) == "2027-01-01", "days across clock change and year")
 check(Day.sunday(of: "2026-12-29") == "2026-12-27", "week starts on Sunday")
 check(Day.range("16:00", "17:00").contains("16:00–17:00"), "time range")

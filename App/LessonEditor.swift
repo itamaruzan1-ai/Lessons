@@ -121,16 +121,28 @@ struct LessonEditor: View {
             if !searching && store.active.count <= 12 && store.active.count > 6 { small("magnifyingglass", "חיפוש") { searching = true } }
             Button { addStudent = true } label: { HStack(spacing: 5) { Image(systemName: "plus").font(.system(size: 13, weight: .bold)); He("חדש") }.font(.he(15, .bold)).padding(.horizontal, 14).frame(minHeight: 40).modifier(TealPill(radius: 20)).frame(minHeight: 44) }.buttonStyle(PressStyle()).accessibilityLabel("תלמיד חדש")
         }
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 74 * max(1, Face.scale)), spacing: 8)], spacing: 8) {
-            ForEach(a) { x in
-                Button { choose(x) } label: {
-                    VStack(spacing: 5) { Avatar(id: x.id, size: 46); He(x.name).font(.he(15, x.id == l.sid ? .bold : .medium)).foregroundStyle(Ink.text).lineLimit(1).minimumScaleFactor(0.7) }
-                        .padding(.vertical, 8).padding(.horizontal, 3).frame(maxWidth: .infinity).panel(x.id == l.sid ? Ink.green : nil, radius: 17)
-                        .overlay(alignment: .topTrailing) { if x.id == l.sid { Image(systemName: "checkmark.circle.fill").foregroundStyle(Ink.green).padding(6) } }
-                }.buttonStyle(PressStyle()).accessibilityAddTraits(x.id == l.sid ? .isSelected : [])
-            }
-        }
+        let top = find.isEmpty && byName.count > 5 ? store.doc.likely(today: store.today).compactMap { id in byName.first { $0.id == id } } : []
+        if !top.isEmpty { Label2("קבועים ואחרונים"); grid(top, hour: true); Label2("כל התלמידים").padding(.top, 4) }
+        grid(a, hour: false)
         if a.isEmpty && !find.isEmpty { He("אין תלמיד בשם הזה. ״חדש״ יוסיף אותו").font(.he(15)).foregroundStyle(Ink.mute) }
+    }
+    /// The usual students also show their usual hour
+    private func grid(_ a: [Student], hour: Bool) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 74 * max(1, Face.scale)), spacing: 8)], spacing: 8) { ForEach(a) { x in tile(x, hour) } }
+    }
+    private func tile(_ x: Student, _ hour: Bool) -> some View {
+        let on = x.id == l.sid, h = hour ? store.doc.habit(x.id, today: store.today) : nil
+        return Button { choose(x) } label: {
+            VStack(spacing: 5) {
+                Avatar(id: x.id, size: 46)
+                VStack(spacing: 0) {
+                    He(x.name).font(.he(15, on ? .bold : .medium)).foregroundStyle(Ink.text).lineLimit(1).minimumScaleFactor(0.7)
+                    if hour { He(h.map { "\(Day.letters[$0.weekday]) \(Day.clock($0.time))" } ?? " ").font(.he(12)).foregroundStyle(Ink.mute).lineLimit(1).minimumScaleFactor(0.8) }
+                }
+            }
+            .padding(.vertical, 8).padding(.horizontal, 3).frame(maxWidth: .infinity).panel(on ? Ink.green : nil, radius: 17)
+            .overlay(alignment: .topTrailing) { if on { Image(systemName: "checkmark.circle.fill").foregroundStyle(Ink.green).padding(6) } }
+        }.buttonStyle(PressStyle()).accessibilityAddTraits(on ? .isSelected : [])
     }
     private func small(_ icon: String, _ label: String, _ go: @escaping () -> Void) -> some View {
         Button(action: go) { Image(systemName: icon).font(.system(size: 16, weight: .semibold)).foregroundStyle(Ink.text).frame(width: 44, height: 44).background(Ink.card2, in: Circle()) }.buttonStyle(PressStyle()).accessibilityLabel(label)
