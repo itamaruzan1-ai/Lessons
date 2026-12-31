@@ -101,15 +101,13 @@ struct RootView: View {
     private var edge: Date? {
         store.doc.lessons.filter { $0.date == store.today && !$0.cx }.flatMap { [$0.start, $0.finish] }.filter { $0 > store.now }.min()
     }
-    /// Turns the page over exactly on time, and lets it be felt when the card that changes is in view
+    /// Turns the page over exactly on time
     private func wait(for e: Date?) async {
         guard let e, !Store.demo else { return }
         try? await Task.sleep(nanoseconds: UInt64(max(0, e.timeIntervalSinceNow) * 1_000_000_000))
         // After a sleep in the background it is no longer the moment
         guard !Task.isCancelled, abs(e.timeIntervalSinceNow) < 2 else { return }
-        let begins = store.doc.lessons.contains { $0.date == store.today && !$0.cx && abs($0.start.timeIntervalSince(e)) < 1 }
         withAnimation(.snappy) { store.now = max(Date(), e) }
-        if ui.tab == .home && ui.sheet == nil { Buzz.shared.play(begins ? .started : .ended) }
     }
 
     private func page(_ wide: Bool) -> some View {

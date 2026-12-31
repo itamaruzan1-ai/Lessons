@@ -73,7 +73,12 @@ final class Delegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterD
         await Store.shared.settle()
     }
 
-    func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification) async -> UNNotificationPresentationOptions { [.banner, .sound, .list] }
+    func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification) async -> UNNotificationPresentationOptions {
+        // With the app open the half hour has a feel of its own, instead of the one of every notification
+        guard n.request.identifier.hasPrefix("ls-h-") else { return [.banner, .sound, .list] }
+        await MainActor.run { Buzz.shared.play(.soon) }
+        return [.banner, .list]
+    }
 
     func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse) async {
         guard let id = r.notification.request.content.userInfo["lesson"] as? String else { return }

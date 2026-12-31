@@ -23,7 +23,7 @@ actor Reminders {
     }
     func ask() async -> Bool { (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false }
 
-    private struct Plan { var id: String, at: Date, title: String, body: String, category = "", lesson = "" }
+    private struct Plan { var id: String, at: Date, title: String, body: String, category = "", lesson = "", quiet = false }
 
     private func plans(_ doc: Doc, _ now: Date, askPaid: Bool) -> [Plan] {
         var out: [Plan] = []
@@ -41,6 +41,11 @@ actor Reminders {
                 out.append(Plan(id: "ls-b-" + l.id, at: l.start.addingTimeInterval(-Double(doc.before) * 60),
                                 title: "⏰ \(name) בעוד \(Day.span(doc.before))", body: "\(Day.near(l.date, now: l.start.addingTimeInterval(-Double(doc.before) * 60))) \(l.hours) · \(l.place)",
                                 category: l.isZoom && !(s?.zl ?? "").isEmpty ? "beforeZoom" : "before", lesson: l.id))
+            }
+            // Half an hour before: only a vibration. When this is also the time of the usual reminder, one is enough.
+            if doc.before != 30 && UserDefaults.standard.object(forKey: "halfHour") as? Bool ?? true {
+                out.append(Plan(id: "ls-h-" + l.id, at: l.start.addingTimeInterval(-1800), title: "\(name) בעוד חצי שעה", body: "\(l.hours) · \(l.place)",
+                                category: l.isZoom && !(s?.zl ?? "").isEmpty ? "beforeZoom" : "before", lesson: l.id, quiet: true))
             }
             if askPaid && missing(l) {
                 let c = doc.due(l, book), extra = l.taught - l.length
@@ -83,7 +88,7 @@ actor Reminders {
         for p in plan {
             guard mine == turn else { return }
             let c = UNMutableNotificationContent()
-            c.title = "\u{200F}" + p.title; c.body = "\u{200F}" + p.body; c.sound = .default
+            c.title = "\u{200F}" + p.title; c.body = "\u{200F}" + p.body; c.sound = p.quiet ? UNNotificationSound(named: UNNotificationSoundName("quiet.wav")) : .default
             c.categoryIdentifier = p.category
             c.userInfo = ["lesson": p.lesson]
             let when = Day.cal.dateComponents([.year, .month, .day, .hour, .minute], from: p.at)

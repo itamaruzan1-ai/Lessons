@@ -255,7 +255,7 @@ final class Store: ObservableObject {
             l.te = Day.time(to); l.ba = true
         }
         record(moved.map { [$0] } ?? [], lessons: [l])
-        switch m { case .started: Buzz.shared.play(.started); case .ended: Buzz.shared.play(.ended); case .more: Buzz.shared.play(.notch) }
+        if case .more = m { Buzz.shared.play(.notch) }
     }
 
     /// With `money` false the payments that were only for this lesson go too. Otherwise the money waits for the next lesson.

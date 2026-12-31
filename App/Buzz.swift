@@ -3,20 +3,19 @@ import SwiftUI
 import UIKit
 
 /// What the hand feels. Every meaning has one pattern of its own, and always the same one. What happens often is short and light,
-/// and only a lesson that begins or ends and money that came in get something richer. Always together with what is seen.
+/// and only a lesson that is near and money that came in get something richer. Always together with what is seen.
 @MainActor
 final class Buzz {
     static let shared = Buzz()
 
     enum Pattern: CaseIterable {
-        case tick, placed, started, ended, notch, removed, paid, error
+        case tick, placed, soon, notch, removed, paid, error
 
         var name: String {
             switch self {
             case .tick: "כפתור או בחירה"
             case .placed: "הוספה ושמירה"
-            case .started: "התחלה"
-            case .ended: "סיום"
+            case .soon: "חצי שעה לפני שיעור"
             case .notch: "שינוי אורך"
             case .removed: "מחיקה וביטול"
             case .paid: "תשלום התקבל"
@@ -26,7 +25,7 @@ final class Buzz {
         var group: Group {
             switch self {
             case .tick, .placed: .touch
-            case .started, .ended, .notch, .removed: .lessons
+            case .soon, .notch, .removed: .lessons
             case .paid: .money
             case .error: .trouble
             }
@@ -36,8 +35,7 @@ final class Buzz {
             switch self {
             case .tick, .notch: 0.04
             case .placed: 0.12
-            case .started: 0.45
-            case .ended: 0.45
+            case .soon: 1.05
             case .removed: 0.2
             case .paid: 0.25
             case .error: 0.28
@@ -60,7 +58,7 @@ final class Buzz {
         var about: String {
             switch self {
             case .touch: "כפתורים, בחירת תאריך ושעה, הוספה ושמירה"
-            case .lessons: "התחלה, סיום, שינוי אורך ומחיקה"
+            case .lessons: "חצי שעה לפני שיעור, שינוי אורך ומחיקה"
             case .money: "כשנרשם תשלום"
             case .trouble: "כשמשהו חסר או נכשל"
             }
@@ -135,11 +133,10 @@ final class Buzz {
         switch p {
         case .tick: events = [tap(0, 0.4, 0.7)]
         case .placed: events = [tap(0, 0.4, 0.7), tap(0.07, 0.65, 0.3)]                 // put down, and it settles
-        case .started:
-            events = [hum(0, 0.3, 0.55, 0.25), tap(0.32, 0.85, 0.6)]
-            let points = [CHHapticParameterCurve.ControlPoint(relativeTime: 0, value: 0.15), CHHapticParameterCurve.ControlPoint(relativeTime: 0.3, value: 1)]
+        case .soon:                                                                     // two knocks on the door, and a swell
+            events = [tap(0, 0.7, 0.3), tap(0.15, 0.7, 0.3), hum(0.5, 0.5, 0.6, 0.2)]
+            let points = [CHHapticParameterCurve.ControlPoint(relativeTime: 0, value: 1), CHHapticParameterCurve.ControlPoint(relativeTime: 0.45, value: 1), CHHapticParameterCurve.ControlPoint(relativeTime: 0.5, value: 0.2), CHHapticParameterCurve.ControlPoint(relativeTime: 0.98, value: 1)]
             curves = [CHHapticParameterCurve(parameterID: .hapticIntensityControl, controlPoints: points, relativeTime: 0)]
-        case .ended: events = [tap(0, 0.45, 0.4), tap(0.16, 0.65, 0.45), tap(0.34, 0.9, 0.5)]
         case .notch: events = [tap(0, 0.3, 1)]
         case .removed: events = [tap(0, 0.6, 0.05), hum(0.01, 0.12, 0.35, 0.05)]
         case .paid: events = [tap(0, 0.5, 0.5), tap(0.12, 0.9, 0.65)]
