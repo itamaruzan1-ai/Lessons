@@ -56,12 +56,13 @@ struct LessonEditor: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
+                if !isNew { live }
                 who
                 when
                 if let c = store.clash(l), !l.cx, !l.sid.isEmpty { clash(c) }
                 VStack(spacing: 8) { Label2("מיקום"); Choice(value: $l.mode, options: [("home", "בבית"), ("zoom", "זום")], art: ["home": "HomeS", "zoom": "ZoomS"]) }
                 if !l.sid.isEmpty { price }
-                if isNew { again } else { live; pay; notes }
+                if isNew { again } else { pay; notes }
                 if !isNew { Button("מחיקת השיעור", role: .destructive) { askDelete = true }.font(.he(16, .medium)).foregroundStyle(Ink.red).frame(minHeight: 44).buttonStyle(PressStyle()).padding(.top, 14) }
             }.padding(.horizontal, 20).padding(.bottom, 16)
                 .animation(.snappy(duration: 0.28), value: l).animation(.snappy(duration: 0.28), value: pickStudent).animation(.snappy(duration: 0.28), value: fixed)
