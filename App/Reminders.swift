@@ -7,12 +7,9 @@ actor Reminders {
     private let center = UNUserNotificationCenter.current()
     private var turn = 0
 
-    static let methods = ["pay.bit": "ביט", "pay.cash": "מזומן", "pay.box": "פייבוקס"]
     static let moves: [String: Store.Move] = ["start": .started, "ontime": .onTime, "notyet": .notYet, "m90": .extend(90), "m120": .extend(120), "planned": .asPlanned, "end": .ended]
-    static let charges = ["bill.60": 60, "bill.90": 90, "bill.120": 120]
 
     static func register() {
-        func pay(_ id: String) -> UNNotificationAction { UNNotificationAction(identifier: id, title: "שולם ב" + methods[id]!) }
         let open = UNNotificationAction(identifier: "zoom", title: "פתח זום", options: [.foreground])
         func act(_ id: String, _ t: String) -> UNNotificationAction { UNNotificationAction(identifier: id, title: t) }
         let done = act("planned", "סיימנו בזמן")
@@ -21,12 +18,10 @@ actor Reminders {
             UNNotificationCategory(identifier: "before", actions: [msg], intentIdentifiers: []),
             UNNotificationCategory(identifier: "beforeZoom", actions: [open, msg], intentIdentifiers: []),
             UNNotificationCategory(identifier: "exam", actions: [UNNotificationAction(identifier: "luck", title: "לאחל בהצלחה 🍀", options: [.foreground])], intentIdentifiers: []),
-            UNNotificationCategory(identifier: "after", actions: [pay("pay.bit"), pay("pay.cash"), pay("pay.box")], intentIdentifiers: []),
-            UNNotificationCategory(identifier: "start", actions: [act("start", "התחל עכשיו"), act("notyet", "עוד לא"), act("ontime", "התחיל בזמן המתוכנן")], intentIdentifiers: []),
+            UNNotificationCategory(identifier: "start", actions: [act("start", "התחל עכשיו"), act("ontime", "התחלנו בזמן"), act("notyet", "עוד לא")], intentIdentifiers: []),
             UNNotificationCategory(identifier: "go60", actions: [act("m90", "ממשיכים לשעה וחצי"), act("m120", "ממשיכים לשעתיים"), done], intentIdentifiers: []),
             UNNotificationCategory(identifier: "go90", actions: [act("m120", "ממשיכים לשעתיים"), done], intentIdentifiers: []),
-            UNNotificationCategory(identifier: "go120", actions: [done], intentIdentifiers: []),
-            UNNotificationCategory(identifier: "bill", actions: [act("bill.60", "לחייב שעה"), act("bill.90", "לחייב שעה וחצי"), act("bill.120", "לחייב שעתיים")], intentIdentifiers: [])
+            UNNotificationCategory(identifier: "go120", actions: [done], intentIdentifiers: [])
         ])
     }
     func ask() async -> Bool { (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false }
@@ -55,7 +50,7 @@ actor Reminders {
             // Ten minutes past the time, unless the next one is already in
             let ask = l.finish.addingTimeInterval(600)
             if askEnd && l.te.isEmpty && l.bm.isEmpty && !(l.wt && l.ts.isEmpty) && !lessons.contains(where: { $0.id != l.id && $0.start > l.start && $0.start < ask }) {
-                out.append(Plan(id: "ls-a-" + l.id, at: ask, title: "ממשיכים עם \(name)?", body: "עברו עשר דקות מהשעה שנקבעה. לחיצה ארוכה לבחירה",
+                out.append(Plan(id: "ls-a-" + l.id, at: ask, title: "ממשיכים עם \(name)?", body: (doc.warning(l).map { $0 + ". " } ?? "עברו עשר דקות מסיום השיעור. ") + "לחיצה ארוכה לבחירה",
                                 category: l.longer.contains(90) ? "go60" : l.longer.contains(120) ? "go90" : "go120", lesson: l.id))
             }
         }
@@ -84,15 +79,9 @@ actor Reminders {
         c.title = "\u{200F}" + title; c.body = "\u{200F}" + body; c.sound = .default; c.categoryIdentifier = category; c.userInfo = ["lesson": lesson]
         try? await center.add(UNNotificationRequest(identifier: id, content: c, trigger: nil))
     }
-    /// The lesson ended from the lock screen. What really happened, and the charge that fits it.
-    func bill(_ l: Lesson, _ doc: Doc) async {
-        var x = l; x.bm = String(l.proposed)
-        let sum = doc.cost(x)
-        await now("ls-c-" + l.id, "השיעור עם \(doc.student(l.sid)?.name ?? "תלמיד") נמשך \(Day.span(l.taught))", "הצעה לחיוב: \(Day.long(l.proposed))\(sum > 0 ? ", " + Money.shekel(sum) : ""). לחיצה ארוכה לאישור", "bill", l.id)
-    }
-    func payment(_ l: Lesson, _ doc: Doc) async {
-        center.removeDeliveredNotifications(withIdentifiers: ["ls-c-" + l.id])
-        await now("ls-p-" + l.id, "החיוב אושר: \(Day.long(l.billed))", "\(doc.student(l.sid)?.name ?? "תלמיד") שילם \(Money.shekel(doc.due(l, doc.book(Date()))))? לחיצה ארוכה לרישום", "after", l.id)
+    /// The lesson ended from the lock screen. A tap opens its summary, and there is not a word about money here.
+    func ended(_ l: Lesson, _ doc: Doc) async {
+        await now("ls-c-" + l.id, "השיעור עם \(doc.student(l.sid)?.name ?? "תלמיד") הסתיים", "נמשך \(Day.span(l.taught)). לחיצה פותחת את הסיכום", "", l.id)
     }
 
     func update(_ doc: Doc) async {
@@ -105,9 +94,8 @@ actor Reminders {
         let waiting = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix("ls-") && !ids.contains($0) }
         guard mine == turn else { return }
         center.removePendingNotificationRequests(withIdentifiers: waiting)
-        let book = doc.book(now)
         let settled = doc.lessons.filter { $0.cx || !$0.te.isEmpty || !$0.ex.isEmpty }.map { "ls-a-" + $0.id } + doc.lessons.filter { $0.cx || !$0.ts.isEmpty || $0.wt }.map { "ls-s-" + $0.id }
-            + doc.lessons.filter { $0.cx || !$0.bm.isEmpty }.map { "ls-c-" + $0.id } + doc.lessons.filter { $0.cx || doc.covered($0, book) }.map { "ls-p-" + $0.id } + doc.del.keys.map { "ls-a-" + $0 } + doc.exams.filter(\.wished).map { "ls-x-" + $0.id }
+            + doc.lessons.filter { $0.cx || !$0.bm.isEmpty }.map { "ls-c-" + $0.id } + doc.del.keys.map { "ls-a-" + $0 } + doc.exams.filter(\.wished).map { "ls-x-" + $0.id }
         center.removeDeliveredNotifications(withIdentifiers: settled)
         for p in plan {
             guard mine == turn else { return }

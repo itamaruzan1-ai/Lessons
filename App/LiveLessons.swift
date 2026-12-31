@@ -28,11 +28,11 @@ enum LiveLessons {
 
     private static func attributes(_ l: Lesson, _ doc: Doc) -> LessonAttributes {
         let s = doc.student(l.sid)
-        return LessonAttributes(lesson: l.id, name: s?.name ?? "תלמיד", place: l.isZoom ? "זום" : "בבית", zoom: l.isZoom ? (s?.zl ?? "") : "",
+        return LessonAttributes(lesson: l.id, name: s?.name ?? "תלמיד", place: l.isZoom ? "זום" : "בבית", zoom: l.isZoom ? (s?.zl ?? "") : "", chat: l.isZoom ? "" : Phone.whatsapp(s?.anyPhone ?? "")?.absoluteString ?? "",
                                 color: Store.shared.rgb(l))
     }
     private static func same(_ a: LessonAttributes, _ b: LessonAttributes) -> Bool {
-        a.lesson == b.lesson && a.name == b.name && a.place == b.place && a.zoom == b.zoom && a.color == b.color
+        a.lesson == b.lesson && a.name == b.name && a.place == b.place && a.zoom == b.zoom && a.chat == b.chat && a.color == b.color
     }
 
     private static func run(_ doc: Doc) async {
@@ -42,7 +42,8 @@ enum LiveLessons {
             let p: LivePhase
             switch doc.stage(l, now) { case .before: p = .soon; case .ask: p = .ask; case .waiting: p = .waiting; case .running: p = .running; case .overtime: p = .overtime; case .ended: p = .over }
             let n = doc.after(l)
-            return .init(stage: p.rawValue, start: l.start, end: l.finish, length: l.target, next: n.map { "\(doc.student($0.sid)?.name ?? "תלמיד") ב־\(Day.time($0.start))" })
+            return .init(stage: p.rawValue, start: l.start, end: l.finish, length: l.target, next: n.map { "\(doc.student($0.sid)?.name ?? "תלמיד") ב־\(Day.time($0.start))" },
+                         close: n.map { $0.start.timeIntervalSince(l.finish) <= 900 } ?? false, warn: doc.warning(l), early: l.start.timeIntervalSince(now) <= 900)
         }
         /// When the system itself moves to the next stage
         func stale(_ l: Lesson) -> Date? {

@@ -37,8 +37,8 @@ struct ShotsView: View {
         let t0 = Date()
         let g = Glance(items: [.init(id: "1", name: "דניאל", start: t0.addingTimeInterval(1500), end: t0.addingTimeInterval(5100), zoom: false, color: 0x8E24AA), .init(id: "2", name: "נועה", start: t0.addingTimeInterval(6000), end: t0.addingTimeInterval(9600), zoom: true, color: 0x039BE5)], unpaid: 2)
         func card<B: View>(_ p: LivePhase, _ off: Double, _ zoom: Bool, @ViewBuilder _ b: () -> B) -> some View {
-            LiveCard(name: "דניאל", start: t0.addingTimeInterval(off), end: t0.addingTimeInterval(off + 3600), color: Tint.bright(zoom ? 0x039BE5 : 0x8E24AA), zoom: zoom, phase: p, next: p == .running ? "מאיה ב־18:30" : nil, buttons: b)
-                .frame(width: 361).background(p == .soon ? Tint.deep(zoom ? 0x039BE5 : 0x8E24AA) : Color(rgb: 0x110B52), in: RoundedRectangle(cornerRadius: 24))
+            LiveCard(name: "דניאל", start: t0.addingTimeInterval(off), end: t0.addingTimeInterval(off + 3600), zoom: zoom, phase: p, next: p == .running ? "מאיה ב־18:30" : nil, close: true, warn: "לשעתיים יחפוף למאיה ב־18:30", buttons: b)
+                .frame(width: 361).clipShape(RoundedRectangle(cornerRadius: 24))
         }
         let faces = VStack(spacing: 16) {
             card(.soon, 1500, false) { EmptyView() }; card(.ask, -5, false) { He("התחל עכשיו · עוד לא · התחיל בזמן") }
@@ -49,7 +49,7 @@ struct ShotsView: View {
         func item(_ n: String, _ a: String, _ b: String, _ zoom: Bool) -> Glance.Item { .init(id: n, name: n, start: at(a), end: at(b), zoom: zoom, color: zoom ? 0x039BE5 : 0x8E24AA) }
         let w = Glance(items: [item("דניאל", "15:00", "16:00", false), item("יובל", "17:30", "18:30", true), item("מאיה", "18:45", "19:45", false), item("איתי", "20:00", "21:00", true)], unpaid: 2)
         func next(_ h: String, _ wide: Bool) -> some View {
-            NextFace(g: w, now: at(h), wide: wide).padding(16).frame(width: wide ? 338 : 158, height: 158).environment(\.colorScheme, .dark).background(WidgetSky(now: at(h), wide: wide)).clipShape(RoundedRectangle(cornerRadius: 24))
+            NextFace(g: w, now: at(h), wide: wide).padding(16).frame(width: wide ? 338 : 158, height: 158).environment(\.colorScheme, .dark).background(WidgetSky(now: at(h), wide: wide, clear: Moment(w, at(h)).isClear(at(h)))).clipShape(RoundedRectangle(cornerRadius: 24))
         }
         func plain<V: View>(_ v: V, _ h: CGFloat = 158) -> some View { v.padding(16).frame(width: 338, height: h).environment(\.colorScheme, .dark).background(WidgetNight()).clipShape(RoundedRectangle(cornerRadius: 24)) }
         let one = VStack(spacing: 14) { HStack(spacing: 14) { next("17:05", false); next("14:00", false) }; next("16:45", true); next("17:22", true); next("18:00", true); next("06:00", true) }

@@ -81,7 +81,7 @@ struct SettingsView: View {
         case .backup: return backupFailed ? ("בחר תיקייה מחדש", true) : backupName.isEmpty ? ("עוד לא נבחרה תיקייה", true) : ("אחרי כל שינוי, אל \(backupName)", false)
         case .looks: return (theme == "light" ? "בהיר" : theme == "auto" ? "אוטומטי" : "כהה", false)
         case .buzz: return (buzzOn ? Buzz.strengths.first { $0.0 == buzzStrength }?.1 ?? "רגיל" : "כבוי", false)
-        case .colors: return ("באי הדינמי, במסך הנעילה ובווידג׳טים", false)
+        case .colors: return ("בלוח ובווידג׳טים", false)
         }
     }
 
@@ -110,7 +110,7 @@ struct SettingsView: View {
             Toggle(isOn: $askPaid) { He("עשר דקות אחרי הסוף לשאול אם ממשיכים").font(.he(17)) }.tint(Ink.green).onChange(of: askPaid) { Task { await store.settle() } }
             if store.doc.before != 30 { Toggle(isOn: $halfHour) { He("רטט חצי שעה לפני שיעור, בלי צליל").font(.he(17)) }.tint(Ink.green).onChange(of: halfHour) { Task { await store.settle() } } }
             Toggle(isOn: $askLuck) { He("בבוקר של מבחן להזכיר לאחל בהצלחה").font(.he(17)) }.tint(Ink.green).onChange(of: askLuck) { Task { await store.settle() } }
-            note("בלחיצה ארוכה על ההתראה אפשר לענות, לאשר חיוב ולרשום תשלום בלי לפתוח את האפליקציה.")
+            note("בלחיצה ארוכה על ההתראה אפשר לענות בלי לפתוח את האפליקציה. סכומים ותשלומים לא מופיעים במסך הנעילה.")
     }
 
     @ViewBuilder private var hours: some View {

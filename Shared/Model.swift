@@ -485,6 +485,17 @@ struct Doc: Codable, Equatable {
     func after(_ l: Lesson) -> Lesson? {
         lessons.filter { $0.id != l.id && !$0.cx && $0.date == l.date && $0.start > l.start && $0.start < l.finish.addingTimeInterval(7200) }.min { ($0.start, $0.id) < ($1.start, $1.id) }
     }
+    /// The lesson that would be in the way if this one went on to `minutes`
+    func blocks(_ l: Lesson, _ minutes: Int) -> Lesson? {
+        let to = l.start.addingTimeInterval(Double(minutes) * 60)
+        return after(l).flatMap { $0.start < to ? $0 : nil }
+    }
+    /// Said before he chooses: "לשעתיים יחפוף למאיה ב־18:30"
+    func warning(_ l: Lesson) -> String? {
+        guard let n = l.longer.first(where: { blocks(l, $0) != nil }), let x = blocks(l, n) else { return nil }
+        let who = "ל\(student(x.sid)?.name ?? "תלמיד") ב־\(Day.time(x.start))"
+        return n == l.longer.first ? "הארכה תחפוף \(who)" : "\(n == 90 ? "לשעה וחצי" : "לשעתיים") יחפוף \(who)"
+    }
     /// The later lessons of the same fixed hour: same student, weekday and times
     func followers(_ l: Lesson, now: Date) -> [Lesson] {
         let w = Day.weekday(l.date)

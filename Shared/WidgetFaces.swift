@@ -3,17 +3,19 @@ import SwiftUI
 /// The sky of the home screen, still, by the hour. Prepared pictures, because a widget is allowed very little memory.
 struct WidgetSky: View {
     let now: Date, wide: Bool
+    /// With no clock on the card the sun and the clouds are larger, and in the middle of the empty side
+    var clear = false
     static let turns: [Double] = [5, 8, 17, 19.5]
     var body: some View {
         let c = Calendar.current.dateComponents([.hour, .minute], from: now), h = Double(c.hour ?? 12) + Double(c.minute ?? 0) / 60
         let part = h < 5 || h >= 19.5 ? "Night" : h < 8 ? "Morning" : h < 17 ? "Day" : "Evening"
-        Color(rgb: 0x120B66).overlay { Image("W\(part)\(wide ? "Wide" : "Small")").resizable().scaledToFill() }.clipped().accessibilityHidden(true)
+        Color(rgb: 0x120B66).overlay { Image("W\(part)\(wide ? "Wide" : "Small")\(clear ? "Clear" : "")").resizable().scaledToFill() }.clipped().accessibilityHidden(true)
     }
 }
 
 /// What there is to say right now
 enum Moment {
-    case running(Glance.Item), overtime(Glance.Item), next(Glance.Item), done(Int, Glance.Item?), empty
+    case running(Glance.Item), overtime(Glance.Item), next(Glance.Item), done(Int, Glance.Item?), free(Glance.Item), empty
 
     init(_ g: Glance, _ now: Date) {
         let next = g.next(now), today = Day.key(now)
@@ -22,11 +24,17 @@ enum Moment {
         if let l = g.items.last(where: { $0.end <= now }), l.done != true, now.timeIntervalSince(l.end) < 3600 { self = .overtime(l); return }
         let count = g.items.filter { Day.key($0.start) == today }.count
         if count > 0, next.map({ Day.key($0.start) != today }) ?? true { self = .done(count, next); return }
+        // A day off, and not only the end of a day
+        if let l = next, Day.key(l.start) != today { self = .free(l); return }
         self = next.map { .next($0) } ?? .empty
+    }
+    /// No clock on the card: a day off, or more than an hour ahead
+    func isClear(_ now: Date) -> Bool {
+        switch self { case .free, .empty: true; case .next(let l): l.start.timeIntervalSince(now) > 3600; default: false }
     }
     /// The lesson that a tap opens
     var lesson: Glance.Item? {
-        switch self { case .running(let l), .overtime(let l), .next(let l): l; case .done(_, let l): l; case .empty: nil }
+        switch self { case .running(let l), .overtime(let l), .next(let l), .free(let l): l; case .done(_, let l): l; case .empty: nil }
     }
 }
 
@@ -54,6 +62,7 @@ struct NextFace: View {
             case .next(let l): lesson(l, false)
             case .overtime(let l): lesson(l, true)
             case .done(let n, let l): done(n, l)
+            case .free(let l): free(l)
             case .empty:
                 VStack(alignment: .leading) { Spacer(); He("אין שיעורים קרובים").font(.he(20, .black)); if g.unpaid > 0 { waiting } }.frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -65,7 +74,7 @@ struct NextFace: View {
         let then = g.items.first { $0.start >= l.end && Day.key($0.start) == Day.key(l.start) }
         let close = then.map { $0.start.timeIntervalSince(l.end) <= 900 } ?? false
         let past = running && l.end <= now, near = running || (today(l) && l.start.timeIntervalSince(now) <= 3600)
-        let head = !running ? "השיעור הבא" : past ? "עבר הזמן שנקבע" : l.ask == true ? "התחלתם?" : (l.plan.map { l.end > $0 } ?? false) ? "הוארך עד \(Day.time(l.end))" : "מתקיים עכשיו"
+        let head = !running ? "השיעור הבא" : past ? "עברו מסיום השיעור" : l.ask == true ? "התחלתם?" : (l.plan.map { l.end > $0 } ?? false) ? "הוארך עד \(Day.time(l.end))" : "מתקיים עכשיו"
         if wide {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 1) {
@@ -74,7 +83,7 @@ struct NextFace: View {
                     HStack(spacing: 9) {
                         // What comes right after matters more than the wallet
                         if g.unpaid > 0 && !(running && then != nil) { waiting }
-                        if running, let then { He("אחריו \(then.name) ב־\(Day.time(then.start))").font(.he(14, .bold)).lineLimit(1).minimumScaleFactor(0.7) }
+                        if running, let then { He((close ? "מיד אחריו " : "אחריו ") + "\(then.name) ב־\(Day.time(then.start))").font(.he(14, .bold)).lineLimit(1).minimumScaleFactor(0.7) }
                     }
                 }
                 Spacer(minLength: 0)
@@ -88,14 +97,15 @@ struct NextFace: View {
                 HStack(alignment: .bottom, spacing: 4) {
                     if near {
                         VStack(alignment: .leading, spacing: -2) {
-                            He(past ? "מעבר לזמן" : running ? "נותרו לסיום" : "מתחיל בעוד").font(.he(12, .medium)).foregroundStyle(.white.opacity(0.92))
-                            Group { if past { LiveTimer(start: l.start, end: l.end, phase: .overtime).lineLimit(1).minimumScaleFactor(0.5) } else { WidgetTimer(l: l, now: now) } }.font(.he(27, .black)).multilineTextAlignment(.leading)
+                            He(past ? "חריגה" : l.ask == true && running ? "נקבע ל־\(Day.time(l.start))" : running ? "נותרו לסיום" : "מתחיל בעוד").font(.he(12, .medium)).foregroundStyle(.white.opacity(0.92))
+                            Group { if running && !past && l.ask == true { He("התחלתם?").lineLimit(1).minimumScaleFactor(0.5) } else if past { LiveTimer(start: l.start, end: l.end, phase: .overtime).lineLimit(1).minimumScaleFactor(0.5) } else { WidgetTimer(l: l, now: now) } }.font(.he(27, .black)).multilineTextAlignment(.leading)
                         }
                     }
+                    if !near && g.unpaid > 0 { waiting }
                     Spacer(minLength: 0)
                     if running && close, let then {
                         VStack(alignment: .trailing, spacing: -2) { He("אחריו").font(.he(11, .medium)).foregroundStyle(.white.opacity(0.92)); He(then.name).font(.he(13, .black)) }.lineLimit(1).minimumScaleFactor(0.6)
-                    } else if g.unpaid > 0 { waiting }
+                    } else if near && g.unpaid > 0 { waiting }
                 }
             }
         }
@@ -111,6 +121,15 @@ struct NextFace: View {
         HStack(spacing: 5) {
             He((today(l) ? "" : Day.near(Day.key(l.start), now: now) + " ") + Day.range(l.start, l.end)).font(.he(wide ? 16 : 14, .bold)).lineLimit(1).minimumScaleFactor(0.65)
             PlaceArt(zoom: l.zoom, size: wide ? 26 : 20).accessibilityHidden(false).accessibilityLabel(l.zoom ? "זום" : "בבית")
+        }
+    }
+    /// The words stay above in the small one, where the sun has the lower corner
+    private func free(_ l: Glance.Item) -> some View {
+        VStack(alignment: .leading, spacing: wide ? 1 : 0) {
+            He("אין שיעורים\nהיום").font(.he(wide ? 25 : 19, .black)).lineSpacing(-5).lineLimit(2).minimumScaleFactor(0.6)
+            if wide { Spacer(minLength: 0) }
+            VStack(alignment: .leading, spacing: 0) { He("הבא: \(l.name)"); He(whenText(l, now)) }.font(.he(wide ? 16 : 13, .bold)).lineLimit(1).minimumScaleFactor(0.7).padding(.top, wide ? 0 : 3)
+            if !wide { Spacer(minLength: 0) }
         }
     }
     @ViewBuilder private func done(_ n: Int, _ l: Glance.Item?) -> some View {
@@ -133,7 +152,8 @@ struct NextFace: View {
     }
     /// The wallet and how many lessons wait for payment
     private var waiting: some View {
-        HStack(spacing: 3) { Image("WalletS").resizable().scaledToFit().frame(width: wide ? 24 : 19, height: wide ? 23 : 18); He("\(g.unpaid)").font(.he(wide ? 15 : 13, .black)) }
+        HStack(spacing: 4) { Image("WalletS").resizable().scaledToFit().frame(width: wide ? 22 : 18, height: wide ? 21 : 17); He("\(g.unpaid)").font(.he(wide ? 15 : 13, .black)) }
+            .padding(.leading, 6).padding(.trailing, 9).padding(.vertical, 3).background(.white.opacity(0.17), in: Capsule()).overlay(Capsule().strokeBorder(.white.opacity(0.16)))
             .accessibilityElement(children: .ignore).accessibilityLabel("\(g.unpaid) שיעורים ממתינים לתשלום")
     }
     /// As on the home screen: nothing until the last hour, then a ring that turns golden for its last ten minutes, and the stopwatch
@@ -141,7 +161,7 @@ struct NextFace: View {
     @ViewBuilder private func clock(_ l: Glance.Item, _ running: Bool) -> some View {
         let left = l.start.timeIntervalSince(now)
         if running {
-            LiveStopwatch(start: l.start, end: l.end, phase: l.end <= now ? .overtime : .running, size: 140, time: true, digits: 0.175).padding(.vertical, -7)
+            LiveStopwatch(start: l.start, end: l.end, phase: l.end <= now ? .overtime : l.ask == true ? .ask : .running, size: 140, time: true, digits: 0.2).padding(.vertical, -7)
         } else if left <= 3600 {
             ZStack {
                 Circle().fill(Color(rgb: 0x07063A).opacity(0.62))

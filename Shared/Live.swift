@@ -13,11 +13,19 @@ struct LessonAttributes: ActivityAttributes {
         var length: Int
         /// "מאיה ב־18:30"
         var next: String?
+        /// The next one begins right away
+        var close = false
+        /// What a longer lesson would run into
+        var warn: String?
+        /// Already in the last quarter of an hour, when it may begin early
+        var early = false
     }
     var lesson: String
     var name: String
     var place: String
     var zoom: String
+    /// A chat with the student, for a lesson at home
+    var chat: String
     var color: UInt32
 }
 
@@ -47,10 +55,20 @@ struct LiveTimeIntent: LiveActivityIntent {
 
 enum LivePhase: String { case soon, ask, waiting, running, overtime, over }
 
+/// The colours of the sky at the hour of the lesson, deep enough for white words
+struct LiveSky: View {
+    let at: Date
+    var body: some View {
+        let h = Double(Day.minutes(Day.time(at))) / 60
+        let c: [UInt32] = h < 5 || h >= 19.5 ? [0x2A1C7A, 0x0C0A3C] : h < 8 ? [0x7A4A8C, 0x1A2C78] : h < 17 ? [0x0E5FA8, 0x14207A] : [0x8A2F6E, 0x24146A]
+        LinearGradient(colors: c.map { Color(rgb: $0) }, startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+}
+
 /// The countdown card, as shown on the lock screen
 struct LiveCard<Buttons: View>: View {
-    let name: String, start: Date, end: Date, color: Color, zoom: Bool, phase: LivePhase
-    var next: String?
+    let name: String, start: Date, end: Date, zoom: Bool, phase: LivePhase
+    var next: String?, close = false, warn: String?
     @ViewBuilder var buttons: Buttons
 
     var body: some View {
@@ -59,33 +77,48 @@ struct LiveCard<Buttons: View>: View {
                 LiveMark(start: start, end: end, zoom: zoom, phase: phase, size: 62)
                 VStack(alignment: .leading, spacing: 1) {
                     He(name).font(.he(21, .black)).lineLimit(1).minimumScaleFactor(0.7)
-                    He(Day.range(start, end)).font(.he(17, .bold)).monospacedDigit().foregroundStyle(.white).lineLimit(1).fixedSize()
-                    if phase == .soon { He(zoom ? "זום" : "בבית").font(.he(13, .medium)).foregroundStyle(.white.opacity(0.85)) }
+                    He(Day.range(start, end)).font(.he(19, .bold)).monospacedDigit().foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
+                    if phase == .soon { He(zoom ? "זום" : "בבית").font(.he(13, .medium)).foregroundStyle(.white.opacity(0.88)) }
                 }
                 Spacer(minLength: 4)
                 VStack(alignment: .trailing, spacing: -2) {
-                    He(LiveTimer.label(phase)).font(.he(13, .medium)).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
-                    LiveTimer(start: start, end: end, phase: phase).font(.he(phase == .running ? 36 : 28, .black)).foregroundStyle(LiveTimer.tone(phase, color))
-                        .multilineTextAlignment(.trailing).lineLimit(1).minimumScaleFactor(0.5).frame(maxWidth: 124, alignment: .trailing)
-                }
+                    if phase == .ask {
+                        // A question, and no clock that already runs
+                        He("התחלתם?").font(.he(25, .black)).lineLimit(1).minimumScaleFactor(0.7)
+                    } else {
+                        He(LiveTimer.label(phase)).font(.he(13, .medium)).foregroundStyle(.white.opacity(0.88)).lineLimit(1).minimumScaleFactor(0.8)
+                        LiveTimer(start: start, end: end, phase: phase).font(.he(phase == .running ? 36 : 29, .black)).foregroundStyle(LiveTimer.tone(phase))
+                            .multilineTextAlignment(.trailing).lineLimit(1).minimumScaleFactor(0.5)
+                    }
+                }.frame(maxWidth: 126, alignment: .trailing)
             }
-            if let next, phase != .soon { He("אחריו \(next)").font(.he(14, .medium)).foregroundStyle(.white.opacity(0.9)).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading) }
+            if let next, phase != .soon { LiveNext(text: next, close: close) }
+            if phase == .overtime, let warn { He("⚠️ " + warn).font(.he(14, .medium)).foregroundStyle(Ink.gold).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading) }
             buttons
         }
-        .foregroundStyle(.white).padding(.horizontal, 16).padding(.vertical, 12)
+        .foregroundStyle(.white).padding(.horizontal, 16).padding(.vertical, 12).background { LiveSky(at: start) }
     }
 }
 
-/// Before a lesson: its place, inside a ring that fills through the last hour, and turns golden in the last ten minutes.
+/// Who comes after. When there is no break in between, it stands out a little.
+struct LiveNext: View {
+    let text: String, close: Bool
+    var body: some View {
+        He(close ? "מיד אחריו \(text)" : "אחריו \(text)").font(.he(close ? 15 : 14, close ? .black : .medium)).foregroundStyle(close ? Ink.teal : .white.opacity(0.9)).lineLimit(1).minimumScaleFactor(0.7)
+            .padding(.horizontal, close ? 11 : 0).padding(.vertical, close ? 4 : 0).background(Ink.teal.opacity(close ? 0.16 : 0), in: Capsule()).frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Before a lesson: its place on a round badge. A ring fills around it through the last hour, and turns golden in the last ten minutes.
 /// Both rings are moved by the system, each through its own stretch of time, so nothing has to wake up for it.
 struct LiveMark: View {
     let start: Date, end: Date, zoom: Bool, phase: LivePhase, size: CGFloat
     var body: some View {
         if phase == .soon {
             ZStack {
-                ring(3600, Color(rgb: 0x26DCCD)); ring(600, Ink.gold)
+                ring(3600, Ink.teal); ring(600, Ink.gold)
                 PlaceArt(zoom: zoom, size: size * 0.52)
-            }.frame(width: size, height: size).environment(\.layoutDirection, .leftToRight)
+            }.frame(width: size, height: size).background(.white.opacity(0.13), in: Circle()).environment(\.layoutDirection, .leftToRight)
         } else {
             LiveStopwatch(start: start, end: end, phase: phase, size: size * 1.12, time: false)
         }
@@ -95,35 +128,27 @@ struct LiveMark: View {
     }
 }
 
-/// During a lesson. The system itself advances the ring and the digits.
+/// During a lesson. The system itself advances the ring and the digits, and turns the ring golden for the last ten minutes.
 struct LiveStopwatch: View {
     let start: Date, end: Date, phase: LivePhase, size: CGFloat, time: Bool
     var digits: CGFloat = 0.165
     var body: some View {
         Stopwatch(size: size) {
-            if phase == .running || phase == .ask {
-                ProgressView(timerInterval: start...max(end, start), countsDown: true, label: { EmptyView() }, currentValueLabel: { EmptyView() })
-                    .progressViewStyle(.circular).tint(watchOrange)
+            if phase == .running {
+                ProgressView(timerInterval: start...max(end, start), countsDown: true, label: { EmptyView() }, currentValueLabel: { EmptyView() }).progressViewStyle(.circular).tint(watchTeal)
+                ProgressView(timerInterval: end.addingTimeInterval(-600)...end, countsDown: false, label: { EmptyView() }, currentValueLabel: { EmptyView() }).progressViewStyle(.circular).tint(watchGold)
             }
         } label: {
-            if !time && phase == .overtime { Image(systemName: "plus").font(.system(size: size * 0.2, weight: .black)).foregroundStyle(watchOrange) }
-            if !time && phase == .waiting { Image(systemName: "hourglass").font(.system(size: size * 0.2, weight: .black)).foregroundStyle(watchPurple) }
-            if time {
-                if phase == .running {
-                    Text(timerInterval: start...max(end, start), countsDown: true).monospacedDigit().multilineTextAlignment(.center)
-                        .font(.he(size * digits, .black)).lineLimit(1).minimumScaleFactor(0.5).foregroundStyle(watchPurple)
-                } else if phase == .overtime {
-                    VStack(spacing: -2) {
-                        He("מעבר לזמן").font(.he(size * 0.075, .bold))
-                        LiveTimer(start: start, end: end, phase: phase).multilineTextAlignment(.center).font(.he(size * digits, .black)).lineLimit(1).minimumScaleFactor(0.5)
-                    }.foregroundStyle(watchPurple)
-                } else { Image(systemName: "checkmark").font(.system(size: size * 0.2, weight: .black)).foregroundStyle(watchPurple) }
-            }
+            Group {
+                if phase == .ask { He("?").font(.he(size * 0.27, .black)) }
+                else if time && phase != .over { LiveTimer(start: start, end: end, phase: phase).multilineTextAlignment(.center).font(.he(size * digits, .black)).lineLimit(1).minimumScaleFactor(0.5) }
+                else if phase == .overtime { Image(systemName: "plus").font(.system(size: size * 0.2, weight: .black)) }
+                else if phase == .waiting { Image(systemName: "hourglass").font(.system(size: size * 0.2, weight: .black)) }
+                else if phase == .over { Image(systemName: "checkmark").font(.system(size: size * 0.2, weight: .black)) }
+            }.foregroundStyle(watchPurple)
         }
     }
 }
-
-let liveOrange = Color(rgb: 0xFF8A62)
 
 struct LiveTimer: View {
     let start: Date, end: Date, phase: LivePhase
@@ -132,15 +157,16 @@ struct LiveTimer: View {
     var body: some View {
         switch phase {
         case .soon: Text(timerInterval: min(Date(), start)...start, countsDown: true, showsHours: hours).monospacedDigit()
-        case .ask, .running: Text(timerInterval: start...max(end, start), countsDown: true, showsHours: hours).monospacedDigit()
+        case .ask: He("התחלתם?")
+        case .running: Text(timerInterval: start...max(end, start), countsDown: true, showsHours: hours).monospacedDigit()
         // Forward: how late it begins, or how long it goes on beyond its time
         case .waiting: Text(timerInterval: start...start.addingTimeInterval(4 * 3600), countsDown: false, showsHours: hours).monospacedDigit()
-        case .overtime: Text(timerInterval: end...end.addingTimeInterval(4 * 3600), countsDown: false, showsHours: hours).monospacedDigit()
+        case .overtime: Text(verbatim: "\u{200E}+") + Text(timerInterval: end...end.addingTimeInterval(4 * 3600), countsDown: false, showsHours: hours).monospacedDigit()
         case .over: He("הסתיים")
         }
     }
     static func label(_ p: LivePhase) -> String {
-        switch p { case .soon: "מתחיל בעוד"; case .ask: "התחלתם?"; case .waiting: "עוד לא התחיל"; case .running: "נותרו לסיום"; case .overtime: "מעבר לזמן"; case .over: "השיעור" }
+        switch p { case .soon: "מתחיל בעוד"; case .ask: "התחלתם?"; case .waiting: "באיחור של"; case .running: "נותרו לסיום"; case .overtime: "עברו מסיום השיעור"; case .over: "השיעור" }
     }
-    static func tone(_ p: LivePhase, _ color: Color) -> Color { p == .soon ? color : p == .overtime || p == .waiting ? Ink.gold : liveOrange }
+    static func tone(_ p: LivePhase) -> Color { p == .overtime || p == .waiting ? Ink.gold : p == .ask ? .white : Ink.teal }
 }

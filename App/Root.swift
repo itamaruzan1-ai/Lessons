@@ -73,7 +73,8 @@ struct RootView: View {
         .onChange(of: store.openLesson, initial: true) { _, id in
             guard let id else { return }
             store.openLesson = nil
-            if store.doc.lesson(id) != nil { ui.sheet = .lesson(id) }
+            // One that has just ended opens at its summary
+            if let l = store.doc.lesson(id) { ui.sheet = l.date == store.today && !l.te.isEmpty && l.bm.isEmpty ? .wrap(id) : .lesson(id) }
         }
         .restoreDialog($found) { d, replace in store.restore(d, replace) }
         .onOpenURL { u in

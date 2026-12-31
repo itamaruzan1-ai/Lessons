@@ -46,7 +46,9 @@ struct LessonsApp: App {
         let now = Date()
         guard let l = Store.shared.ordered.first(where: { !$0.cx && $0.finish > now }) else { return }
         let r = BGAppRefreshTaskRequest(identifier: refresh)
-        r.earliestBeginDate = l.finish.addingTimeInterval(600)
+        // A quarter of an hour before, so that it can offer to begin early, and otherwise after the end
+        let early = l.start.addingTimeInterval(-900)
+        r.earliestBeginDate = early > now ? early : l.finish.addingTimeInterval(600)
         try? BGTaskScheduler.shared.submit(r)
     }
 }
@@ -62,26 +64,13 @@ final class Delegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterD
         return true
     }
 
-    @MainActor static func paid(_ id: String, _ method: String) async {
-        Store.shared.pay(id, method: method)
-        await Store.shared.settle()
-    }
-
     @MainActor static func time(_ id: String, _ m: Store.Move) async {
         let store = Store.shared
         store.change(id, m)
         await store.settle()
         guard UIApplication.shared.applicationState != .active, let l = store.doc.lesson(id), l.bm.isEmpty else { return }
-        // It ended with the phone locked: the charge waits for his approval
-        switch m { case .ended, .asPlanned: await Reminders.shared.bill(l, store.doc); default: break }
-    }
-    /// The charge was approved from a notification, and now the payment can be marked as well
-    @MainActor static func billed(_ id: String, _ minutes: Int) async {
-        let store = Store.shared
-        guard let l = store.doc.lesson(id) else { return }
-        store.approve(l, minutes)
-        await store.settle()
-        if let x = store.doc.lesson(id), store.due(x) > 0 { await Reminders.shared.payment(x, store.doc) }
+        // It ended with the phone locked. The charge waits for him inside the app, and no sums are shown outside it.
+        switch m { case .ended, .asPlanned: await Reminders.shared.ended(l, store.doc); default: break }
     }
 
     func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification) async -> UNNotificationPresentationOptions {
@@ -96,9 +85,7 @@ final class Delegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterD
 
     @MainActor private func handle(_ id: String, _ action: String) async {
         let store = Store.shared
-        if let m = Reminders.methods[action] { await Delegate.paid(id, m); return }
         if let m = Reminders.moves[action] { await Delegate.time(id, m); return }
-        if let n = Reminders.charges[action] { await Delegate.billed(id, n); return }
         if let e = store.doc.exams.first(where: { $0.id == id }) {
             guard action == "luck", let s = store.doc.student(e.sid) else { return }
             var x = e; x.wished = true
