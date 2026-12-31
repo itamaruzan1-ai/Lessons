@@ -109,6 +109,7 @@ struct LiveCard<Buttons: View>: View {
 /// During a lesson. The system itself advances the ring and the digits.
 struct LiveStopwatch: View {
     let start: Date, end: Date, phase: LivePhase, size: CGFloat, time: Bool
+    var digits: CGFloat = 0.165
     var body: some View {
         Stopwatch(size: size) {
             if phase == .running {
@@ -119,7 +120,7 @@ struct LiveStopwatch: View {
             if time {
                 if phase == .running {
                     Text(timerInterval: start...max(end, start), countsDown: true).monospacedDigit().multilineTextAlignment(.center)
-                        .font(.he(size * 0.165, .black)).lineLimit(1).minimumScaleFactor(0.5).foregroundStyle(watchPurple)
+                        .font(.he(size * digits, .black)).lineLimit(1).minimumScaleFactor(0.5).foregroundStyle(watchPurple)
                 } else { Image(systemName: "checkmark").font(.system(size: size * 0.2, weight: .black)).foregroundStyle(watchPurple) }
             }
         }

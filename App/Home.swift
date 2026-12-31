@@ -265,7 +265,7 @@ struct HeroClock: View {
                 }
             } else if near {
                 // It empties through the last hour, and turns orange for the last ten minutes
-                let part = left / 3600, tone = soon ? Color(rgb: 0xFF8A3D) : Color(rgb: 0x26DCCD)
+                let part = left / 3600, tone = soon ? Ink.gold : Color(rgb: 0x26DCCD)
                 ZStack {
                     Circle().fill(.ultraThinMaterial).environment(\.colorScheme, .dark)
                     Circle().fill(Color(rgb: 0x07063A).opacity(0.38))

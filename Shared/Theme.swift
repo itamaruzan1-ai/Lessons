@@ -22,6 +22,8 @@ enum Ink {
     /// Only deletion and faults
     static let red = pair(0xFF5F6B, 0xC8283A)
     static let orange = pair(0xFFC04D, 0x9A6200)
+    /// The last ten minutes before a lesson
+    static let gold = Color(rgb: 0xFFB547)
     static let night = LinearGradient(colors: [Color(rgb: 0x2C20B8), Color(rgb: 0x120B66)], startPoint: .topLeading, endPoint: .bottomTrailing)
     static let sunset = LinearGradient(colors: [Color(rgb: 0xC2451C), Color(rgb: 0x6A1F5C)], startPoint: .topLeading, endPoint: .bottomTrailing)
     static let plus = LinearGradient(colors: [Color(rgb: 0x12CDB6), Color(rgb: 0x3B4DF0)], startPoint: .topLeading, endPoint: .bottomTrailing)

@@ -50,11 +50,13 @@ struct ShotsView: View {
         }
         func plain<V: View>(_ v: V, _ h: CGFloat = 158) -> some View { v.padding(16).frame(width: 338, height: h).environment(\.colorScheme, .dark).background(WidgetNight()).clipShape(RoundedRectangle(cornerRadius: 24)) }
         let one = VStack(spacing: 14) { HStack(spacing: 14) { next("17:05", false); next("14:00", false) }; next("16:45", true); next("17:22", true); next("18:00", true); next("06:00", true) }
+        let three = VStack(spacing: 14) { HStack(spacing: 14) { next("21:03", false); next("21:30", false) }; next("21:03", true); next("21:30", true); HStack(spacing: 14) { next("18:10", false); next("06:00", false) } }
         let two = VStack(spacing: 14) {
             plain(WeekFace(g: .sampleWeek, now: t0)); plain(DayFace(g: w, now: at("17:05"), big: false)); plain(DayFace(g: w, now: at("17:05"), big: true), 354)
             HStack(spacing: 20) { LockFace(g: w, now: at("17:05"), round: false).frame(width: 158, height: 72); LockFace(g: w, now: at("17:05"), round: true).frame(width: 72, height: 72) }.foregroundStyle(.white).padding(12).background(Color(rgb: 0x24406B))
         }
         await shot("\(out)/widgets-next.png", CGSize(width: 393, height: 900), one.environment(\.layoutDirection, .rightToLeft))
+        await shot("\(out)/widgets-states.png", CGSize(width: 393, height: 760), three.environment(\.layoutDirection, .rightToLeft))
         await shot("\(out)/widgets-day.png", CGSize(width: 393, height: 900), two.environment(\.layoutDirection, .rightToLeft))
         await shot("\(out)/widgets.png", CGSize(width: phone.width, height: phone.height + 180), faces)
         UserDefaults.standard.set("light", forKey: "theme")

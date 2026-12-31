@@ -45,6 +45,8 @@ struct Glance: Codable {
         var id: String, name: String, start: Date, end: Date, zoom: Bool, color: UInt32
         /// The student's own colour
         var tint: UInt32? = nil
+        /// When it was meant to end
+        var plan: Date? = nil
     }
     var items: [Item] = []
     var unpaid = 0
