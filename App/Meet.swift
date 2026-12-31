@@ -176,6 +176,8 @@ struct OnlineRow: View {
                     Menu {
                         Button { go(s, "") } label: { Label(s?.viaParent == true ? "וואטסאפ להורה" : "וואטסאפ", systemImage: "message") }
                         if let u = Phone.call(s?.anyPhone ?? "") { Button { openURL(u) } label: { Label(s?.viaParent == true ? "חיוג להורה" : "חיוג", systemImage: "phone") } }
+                        // Straight to the iPad beside him: no cloud, and the app may be closed there
+                        if let u = URL(string: l.link) { ShareLink(item: u) { Label("שליחה לאייפד ב־AirDrop", systemImage: "square.and.arrow.up") } }
                         Divider()
                         Button { again = true } label: { Label("קישור חלופי", systemImage: "arrow.triangle.2.circlepath") }
                         Button(role: .destructive) { drop() } label: { Label("ביטול Meet, חזרה לאונליין רגיל", systemImage: "xmark.circle") }
