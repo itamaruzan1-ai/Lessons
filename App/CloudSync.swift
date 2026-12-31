@@ -104,19 +104,20 @@ final class LinkTrail: ObservableObject {
     }
 }
 struct LinkLine: View {
-    @EnvironmentObject var ui: UI
     @EnvironmentObject var peer: PeerSync
     @ObservedObject private var trail = LinkTrail.shared
     let link: String
+    var sky = true
     var body: some View {
         let other = UIDevice.current.userInterfaceIdiom == .pad ? "אייפון" : "אייפד"
         if trail.made.contains(link) {
             if trail.there.contains(link) { line("checkmark.circle.fill", "הקישור הועבר ל\(other)", Ink.teal) }
             else if !peer.code.isEmpty || CloudSync.on { line("arrow.triangle.2.circlepath", "ממתין לסנכרון עם ה\(other)", Ink.gold) }
-            else { Button { ui.page = .link; ui.sheet = .settings } label: { line("ipad.and.iphone", "ה\(other) עוד לא מחובר. לחיבור", Ink.gold) }.buttonStyle(PressStyle()) }
+            // The app is only on this device, and that is fine: the link itself goes over
+            else if let u = URL(string: link) { ShareLink(item: u) { line("square.and.arrow.up", "לשלוח ל\(other) ב־AirDrop", sky ? .white : Ink.accent) }.buttonStyle(PressStyle()) }
         }
     }
     private func line(_ icon: String, _ t: String, _ c: Color) -> some View {
-        HStack(spacing: 6) { Image(systemName: icon).font(.system(size: 13, weight: .bold)); He(t).font(.he(14, .medium)) }.foregroundStyle(c).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity, minHeight: 24).transition(.opacity)
+        HStack(spacing: 6) { Image(systemName: icon).font(.system(size: 13, weight: .bold)); He(t).font(.he(14, .medium)) }.foregroundStyle(c).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity, minHeight: 40).contentShape(Rectangle()).transition(.opacity)
     }
 }

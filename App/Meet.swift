@@ -183,7 +183,7 @@ struct OnlineRow: View {
                         Button(role: .destructive) { drop() } label: { Label("ביטול Meet, חזרה לאונליין רגיל", systemImage: "xmark.circle") }
                     } label: { small { if meet.busy == l.id { ProgressView() } else { Image(systemName: "ellipsis"); He("עוד") } } }.disabled(meet.busy != nil)
                 }
-                LinkLine(link: l.link)
+                LinkLine(link: l.link, sky: sky)
             }
         }
         .foregroundStyle(sky ? .white : Ink.text)
