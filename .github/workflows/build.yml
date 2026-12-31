@@ -27,9 +27,7 @@ jobs:
           xcodebuild -version
       - name: Test the data rules
         run: |
-          mkdir -p build
-          xcrun swiftc -swift-version 5 Shared/Model.swift Shared/Day.swift Tests/main.swift -o build/tests
-          TZ=Asia/Jerusalem build/tests
+          Tests/run.sh
       - name: Generate project
         run: |
           brew install --quiet xcodegen

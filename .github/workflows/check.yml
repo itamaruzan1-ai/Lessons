@@ -1,0 +1,50 @@
+name: Check only
+on:
+  push:
+    branches: [check]
+permissions:
+  contents: read
+jobs:
+  check:
+    # GitHub may be short of one kind of Mac: ask for all of them, any one is enough
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-15, macos-26, macos-15-intel, macos-26-intel]
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pick newest Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          xcodebuild -version
+      - name: Test the data rules
+        run: |
+          Tests/run.sh
+      - name: Generate project
+        run: |
+          brew install --quiet xcodegen
+          xcodegen generate
+      - name: Build (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild -project Lessons.xcodeproj -scheme Lessons -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            MARKETING_VERSION=1.${{ github.run_number }} CURRENT_PROJECT_VERSION=${{ github.run_number }} build > build.log 2>&1 || true
+          grep -E "error:|BUILD" build.log | sort -u | head -250
+          grep -q 'BUILD SUCCEEDED' build.log
+      # Pictures of the screens, for review. Drawn on the Mac itself, no simulator.
+      - name: Draw screens
+        continue-on-error: true
+        run: |
+          xcodebuild -project Lessons.xcodeproj -scheme LessonsShots -configuration Debug -destination 'platform=macOS,variant=Mac Catalyst' \
+            -derivedDataPath build CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO build > shots.log 2>&1 || true
+          grep -E "error:|BUILD" shots.log | sort -u | head -30
+          mkdir -p shots
+          BIN=$(find build/Build/Products -path '*maccatalyst/LessonsShots.app/Contents/MacOS/LessonsShots')
+          LESSONS_SHOTS="$PWD/shots" "$BIN" > run.log 2>&1 & P=$!
+          for i in $(seq 240); do [ -f shots/done.txt ] && break; kill -0 $P 2>/dev/null || break; sleep 1; done
+          kill $P 2>/dev/null || true; tail -5 run.log; ls shots; zip -qr shots.zip shots
+      - uses: actions/upload-artifact@v4
+        with: { name: "shots-${{ matrix.mac }}", path: shots.zip }

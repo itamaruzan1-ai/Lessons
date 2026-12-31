@@ -132,6 +132,71 @@ gone.lessons.removeLast(); gone.lessons[0].ex = "90"
 check(gone.lessons[0].finish.timeIntervalSince(on("18:12")) == 18 * 60, "an hour and a half, chosen after twelve minutes, leaves eighteen")
 gone.lessons[0].bm = "60"; check(gone.pending(on("19:30"), from: "2026-12-29").isEmpty, "approved once, asked no more")
 
+// Extending, one after another, all through the same answers that the buttons give
+func answer(_ d: inout Doc, _ id: String, _ m: Doc.Move, _ h: String) { for l in d.moved(id, m, on(h)) { d.lessons[d.lessons.firstIndex { $0.id == l.id }!] = l } }
+func day(_ hours: (String, String)...) -> Doc {
+    var x = Doc(); var s = Student(id: "p", name: "נועה"); s.ph = "100"; x.students = [s]
+    x.lessons = hours.enumerated().map { Lesson(id: "d\($0.offset + 1)", sid: "p", date: "2026-12-29", time: $0.element.0, end: $0.element.1) }
+    return x
+}
+var e1 = day(("17:00", "18:00"))
+answer(&e1, "d1", .extend(90), "18:12")
+check(e1.lessons[0].finish == on("18:30") && e1.lessons[0].ts == "17:00" && e1.stage(e1.lessons[0], on("18:12")) == .running, "extending in the overtime goes back to running")
+let once = e1; answer(&e1, "d1", .extend(90), "18:13"); check(e1 == once, "the same extension twice changes nothing")
+answer(&e1, "d1", .extend(120), "18:35"); check(e1.lessons[0].finish == on("19:00"), "then to two hours, from the beginning and not on top")
+answer(&e1, "d1", .extend(90), "18:40"); check(e1.lessons[0].finish == on("19:00"), "never back to a shorter one")
+check(e1.cost(e1.lessons[0]) == 100, "the charge does not grow by itself")
+answer(&e1, "d1", .ended, "18:47"); check(e1.lessons[0].taught == 107 && e1.lessons[0].proposed == 120, "ended now is the real end")
+let shut = e1; answer(&e1, "d1", .extend(120), "18:48"); answer(&e1, "d1", .asPlanned, "19:10"); check(e1 == shut, "after the end no late tap changes it")
+var e2 = day(("17:00", "18:00")); answer(&e2, "d1", .started, "17:10"); answer(&e2, "d1", .extend(90), "18:15")
+check(e2.lessons[0].finish == on("18:40"), "a late start is counted in the longer one too")
+var e3 = day(("17:00", "18:00")); answer(&e3, "d1", .asPlanned, "18:20"); check(e3.lessons[0].te == "18:00" && e3.lessons[0].taught == 60, "ended on time, answered late")
+var e4 = day(("17:00", "18:00")); answer(&e4, "d1", .asPlanned, "17:30"); check(e4.lessons[0].te.isEmpty, "not on time before the time")
+var e5 = day(("22:40", "23:40")); check(e5.lessons[0].longer.isEmpty, "never past midnight")
+
+var r1 = day(("17:00", "18:00"), ("18:00", "19:00"), ("19:00", "20:00"))
+answer(&r1, "d1", .started, "17:00"); answer(&r1, "d2", .started, "18:00"); answer(&r1, "d3", .started, "18:50")
+check(r1.lessons.map(\.te) == ["", "18:50", ""] && r1.lessons[0].finish == on("18:00") && r1.lessons[2].start == on("18:50"), "three in a row: beginning one ends the one that still goes on")
+check(r1.pending(on("19:00"), from: "2026-12-29").map(\.id) == ["d2", "d1"] && r1.focus(on("19:00"))!.id == "d3", "both earlier ones wait")
+var r2 = day(("17:00", "18:00"), ("18:30", "19:30"))
+answer(&r2, "d1", .started, "17:00"); answer(&r2, "d2", .started, "18:25")
+check(r2.lessons[0].te.isEmpty && r2.lessons[0].proposed == 60, "a pause between two lessons is not charged as teaching")
+var r3 = day(("17:00", "18:00"), ("18:30", "19:30"))
+answer(&r3, "d1", .extend(120), "18:05"); answer(&r3, "d2", .onTime, "18:40")
+check(r3.lessons[0].te == "18:30" && r3.lessons[0].taught == 90 && r3.lessons[1].start == on("18:30"), "the next began on time, so the longer one ended there")
+
+// Never twice
+var c1 = day(("17:00", "18:00")); let late = on("21:00")
+func approve(_ d: inout Doc, _ n: Int) { let (l, p) = d.approved(d.lessons[0], n)!; d.lessons[0] = l; d.pays += p }
+approve(&c1, 90); let c2 = c1; approve(&c1, 90)
+check(c1 == c2 && c1.cost(c1.lessons[0]) == 150 && c1.pays.isEmpty, "approving twice is one charge")
+c1.pays = [Pay(id: c1.payID(c1.lessons[0]), sid: "p", date: "2026-12-29", amount: 150, ls: ["d1"])]
+var c3 = c2; c3.pays = [Pay(id: c3.payID(c3.lessons[0]), sid: "p", date: "2026-12-29", amount: 150, method: "ביט", ls: ["d1"])]
+let cm = Doc.merge(c1, c3)
+check(cm.pays.count == 1 && cm.due(cm.lessons[0], cm.book(late)) == 0 && cm.book(late).credit.isEmpty, "the same payment marked on both devices is one")
+var o1 = day(("17:00", "18:00")); o1.lessons[0].paid = true; o1.lessons[0].amount = "100"; let kept = o1
+approve(&o1, 90)
+check(o1.pays.map(\.amount) == [100] && o1.due(o1.lessons[0], o1.book(late)) == 50, "paid before, then longer: only the difference is left")
+approve(&o1, 90); check(o1.pays.count == 1 && o1.due(o1.lessons[0], o1.book(late)) == 50, "and approving again adds nothing")
+var o2 = kept; o2.lessons[0].note = "x"; o2.lessons[0].u = 50
+let om = Doc.merge(o1, o2); check(om.lessons[0].paid && om.pays.count == 1 && om.book(late).credit.isEmpty, "an old mark and its payment are the same money")
+var o3 = kept; approve(&o3, 60); check(o3.lessons[0].paid && o3.pays.isEmpty && o3.due(o3.lessons[0], o3.book(late)) == 0, "paid and as planned: nothing more to pay")
+var st = kept; let sheet = { var l = st.lessons[0]; l.paid = false; l.amount = ""; l.ln = "נגזרות"; return l }()
+let (fresh, _) = st.approved(sheet, 60)!; check(fresh.paid && fresh.ln == "נגזרות", "an open sheet does not undo a payment that came meanwhile")
+
+// Many made-up books: every shekel goes to one place, and no lesson takes more than its price
+struct Dice: RandomNumberGenerator { var s: UInt64; mutating func next() -> UInt64 { s = s &* 6364136223846793005 &+ 1442695040888963407; return s ^ (s >> 29) } }
+var dice = Dice(s: 7), wrong = 0
+for _ in 0..<400 {
+    var x = Doc(); x.students = ["p", "q"].map { var s = Student(id: $0, name: $0); s.ph = "\(Int.random(in: 80...150, using: &dice))"; return s }
+    x.lessons = (0..<8).map { var l = Lesson(id: "n\($0)", sid: Bool.random(using: &dice) ? "p" : "q", date: Day.add("2026-12-20", Int.random(in: 0...12, using: &dice)), time: "16:00", end: "17:00")
+        l.cx = Int.random(in: 0...6, using: &dice) == 0; l.bm = ["", "60", "90", "120"].randomElement(using: &dice)!; return l }
+    x.pays = (0..<5).map { Pay(id: "y\($0)", sid: Bool.random(using: &dice) ? "p" : "q", date: "2026-12-2\($0)", amount: Double(Int.random(in: 1...400, using: &dice)), ls: Bool.random(using: &dice) ? ["n\(Int.random(in: 0...7, using: &dice))"] : []) }
+    let b = x.book(late), into = x.pays.reduce(0) { $0 + $1.amount }, out = b.got.values.reduce(0, +) + b.credit.values.reduce(0, +)
+    if abs(into - out) > 0.01 || x.lessons.contains(where: { (b.got[$0.id] ?? 0) > x.cost($0) + 0.005 }) || Doc.merge(x, x).book(late) != b { wrong += 1 }
+}
+check(wrong == 0, "four hundred random books add up")
+
 // A meeting link
 check(Lesson.isMeet("https://meet.google.com/abc-defg-hij") && !Lesson.isMeet("https://meet.google.com.evil.io/abc-defg") && !Lesson.isMeet("http://meet.google.com/abc-defg-hij") && !Lesson.isMeet(""), "only a real Meet link")
 var phoneDoc = Doc(); phoneDoc.students = [Student(id: "p", name: "נועה")]; phoneDoc.lessons = [Lesson(id: "o", sid: "p", date: "2026-12-29", time: "17:00", end: "18:00", mode: "zoom")]

@@ -15,6 +15,8 @@ struct PaymentSheet: View {
     @State private var agreed = false
     @State private var q = ""
     @State private var ask = false
+    /// A second tap while the sheet is closing is not a second payment
+    @State private var saved = false
     private let edit: Pay?
     /// A lesson that was marked as paid the old way, being turned into a payment
     private let old: Lesson?
@@ -196,6 +198,8 @@ struct PaymentSheet: View {
         if typed && !amount.isEmpty { guard let x = Money.value(amount), x >= 0 else { store.fail("הסכום לא תקין"); return } }
         let v = Doc.cents(value(p.sum))
         guard v > 0 || p.blank > 0 else { store.fail("כמה התקבל?"); return }
+        guard !saved else { return }
+        saved = true
         var (_, changed) = apply(to: base, sum: p.sum, value: v)
         // The old mark on the lesson gives way to the payment
         if let old, !changed.contains(where: { $0.id == old.id }), let l = base.lesson(old.id) { changed.append(l) }

@@ -193,11 +193,7 @@ final class Store: ObservableObject {
     func credit(_ sid: String) -> Double { book.credit[sid] ?? 0 }
     func owed(_ sid: String) -> Double { doc.lessons.filter { $0.sid == sid && status($0) == .unpaid }.reduce(0) { $0 + due($1) } }
 
-    /// The first payment of a lesson has a fixed id, so marking it on both devices gives one payment and not two
-    func payID(_ l: Lesson) -> String {
-        let id = "q-" + l.id
-        return Doc.isID(id) && !doc.pays.contains { $0.id == id } ? id : UUID().uuidString.lowercased()
-    }
+    func payID(_ l: Lesson) -> String { doc.payID(l) }
     /// Payments and the lessons they changed, in one step
     func record(_ pays: [Pay], lessons: [Lesson] = []) {
         var d = doc
@@ -210,15 +206,7 @@ final class Store: ObservableObject {
         d.pays.removeAll { $0.id == id }; d.del[id] = tick()
         commit(d)
     }
-    /// A lesson marked as paid the old way, as a payment that can be corrected
-    func opened(_ l: Lesson) -> (Lesson, Pay?) {
-        guard l.paid else { return (l, nil) }
-        var x = l
-        let sum = Money.value(l.amount) ?? 0
-        x.paid = false; x.amount = ""; x.method = ""; x.note = ""
-        guard sum > 0 else { return (x, nil) }
-        return (x, Pay(id: payID(l), sid: l.sid, date: l.date, amount: sum, method: l.method, note: l.note, ls: [l.id]))
-    }
+    func opened(_ l: Lesson) -> (Lesson, Pay?) { doc.opened(l) }
     /// From a notification or the lock screen: all that is still missing for this lesson
     func pay(_ id: String, method: String = "") {
         now = Date()
@@ -239,38 +227,12 @@ final class Store: ObservableObject {
 
     // MARK: The lesson itself
 
-    enum Move { case started, onTime, notYet, extend(Int), asPlanned, ended }
-    /// Changes only what happened, never the plan
+    typealias Move = Doc.Move
     func change(_ id: String, _ m: Move) {
         now = Date()
-        guard let old = doc.lesson(id), !old.cx, old.date == today else { return }
-        var l = old, others = [Lesson]()
-        switch m {
-        case .started:
-            // Early is fine too
-            guard l.te.isEmpty, now < l.planEnd, now > l.planStart.addingTimeInterval(-4 * 3600) else { return }
-            l.ts = Day.time(now); l.wt = false
-            // Whoever was here before has finished
-            others = doc.lessons.filter { let g = doc.stage($0, now); return $0.id != id && $0.date == today && (g == .running || g == .grace || g == .overtime || g == .ask) && $0.start < now }
-                .map { var x = $0; x.te = Day.time(max(now, x.start.addingTimeInterval(60))); return x }
-        case .onTime:
-            guard l.te.isEmpty, l.start <= now else { return }
-            l.ts = l.time; l.wt = false
-        case .notYet:
-            guard l.ts.isEmpty, l.te.isEmpty else { return }
-            l.wt = true
-        case .extend(let n):
-            guard l.te.isEmpty, l.start <= now, l.longer.contains(n) else { return }
-            l.ex = String(n); l.wt = false
-            if l.ts.isEmpty { l.ts = l.time }
-        case .asPlanned:
-            guard l.te.isEmpty, l.finish <= now else { return }
-            l.te = Day.time(l.finish)
-        case .ended:
-            guard l.te.isEmpty, l.start < now else { return }
-            l.te = Day.time(max(now, l.start.addingTimeInterval(60)))
-        }
-        record([], lessons: [l] + others)
+        let a = doc.moved(id, m, now)
+        guard !a.isEmpty else { return }
+        record([], lessons: a)
         if case .extend = m { Buzz.shared.play(.notch) }
     }
     /// The first day on which lessons wait for an approval
@@ -284,13 +246,7 @@ final class Store: ObservableObject {
 
     /// The charge is final only from here. It is one of the few fixed lengths, and never by the minute.
     func approve(_ x: Lesson, _ minutes: Int) {
-        guard let old = doc.lesson(x.id) else { return }
-        var l = x, pays = [Pay]()
-        if l.te.isEmpty { l.te = Day.time(l.finish) }
-        if l.ts.isEmpty { l.ts = l.time }
-        l.bm = String(minutes); l.ba = false
-        // A lesson that got dearer after it was marked as paid
-        if l.paid, doc.cost(l) > doc.cost(old) + 0.005 { let (y, p) = opened(l); if let p { l = y; pays = [p] } }
+        guard let (l, pays) = doc.approved(x, minutes) else { return }
         record(pays, lessons: [l])
     }
 

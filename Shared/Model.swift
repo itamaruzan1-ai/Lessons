@@ -428,6 +428,8 @@ struct Doc: Codable, Equatable {
         // First every payment covers what it was given for, and only then the rest fills older holes
         for p in order {
             left[p.id] = max(0, p.amount)
+            // One device wrote this sum as a payment while the other still kept the old mark on the lesson: it is the same money, once
+            if p.id.hasPrefix("q-"), let l = by[String(p.id.dropFirst(2))], l.paid { left[p.id] = Doc.cents(max(0, p.amount - (Money.value(l.amount) ?? 0))) }
             for id in p.ls { if let l = by[id], l.sid == p.sid { give(p, l) } }
         }
         for p in order {
@@ -435,6 +437,74 @@ struct Doc: Codable, Equatable {
             if let x = left[p.id], x > 0 { b.credit[p.sid] = Doc.cents((b.credit[p.sid] ?? 0) + x) }
         }
         return b
+    }
+
+    /// The first payment of a lesson has a fixed id, so marking it on both devices gives one payment and not two
+    func payID(_ l: Lesson) -> String {
+        let id = "q-" + l.id
+        return Doc.isID(id) && !pays.contains { $0.id == id } ? id : UUID().uuidString.lowercased()
+    }
+    /// A lesson marked as paid the old way, as a payment that can be corrected
+    func opened(_ l: Lesson) -> (Lesson, Pay?) {
+        guard l.paid else { return (l, nil) }
+        var x = l
+        let sum = Money.value(l.amount) ?? 0
+        x.paid = false; x.amount = ""; x.method = ""; x.note = ""
+        guard sum > 0 else { return (x, nil) }
+        return (x, Pay(id: payID(l), sid: l.sid, date: l.date, amount: sum, method: l.method, note: l.note, ls: [l.id]))
+    }
+    /// What an approval writes. Only the hours, the charge and what was learned are taken from the sheet,
+    /// so a payment that came from the other device while it was open is not undone.
+    func approved(_ x: Lesson, _ minutes: Int) -> (Lesson, [Pay])? {
+        guard let old = lesson(x.id) else { return nil }
+        var l = old, pays = [Pay]()
+        l.ts = x.ts; l.te = x.te; l.ln = x.ln
+        if l.te.isEmpty { l.te = Day.time(l.finish) }
+        if l.ts.isEmpty { l.ts = l.time }
+        l.bm = String(minutes); l.ba = false; l.wt = false
+        // A lesson that got dearer after it was marked as paid
+        if l.paid, cost(l) > cost(old) + 0.005 { let (y, p) = opened(l); if let p { l = y; pays = [p] } }
+        return (l, pays)
+    }
+
+    // MARK: The lesson itself
+
+    enum Move { case started, onTime, notYet, extend(Int), asPlanned, ended }
+    /// The lessons that change when he answers. Nothing when the answer no longer fits. Only what happened changes, never the plan.
+    func moved(_ id: String, _ m: Move, _ now: Date) -> [Lesson] {
+        guard let old = lesson(id), !old.cx, old.date == Day.key(now) else { return [] }
+        var l = old, others = [Lesson]()
+        /// Whoever was still going on at that moment has finished then. One whose time had already passed keeps waiting for
+        /// his own answer: a pause between two lessons is not teaching, and must not be offered as a longer charge.
+        func close(_ at: Date) {
+            others = lessons.filter { let g = stage($0, now); return $0.id != id && $0.date == l.date && (g == .running || g == .ask) && $0.start < at && $0.finish > at }
+                .map { var x = $0; x.te = Day.time(max(at, x.start.addingTimeInterval(60))); return x }
+        }
+        switch m {
+        case .started:
+            // Early is fine too
+            guard l.te.isEmpty, now < l.planEnd, now > l.planStart.addingTimeInterval(-4 * 3600) else { return [] }
+            l.ts = Day.time(now); l.wt = false
+            close(now)
+        case .onTime:
+            guard l.te.isEmpty, l.start <= now else { return [] }
+            l.ts = l.time; l.wt = false
+            close(l.planStart)
+        case .notYet:
+            guard l.ts.isEmpty, l.te.isEmpty else { return [] }
+            l.wt = true
+        case .extend(let n):
+            guard l.te.isEmpty, l.start <= now, l.longer.contains(n) else { return [] }
+            l.ex = String(n); l.wt = false
+            if l.ts.isEmpty { l.ts = l.time }
+        case .asPlanned:
+            guard l.te.isEmpty, l.finish <= now else { return [] }
+            l.te = Day.time(l.finish)
+        case .ended:
+            guard l.te.isEmpty, l.start < now else { return [] }
+            l.te = Day.time(max(now, l.start.addingTimeInterval(60)))
+        }
+        return [l] + others
     }
 
     // MARK: Teaching hours
