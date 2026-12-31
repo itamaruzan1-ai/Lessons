@@ -130,7 +130,7 @@ struct LessonLive: Widget {
         HStack(spacing: 7) {
             switch p {
             case .soon:
-                if let u = URL(string: a.zoom), !a.zoom.isEmpty { Link(destination: u) { face("פתח זום", art: "ZoomS") } }
+                if let u = URL(string: a.zoom), !a.zoom.isEmpty { Link(destination: u) { face("", art: "ZoomWord") } }
                 else if let u = URL(string: a.chat), !a.chat.isEmpty { Link(destination: u) { face("וואטסאפ", art: "whatsapp") } }
                 if s.early { act(a, "start", "התחל עכשיו", true) }
             case .ask: act(a, "start", "התחל עכשיו", true); act(a, "ontime", "התחלנו בזמן"); act(a, "notyet", "עוד לא")
@@ -163,8 +163,7 @@ struct LessonLive: Widget {
     private func face(_ t: String, _ main: Bool = false, art: String = "") -> some View {
         HStack(spacing: 7) {
             if art == "whatsapp" { Image(art).renderingMode(.template).resizable().scaledToFit().frame(width: 19, height: 19) }
-            else if !art.isEmpty { Image(art).resizable().scaledToFit().frame(width: 23, height: 23) }
-            He(t).font(.he(17, .bold))
+            if art == "ZoomWord" { ZoomLabel(size: 17) } else { He(t).font(.he(17, .bold)) }
         }.foregroundStyle(main ? Color(rgb: 0x0B1220) : .white).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 40)
             .background(main ? Color(rgb: 0x1FDCC4) : .white.opacity(0.16), in: Capsule())
     }

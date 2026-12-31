@@ -121,7 +121,7 @@ struct LessonEditor: View {
                     if !s.phone.isEmpty { Contact(title: "התלמיד", phone: s.phone) }
                     if !s.pph.isEmpty { Contact(title: s.parent.isEmpty ? "הורה" : "הורה · " + s.parent, phone: s.pph) }
                     if first.start > store.now && !l.cx { remind(s) }
-                    if l.isZoom, !s.zl.isEmpty, let u = URL(string: s.zl) { Link(destination: u) { HStack(spacing: 8) { Image(systemName: "video.fill"); He("פתח זום") }.font(.he(17, .bold)).frame(maxWidth: .infinity, minHeight: 46).modifier(TealPill(radius: 14)) }.buttonStyle(PressStyle()) }
+                    if l.isZoom, !s.zl.isEmpty, let u = URL(string: s.zl) { Link(destination: u) { ZoomLabel(size: 17).frame(maxWidth: .infinity, minHeight: 46).modifier(TealPill(radius: 14)) }.buttonStyle(PressStyle()) }
                 } }
             }
         }

@@ -213,13 +213,13 @@ struct Hero: View {
         LessonActions(l: l)
         if running, let n = store.doc.after(l) { LiveNext(text: "\(store.name(n)) ב־\(Day.time(n.start))", close: n.start.timeIntervalSince(l.finish) <= 900) }
         HStack(spacing: 9) {
-            if l.isZoom, let z = s?.zl, !z.isEmpty, let u = URL(string: z) { pill("פתח זום", "video.fill", u) }
+            if l.isZoom, let z = s?.zl, !z.isEmpty, let u = URL(string: z) { pill("פתח זום", "zoom", u) }
             if let u = Phone.whatsapp(s?.anyPhone ?? "") { pill("וואטסאפ", "whatsapp", u) }
             if let u = Phone.call(s?.anyPhone ?? "") { pill("חיוג", "phone.fill", u) }
         }
     }
     private func pill(_ t: String, _ icon: String, _ u: URL) -> some View {
-        Link(destination: u) { HStack(spacing: 7) { Glyph(name: icon, size: 14); He(t) }.font(.he(15, .bold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 44).background(.white.opacity(0.15), in: Capsule()).overlay(Capsule().strokeBorder(.white.opacity(0.18))) }.buttonStyle(PressStyle())
+        Link(destination: u) { HStack(spacing: 7) { if icon == "zoom" { ZoomLabel(size: 15) } else { Glyph(name: icon, size: 14); He(t) } }.font(.he(15, .bold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 44).background(.white.opacity(0.15), in: Capsule()).overlay(Capsule().strokeBorder(.white.opacity(0.18))) }.buttonStyle(PressStyle())
     }
 }
 

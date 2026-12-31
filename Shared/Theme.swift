@@ -103,6 +103,17 @@ struct PlaceArt: View {
     var body: some View { Image(Art.place(zoom)).resizable().scaledToFit().frame(width: size, height: size).accessibilityHidden(true) }
 }
 
+/// "פתח", and the logo completes the words. In the colour of the text around it, and read aloud in full.
+struct ZoomLabel: View {
+    let size: CGFloat
+    var body: some View {
+        HStack(alignment: .center, spacing: size * 0.36) {
+            He("פתח").font(.he(size, .bold))
+            Image("ZoomWord").renderingMode(.template).resizable().scaledToFit().frame(height: size * 0.8)
+        }.lineLimit(1).accessibilityElement(children: .ignore).accessibilityLabel("פתח זום")
+    }
+}
+
 /// The illustrated stopwatch. The dial is empty in the picture, its centre is at 0.4985, 0.585.
 struct Stopwatch<Ring: View, Label: View>: View {
     let size: CGFloat
