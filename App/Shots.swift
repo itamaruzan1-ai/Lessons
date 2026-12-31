@@ -46,7 +46,7 @@ struct ShotsView: View {
             LiveCard(name: "דניאל", place: "בבית", start: t0.addingTimeInterval(-1300), end: t0.addingTimeInterval(2300), color: Color(rgb: 0x1FDCC4), zoom: false, phase: .running) { He("עוד 15 דק׳").font(.he(15, .bold)).foregroundStyle(.black).frame(maxWidth: .infinity, minHeight: 36).background(Color(rgb: 0x3DBB7E), in: Capsule()) }.frame(width: 361).background(Color(rgb: 0x110B52), in: RoundedRectangle(cornerRadius: 24))
             HStack { ForEach([25.0, 27, 58], id: \.self) { LiveStopwatch(start: t0.addingTimeInterval(-1300), end: t0.addingTimeInterval(2300), phase: .running, size: $0, time: false) } }.padding(8).background(.black, in: Capsule())
         }.padding(16).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(rgb: 0x3A4A66)).environment(\.layoutDirection, .rightToLeft).environment(\.locale, Locale(identifier: "he_IL")).preferredColorScheme(.dark)
-        await shot("\(out)/widgets.png", phone, faces)
+        await shot("\(out)/widgets.png", CGSize(width: phone.width, height: phone.height + 180), faces)
         UserDefaults.standard.set("light", forKey: "theme")
         for t in [Tab.home, .cal] { let ui = UI(); ui.tab = t; await shot("\(out)/light-\(t.rawValue).png", phone, RootView(ui: ui)) }
         UserDefaults.standard.set("dark", forKey: "theme")
