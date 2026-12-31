@@ -202,9 +202,16 @@ struct SettingsView: View {
             } else {
                 HStack { PeerLine(); Spacer(); Text(verbatim: "\(peer.code.prefix(4))-\(peer.code.suffix(4))").font(.system(size: 21, weight: .bold, design: .monospaced)).environment(\.layoutDirection, .leftToRight).textSelection(.enabled) }
                 note(peer.last.map { "סונכרן לאחרונה: \(Day.near(Day.key($0))) \(Day.time($0))" } ?? "הקלד את הקוד הזה במכשיר השני, בהגדרות.")
-                note("הסנכרון קורה כששני המכשירים קרובים והאפליקציה פתוחה בשניהם.")
+                note("הדרך המהירה: כששני המכשירים קרובים והאפליקציה פתוחה בשניהם.")
                 Button("ניתוק") { peer.unpair() }.font(.he(16, .medium)).foregroundStyle(Ink.red).frame(minHeight: 44).buttonStyle(PressStyle())
             }
+            Rectangle().fill(Ink.line).frame(height: 1)
+            He("גם דרך iCloud").font(.he(17, .bold))
+            note(CloudSync.on ? "פעיל, דרך התיקייה \(UserDefaults.standard.string(forKey: "backupName") ?? ""). בחר את אותה תיקייה גם במכשיר השני." : "כדי שהשינויים יעברו גם כשהאפליקציה סגורה במכשיר השני: בחר בשני המכשירים את אותה תיקייה ב־iCloud Drive. שם יישמרו גם הגיבויים.")
+            Button { FilePicker.folder { u in
+                guard Backup.choose(u) else { store.fail("אי אפשר להשתמש בתיקייה הזו"); return }
+                store.backupNow(); CloudSync.start()
+            } } label: { HStack(spacing: 8) { Image(systemName: "icloud"); He(CloudSync.on ? "החלפת תיקייה" : "בחירת תיקייה") }.font(.he(16, .bold)).foregroundStyle(Ink.accent).frame(minHeight: 44).contentShape(Rectangle()) }.buttonStyle(PressStyle())
     }
 
     @ViewBuilder private var backup: some View {

@@ -365,7 +365,7 @@ struct Sky: View {
     }
     /// Small and high, so that the sun stays in view and the ring stays clear.
     /// name, width, height on the card, seconds for one crossing, starting point, strength
-    private static let clouds: [(String, Double, Double, Double, Double, Double)] = [("cloud-3", 58, 62, 105, 0.72, 1), ("cloud-2", 92, 20, 140, 0.2, 1), ("cloud-1", 116, 40, 185, 0.5, 1), ("cloud-1", 170, 88, 260, 0.52, 0.2)]
+    private static let clouds: [(String, Double, Double, Double, Double, Double)] = [("cloud-3", 58, 46, 105, 0.72, 1), ("cloud-2", 92, 18, 140, 0.2, 1), ("cloud-1", 116, 27, 185, 0.5, 1), ("cloud-1", 170, 20, 260, 0.52, 0.2)]
     /// Below this are the buttons, and nothing passes behind their words
     private static let floor: Double = 135
 

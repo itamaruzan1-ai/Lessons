@@ -203,7 +203,7 @@ struct Hero: View {
                     HStack(spacing: 7) {
                         He(l.hours).font(.he(18, .bold))
                         PlaceArt(zoom: l.isZoom, size: 30, meet: !l.link.isEmpty)
-                        He(l.isZoom ? "אונליין" : "בבית").font(.he(17, .medium))
+                        He(!l.link.isEmpty ? "Google Meet" : l.isZoom ? "אונליין" : "בבית").font(.he(17, .medium))
                     }.lineLimit(1).minimumScaleFactor(0.75)
                 }
                 Spacer(minLength: 0)
@@ -213,13 +213,15 @@ struct Hero: View {
         LessonActions(l: l)
         if running, let n = store.doc.after(l) { LiveNext(text: "\(store.name(n)) ב־\(Day.time(n.start))", close: n.start.timeIntervalSince(l.finish) <= 900) }
         let online = OnlineRow.shown(l, stage, store.now)
-        if online && !l.link.isEmpty { OnlineRow(l: l, sky: true) }
-        HStack(spacing: 9) {
-            if let u = Phone.whatsapp(s?.anyPhone ?? "") { pill(s?.viaParent == true ? "וואטסאפ להורה" : "וואטסאפ", "whatsapp", u) }
-            if let u = Phone.call(s?.anyPhone ?? "") { pill(s?.viaParent == true ? "חיוג להורה" : "חיוג", "phone.fill", u) }
+        // With a meeting, the chat and the call are in its "more"
+        if online && !l.link.isEmpty { OnlineRow(l: l, sky: true) } else {
+            HStack(spacing: 9) {
+                if let u = Phone.whatsapp(s?.anyPhone ?? "") { pill(s?.viaParent == true ? "וואטסאפ להורה" : "וואטסאפ", "whatsapp", u) }
+                if let u = Phone.call(s?.anyPhone ?? "") { pill(s?.viaParent == true ? "חיוג להורה" : "חיוג", "phone.fill", u) }
+            }
+            // A meeting is one more tool, quiet below the usual two, and only from half an hour before a lesson online
+            if online { OnlineRow(l: l, sky: true) }
         }
-        // A meeting is one more tool, quiet below the usual two, and only from half an hour before a lesson online
-        if online && l.link.isEmpty { OnlineRow(l: l, sky: true) }
     }
     private func pill(_ t: String, _ icon: String, _ u: URL) -> some View {
         Link(destination: u) { HStack(spacing: 7) { Glyph(name: icon, size: 14); He(t) }.font(.he(15, .bold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 44).background(.white.opacity(0.15), in: Capsule()).overlay(Capsule().strokeBorder(.white.opacity(0.18))) }.buttonStyle(PressStyle())

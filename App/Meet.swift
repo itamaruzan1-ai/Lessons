@@ -161,23 +161,27 @@ struct OnlineRow: View {
                 Button { if meet.linked { make(s) } else { setup = true } } label: {
                     HStack(spacing: 8) {
                         if meet.busy == l.id { ProgressView().tint(sky ? .white : Ink.text).frame(width: 20, height: 20) } else { Image("GoogleMeet").resizable().scaledToFit().frame(width: 20, height: 20) }
-                        He(meet.busy == l.id ? "יוצר פגישה…" : "יצירת פגישה ב־Google Meet").font(.he(14, .medium)).lineLimit(1).minimumScaleFactor(0.8)
-                    }.opacity(0.95).frame(maxWidth: .infinity, minHeight: 44).overlay(Capsule().strokeBorder(edge)).contentShape(Capsule())
+                        He(meet.busy == l.id ? "יוצר פגישה…" : "יצירת פגישת Google Meet").font(.he(15, .medium)).lineLimit(1).minimumScaleFactor(0.8)
+                    }.frame(maxWidth: .infinity, minHeight: 44).background(sky ? .white.opacity(0.13) : Ink.card2, in: Capsule()).overlay(Capsule().strokeBorder(edge)).contentShape(Capsule())
                 }.buttonStyle(PressStyle()).disabled(meet.busy != nil)
                 // An old Zoom link is kept, and offered only in the page of the lesson
                 if !sky, let z = s?.zl, !z.isEmpty, let u = URL(string: z) { Link(destination: u) { ZoomLabel(size: 15).frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle()) }.buttonStyle(PressStyle()) }
             } else {
                 Button { join() } label: {
-                    HStack(spacing: 10) { Image("GoogleMeet").resizable().scaledToFit().frame(width: 27, height: 27).padding(5).background(.white, in: Circle()); He("הצטרף לשיעור").font(.he(19, .black)) }.frame(maxWidth: .infinity, minHeight: 54).modifier(TealPill(radius: 18))
+                    HStack(spacing: 10) { Image("GoogleMeet").resizable().scaledToFit().frame(width: 31, height: 31); He("הצטרף לשיעור").font(.he(19, .black)) }.frame(maxWidth: .infinity, minHeight: 54).modifier(TealPill(radius: 18))
                 }.buttonStyle(PressStyle())
                 HStack(spacing: 9) {
                     Button { deliver(s) } label: { small { Image("whatsapp").renderingMode(.template).resizable().scaledToFit().frame(width: 18, height: 18); He("שלח קישור") } }.buttonStyle(PressStyle())
                     Button { UIPasteboard.general.string = l.link; store.say("הקישור הועתק"); Buzz.shared.play(.placed) } label: { small { Image(systemName: "doc.on.doc"); He("העתק") } }.buttonStyle(PressStyle(quiet: true))
                     Menu {
+                        Button { go(s, "") } label: { Label(s?.viaParent == true ? "וואטסאפ להורה" : "וואטסאפ", systemImage: "message") }
+                        if let u = Phone.call(s?.anyPhone ?? "") { Button { openURL(u) } label: { Label(s?.viaParent == true ? "חיוג להורה" : "חיוג", systemImage: "phone") } }
+                        Divider()
                         Button { again = true } label: { Label("קישור חלופי", systemImage: "arrow.triangle.2.circlepath") }
                         Button(role: .destructive) { drop() } label: { Label("ביטול Meet, חזרה לאונליין רגיל", systemImage: "xmark.circle") }
                     } label: { small { if meet.busy == l.id { ProgressView() } else { Image(systemName: "ellipsis"); He("עוד") } } }.disabled(meet.busy != nil)
                 }
+                LinkLine(link: l.link)
             }
         }
         .foregroundStyle(sky ? .white : Ink.text)
@@ -185,11 +189,11 @@ struct OnlineRow: View {
             Button("המשך לוואטסאפ") { if let t = parent, let u = Phone.whatsapp(s?.pph ?? "", text: t) { openURL(u) }; parent = nil }
         }
         .confirmationDialog("כדי ליצור פגישה צריך לחבר פעם אחת את חשבון Google", isPresented: $setup, titleVisibility: .visible) {
-            Button("להגדרות של Google Meet") { ui.meet = true; ui.sheet = .settings }
+            Button("להגדרות של Google Meet") { ui.page = .meet; ui.sheet = .settings }
             Button("יש לי קישור, להדביק מהלוח") { paste(s) }
         }
         .confirmationDialog("הקישור הקודם יוחלף. מי שכבר קיבל אותו יצטרך את החדש.", isPresented: $again, titleVisibility: .visible) {
-            if meet.linked { Button("ליצור קישור חדש") { make(s, again: true) } } else { Button("להתחבר ל־Google") { ui.meet = true; ui.sheet = .settings } }
+            if meet.linked { Button("ליצור קישור חדש") { make(s, again: true) } } else { Button("להתחבר ל־Google") { ui.page = .meet; ui.sheet = .settings } }
             Button("להדביק קישור מהלוח") { paste(s) }
         }
         // The iPad of the same Apple account offers this page by itself, even when the app is closed there
@@ -238,9 +242,11 @@ struct OnlineRow: View {
         Task { await keep(t, s) }
     }
     private func keep(_ link: String, _ s: Student?) async {
+        LinkTrail.shared.make(link)
         withAnimation(.snappy) { store.setLink(l.id, link) }
         Buzz.shared.play(.placed)
-        // The iPad gets it before this app steps aside for WhatsApp
+        // On its way to the iPad by both roads, before this app steps aside for WhatsApp
+        await CloudSync.write(store.doc)
         await PeerSync.shared.flush()
         deliver(s)
     }

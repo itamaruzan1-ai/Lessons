@@ -27,15 +27,19 @@ struct LessonsApp: App {
                 store.now = Date()
                 Buzz.shared.warm()
                 PeerSync.shared.start()
+                CloudSync.start()
                 Task { await store.settle() }
             case .background:
                 Backup.daily(store.doc)
                 PeerSync.shared.stop()
+                CloudSync.stop()
                 LessonsApp.plan()
             default: break
             }
         }
         .backgroundTask(.appRefresh(LessonsApp.refresh)) {
+            // Whatever the other device left in the cloud, a new link included, is taken in even now
+            await CloudSync.read()
             await Store.shared.settle()
             await MainActor.run { LessonsApp.plan() }
         }

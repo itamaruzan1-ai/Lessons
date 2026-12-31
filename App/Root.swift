@@ -14,8 +14,8 @@ enum Sheet: Identifiable, Hashable {
     private(set) var forward = true
     func go(_ t: Tab) { withAnimation(.spring(duration: 0.38, bounce: 0.14)) { tab = t } }
     @Published var sheet: Sheet?
-    /// The settings open straight at Google Meet
-    var meet = false
+    /// The settings open straight at this page
+    var page: SettingsView.Page?
     @Published var day = Day.today()
     @Published var month = Day.today()
 
@@ -320,7 +320,7 @@ struct SheetHost: View {
             case .stats(let id): if let s = store.doc.student(id) { StudentPage(s: s) } else { Gone() }
             case .exam(let id): if let s = store.doc.student(id) { ExamSheet(Exam(sid: s.id, date: Day.add(store.today, 1), subject: store.doc.exams.max { $0.u < $1.u }?.subject ?? ""), isNew: true) } else { Gone() }
             case .editExam(let id): if let e = store.doc.exams.first(where: { $0.id == id }) { ExamSheet(e, isNew: false) } else { Gone() }
-            case .settings: SettingsView(ui.meet ? .meet : nil).onDisappear { ui.meet = false }
+            case .settings: SettingsView(ui.page).onDisappear { ui.page = nil }
             case .backup: SettingsView()
             }
         }.foregroundStyle(Ink.text).tint(Ink.accent).overlay(alignment: .bottom) { ToastLine(bottom: 26) }

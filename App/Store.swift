@@ -81,6 +81,7 @@ final class Store: ObservableObject {
         if Backup.needed(doc) { runBackup() }
         glance().save()
         WidgetCenter.shared.reloadAllTimelines()
+        await CloudSync.write(doc)
         await Reminders.shared.update(doc)
         await LiveLessons.update(doc)
     }
