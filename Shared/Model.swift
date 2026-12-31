@@ -222,21 +222,21 @@ struct Exam: Codable, Equatable, Identifiable, Hashable {
         return !asked && now >= from && now < Day.date(Day.add(date, 4), "00:00")
     }
     func howWasIt(_ s: Student) -> String {
-        guard s.viaParent else { return "היי \(s.name), איך היה ה\(title)?" }
-        return "היי\(s.parentName.isEmpty ? "" : " " + s.parentName), מה נשמע? איך היה ל\(s.name) ה\(title)?"
+        guard s.viaParent else { return "היי \(s.name), איך היה המבחן?" }
+        return "היי\(s.parentName.isEmpty ? "" : " " + s.parentName), מה נשמע? איך היה ל\(s.name) המבחן?"
     }
     func wish(_ s: Student, now: Date) -> String {
         let when = Day.key(now) == date ? "היום" : "מחר"
         if s.viaParent {
             let hi = s.parentName.isEmpty ? "היי, מה נשמע?" : "היי \(s.parentName), מה נשמע?"
-            let luck = "ל\(s.name) המון בהצלחה \(when) ב\(title) 🏆"
+            let luck = "ל\(s.name) המון בהצלחה \(when) במבחן 🏆"
             switch s.parentIs {
             case "f": return "\(hi) תמסרי \(luck) ותעדכני אותי איך היה"
             case "m": return "\(hi) תמסור \(luck) ותעדכן אותי איך היה"
             default: return "\(hi) רציתי לאחל \(luck) אשמח לשמוע אחר כך איך היה"
             }
         }
-        return "היי \(s.name), המון בהצלחה \(when) ב\(title)! 🏆"
+        return "היי \(s.name), המון בהצלחה \(when) במבחן! 🏆"
     }
 }
 
