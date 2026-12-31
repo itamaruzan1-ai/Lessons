@@ -18,10 +18,12 @@ struct Provider: TimelineProvider {
         let now = Date(), g = Glance.load() ?? Glance()
         // Redraws exactly when something changes: a lesson starts or ends, or a new day begins
         var at: Set<Date> = [now]
-        for l in g.items { for d in [l.start, l.end, l.start.addingTimeInterval(-12 * 3600 + 1)] where d > now { at.insert(d) } }
+        for l in g.items { for d in [l.start, l.end, l.start.addingTimeInterval(-12 * 3600 + 1), l.start.addingTimeInterval(-3600), l.start.addingTimeInterval(-600)] where d > now { at.insert(d) } }
         let midnight = Calendar.current.startOfDay(for: now)
         for i in 1...7 { at.insert(midnight.addingTimeInterval(Double(i) * 86400 + 5)) }
-        done(Timeline(entries: at.sorted().prefix(40).map { Entry(date: $0, g: g) }, policy: .atEnd))
+        // And the sky changes with the hour
+        for i in 0...1 { for h in WidgetSky.turns { let d = midnight.addingTimeInterval((Double(i) * 24 + h) * 3600 + 1); if d > now { at.insert(d) } } }
+        done(Timeline(entries: at.sorted().prefix(30).map { Entry(date: $0, g: g) }, policy: .atEnd))
     }
 }
 
@@ -49,27 +51,13 @@ private struct NextView: View {
         let run = e.g.current(e.date), l = run ?? e.g.next(e.date)
         switch family {
         case .accessoryInline:
-            He(l.map { "\($0.name) \(Day.near(Day.key($0.start), now: e.date)) \(Day.time($0.start))" } ?? "אין שיעורים קרובים").containerBackground(.clear, for: .widget)
+            He(l.map { run != nil ? "\($0.name) עד \(Day.time($0.end))" : "\($0.name) \(Day.near(Day.key($0.start), now: e.date)) \(Day.time($0.start))" } ?? "אין שיעורים קרובים").containerBackground(.clear, for: .widget)
         case .accessoryCircular:
-            ZStack {
-                AccessoryWidgetBackground()
-                if let l {
-                    if run != nil {
-                        ProgressView(timerInterval: l.start...l.end, countsDown: true, label: { EmptyView() }, currentValueLabel: { Image(systemName: l.zoom ? "video.fill" : "house.fill") }).progressViewStyle(.circular)
-                    } else { VStack(spacing: -2) { Image(systemName: l.zoom ? "video.fill" : "house.fill").font(.system(size: 13)); He(Day.time(l.start)).font(.he(15, .bold)).minimumScaleFactor(0.7) } }
-                } else { Image(systemName: "calendar") }
-            }.containerBackground(.clear, for: .widget)
+            ZStack { AccessoryWidgetBackground(); LockFace(g: e.g, now: e.date, round: true) }.containerBackground(.clear, for: .widget)
         case .accessoryRectangular:
-            VStack(alignment: .leading, spacing: 0) {
-                if let l {
-                    He(run != nil ? "עכשיו, עד \(Day.time(l.end))" : "\(Day.near(Day.key(l.start), now: e.date)) \(Day.time(l.start)) · \(l.zoom ? "זום" : "בבית")").font(.he(13))
-                    He(l.name).font(.he(18, .bold)).lineLimit(1).widgetAccentable()
-                    let to = run != nil ? l.end : l.start
-                    if to.timeIntervalSince(e.date) < 12 * 3600 { Text(timerInterval: e.date...max(to, e.date), countsDown: true).font(.he(14)).monospacedDigit() }
-                } else { He("אין שיעורים קרובים").font(.he(15, .bold)) }
-            }.frame(maxWidth: .infinity, alignment: .leading).containerBackground(.clear, for: .widget)
+            LockFace(g: e.g, now: e.date, round: false).widgetAccentable().containerBackground(.clear, for: .widget)
         default:
-            NextFace(g: e.g, now: e.date, wide: family == .systemMedium).environment(\.colorScheme, .dark).containerBackground(for: .widget) { WidgetNight() }
+            NextFace(g: e.g, now: e.date, wide: family == .systemMedium).environment(\.colorScheme, .dark).containerBackground(for: .widget) { WidgetSky(now: e.date, wide: family == .systemMedium) }
         }
     }
 }
@@ -84,7 +72,7 @@ struct DayWidget: Widget {
 private struct DayView: View {
     @Environment(\.widgetFamily) private var family
     let e: Entry
-    var body: some View { DayFace(g: e.g, now: e.date, rows: family == .systemLarge ? 6 : 2).environment(\.colorScheme, .dark).containerBackground(for: .widget) { WidgetNight() } }
+    var body: some View { DayFace(g: e.g, now: e.date, big: family == .systemLarge).environment(\.colorScheme, .dark).containerBackground(for: .widget) { WidgetNight() } }
 }
 
 struct WeekWidget: Widget {

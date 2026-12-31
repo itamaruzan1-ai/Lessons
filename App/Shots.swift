@@ -37,15 +37,25 @@ struct ShotsView: View {
         let t0 = Date()
         let g = Glance(items: [.init(id: "1", name: "דניאל", start: t0.addingTimeInterval(1500), end: t0.addingTimeInterval(5100), zoom: false, color: 0x8E24AA), .init(id: "2", name: "נועה", start: t0.addingTimeInterval(6000), end: t0.addingTimeInterval(9600), zoom: true, color: 0x039BE5)], unpaid: 2)
         let faces = VStack(spacing: 16) {
-            NextFace(g: g, now: t0, wide: false).padding(16).frame(width: 158, height: 158).environment(\.colorScheme, .dark).background(WidgetNight()).clipShape(RoundedRectangle(cornerRadius: 24))
-            NextFace(g: g, now: t0, wide: true).padding(16).frame(width: 338, height: 158).environment(\.colorScheme, .dark).background(WidgetNight()).clipShape(RoundedRectangle(cornerRadius: 24))
-            WeekFace(g: .sampleWeek, now: t0).padding(16).frame(width: 338, height: 158).environment(\.colorScheme, .dark).background(WidgetNight()).clipShape(RoundedRectangle(cornerRadius: 24))
-            DayFace(g: g, now: t0, rows: 2).padding(16).frame(width: 338, height: 158).environment(\.colorScheme, .dark).background(WidgetNight()).clipShape(RoundedRectangle(cornerRadius: 24))
             LiveCard(name: "דניאל", place: "בבית", start: t0.addingTimeInterval(1500), end: t0.addingTimeInterval(5100), color: Tint.bright(0x8E24AA), zoom: false, phase: .soon) { EmptyView() }.frame(width: 361).background(Tint.deep(0x8E24AA), in: RoundedRectangle(cornerRadius: 24))
             LiveCard(name: "נועה", place: "זום", start: t0.addingTimeInterval(1500), end: t0.addingTimeInterval(5100), color: Tint.bright(0x039BE5), zoom: true, phase: .soon) { EmptyView() }.frame(width: 361).background(Tint.deep(0x039BE5), in: RoundedRectangle(cornerRadius: 24))
             LiveCard(name: "דניאל", place: "בבית", start: t0.addingTimeInterval(-1300), end: t0.addingTimeInterval(2300), color: Color(rgb: 0x1FDCC4), zoom: false, phase: .running) { He("עוד 15 דק׳").font(.he(15, .bold)).foregroundStyle(.black).frame(maxWidth: .infinity, minHeight: 36).background(Color(rgb: 0x3DBB7E), in: Capsule()) }.frame(width: 361).background(Color(rgb: 0x110B52), in: RoundedRectangle(cornerRadius: 24))
             HStack { ForEach([25.0, 27, 58], id: \.self) { LiveStopwatch(start: t0.addingTimeInterval(-1300), end: t0.addingTimeInterval(2300), phase: .running, size: $0, time: false) } }.padding(8).background(.black, in: Capsule())
         }.padding(16).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(rgb: 0x3A4A66)).environment(\.layoutDirection, .rightToLeft).environment(\.locale, Locale(identifier: "he_IL")).preferredColorScheme(.dark)
+        func at(_ h: String) -> Date { Day.date(Day.today(), h) }
+        func item(_ n: String, _ a: String, _ b: String, _ zoom: Bool) -> Glance.Item { .init(id: n, name: n, start: at(a), end: at(b), zoom: zoom, color: zoom ? 0x039BE5 : 0x8E24AA) }
+        let w = Glance(items: [item("דניאל", "15:00", "16:00", false), item("יובל", "17:30", "18:30", true), item("מאיה", "18:45", "19:45", false), item("איתי", "20:00", "21:00", true)], unpaid: 2)
+        func next(_ h: String, _ wide: Bool) -> some View {
+            NextFace(g: w, now: at(h), wide: wide).padding(16).frame(width: wide ? 338 : 158, height: 158).environment(\.colorScheme, .dark).background(WidgetSky(now: at(h), wide: wide)).clipShape(RoundedRectangle(cornerRadius: 24))
+        }
+        func plain<V: View>(_ v: V, _ h: CGFloat = 158) -> some View { v.padding(16).frame(width: 338, height: h).environment(\.colorScheme, .dark).background(WidgetNight()).clipShape(RoundedRectangle(cornerRadius: 24)) }
+        let one = VStack(spacing: 14) { HStack(spacing: 14) { next("17:05", false); next("14:00", false) }; next("16:45", true); next("17:22", true); next("18:00", true); next("06:00", true) }
+        let two = VStack(spacing: 14) {
+            plain(WeekFace(g: .sampleWeek, now: t0)); plain(DayFace(g: w, now: at("17:05"), big: false)); plain(DayFace(g: w, now: at("17:05"), big: true), 354)
+            HStack(spacing: 20) { LockFace(g: w, now: at("17:05"), round: false).frame(width: 158, height: 72); LockFace(g: w, now: at("17:05"), round: true).frame(width: 72, height: 72) }.foregroundStyle(.white).padding(12).background(Color(rgb: 0x24406B))
+        }
+        await shot("\(out)/widgets-next.png", CGSize(width: 393, height: 900), one.environment(\.layoutDirection, .rightToLeft))
+        await shot("\(out)/widgets-day.png", CGSize(width: 393, height: 900), two.environment(\.layoutDirection, .rightToLeft))
         await shot("\(out)/widgets.png", CGSize(width: phone.width, height: phone.height + 180), faces)
         UserDefaults.standard.set("light", forKey: "theme")
         for t in [Tab.home, .cal] { let ui = UI(); ui.tab = t; await shot("\(out)/light-\(t.rawValue).png", phone, RootView(ui: ui)) }
