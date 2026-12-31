@@ -61,7 +61,7 @@ struct LessonEditor: View {
                 if let c = store.clash(l), !l.cx, !l.sid.isEmpty { clash(c) }
                 VStack(spacing: 8) { Label2("מיקום"); Choice(value: $l.mode, options: [("home", "בבית"), ("zoom", "זום")], art: ["home": "HomeS", "zoom": "ZoomS"]) }
                 if !l.sid.isEmpty { price }
-                if isNew { again } else { pay; notes }
+                if isNew { again } else { live; pay; notes }
                 if !isNew { Button("מחיקת השיעור", role: .destructive) { askDelete = true }.font(.he(16, .medium)).foregroundStyle(Ink.red).frame(minHeight: 44).buttonStyle(PressStyle()).padding(.top, 14) }
             }.padding(.horizontal, 20).padding(.bottom, 16)
                 .animation(.snappy(duration: 0.28), value: l).animation(.snappy(duration: 0.28), value: pickStudent).animation(.snappy(duration: 0.28), value: fixed)
@@ -331,6 +331,16 @@ struct LessonEditor: View {
             Toggle(isOn: $l.cx) { VStack(alignment: .leading, spacing: 0) { He("השיעור בוטל").font(.he(17, .medium)); if l.cx && got > 0 { He("\(Money.shekel(got)) יעברו ליתרה של התלמיד").font(.he(14)).foregroundStyle(Ink.mute) } } }.tint(Ink.orange)
         } }
     }
+    /// What the lock screen offers, here as well. It opens from there with a tap.
+    @ViewBuilder private var live: some View {
+        let now = store.now, stage = store.doc.stage(first, now)
+        if !l.cx && !changed && LessonActions.shown(stage, first, now, early: 7200) {
+            Card { VStack(alignment: .leading, spacing: 10) {
+                He(stage == .before ? "מתחילים מוקדם?" : LessonActions.head(stage, first, now)).font(.he(17, .bold))
+                LessonActions(l: first, early: 7200) { dismiss() }
+            } }
+        }
+    }
     @ViewBuilder private var notes: some View {
         if first.start <= store.now && !l.cx {
             Button { go(.wrap(l.id)) } label: {
@@ -340,9 +350,6 @@ struct LessonEditor: View {
                     Spacer(); He("תיקון").font(.he(15, .bold)).foregroundStyle(Ink.accent)
                 }.padding(14).panel(radius: 20).contentShape(Rectangle())
             }.buttonStyle(PressStyle())
-        }
-        if !isNew && !l.cx && first.date == store.today && first.ts.isEmpty && first.te.isEmpty && store.now < first.planEnd && store.now > first.planStart.addingTimeInterval(-7200) {
-            Button { store.change(l.id, .started); dismiss(); store.say("הספירה התחילה מעכשיו") } label: { He(store.now < first.planStart ? "מתחילים מוקדם? התחל עכשיו" : "התחלתם באיחור? התחל עכשיו").font(.he(16, .bold)).frame(maxWidth: .infinity, minHeight: 46).modifier(TealPill(radius: 15)) }.buttonStyle(PressStyle(quiet: true))
         }
         if let p = store.doc.lastNote(l.sid, before: l.startKey) { LastNote(p: p) }
         NoteCard(l: $l)

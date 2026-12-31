@@ -167,8 +167,6 @@ struct Hero: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var ui: UI
     let l: Lesson?
-    /// A longer lesson that would run into the next one, until he confirms it
-    @State private var ask: Int?
 
     var body: some View {
         let c = Day.cal.dateComponents([.hour, .minute], from: store.now)
@@ -199,7 +197,7 @@ struct Hero: View {
         Button { ui.sheet = .lesson(l.id) } label: {
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 0) {
-                    He(head(stage, l)).font(.he(15, .medium)).foregroundStyle(.white.opacity(0.92))
+                    He(LessonActions.head(stage, l, store.now)).font(.he(15, .medium)).foregroundStyle(.white.opacity(0.92))
                     He(store.name(l)).font(.he(31, .black)).lineLimit(1).minimumScaleFactor(0.6)
                     if !today { He("\(Day.near(l.date, now: store.now)) \(Day.short(l.date))").font(.he(16, .medium)) }
                     HStack(spacing: 7) {
@@ -212,23 +210,7 @@ struct Hero: View {
                 HeroClock(l: l)
             }.contentShape(Rectangle())
         }.buttonStyle(PressStyle()).padding(.top, running ? 12 : 16)
-        if stage != .before || l.start.timeIntervalSince(store.now) <= 900 { HStack(spacing: 8) {
-            switch stage {
-            case .before: act("התחל עכשיו") { store.change(l.id, .started) }
-            case .ask: act("התחל עכשיו") { store.change(l.id, .started) }; act("התחלנו בזמן") { store.change(l.id, .onTime) }; act("עוד לא") { store.change(l.id, .notYet) }
-            case .waiting: act("התחל עכשיו") { store.change(l.id, .started) }
-            case .running: act("סיים שיעור") { store.change(l.id, .ended); ui.sheet = .wrap(l.id) }
-            case .overtime:
-                // For ten minutes only the count, and then the question
-                if store.now.timeIntervalSince(l.finish) >= 600 {
-                    ForEach(l.longer.filter { l.start.addingTimeInterval(Double($0) * 60) > store.now }, id: \.self) { n in act((n == 90 ? "לשעה וחצי" : "לשעתיים") + " · עד \(Day.time(l.start.addingTimeInterval(Double(n) * 60)))", store.doc.blocks(l, n) != nil) { if store.doc.blocks(l, n) != nil { ask = n } else { store.change(l.id, .extend(n)) } } }
-                } else { act("סיים שיעור") { store.change(l.id, .ended); ui.sheet = .wrap(l.id) } }
-                act("סיימנו בזמן") { store.change(l.id, .asPlanned); ui.sheet = .wrap(l.id) }
-            case .ended: EmptyView()
-            }
-        }.confirmationDialog(ask.flatMap { store.doc.clashText(l, $0) } ?? "", isPresented: Binding(get: { ask != nil }, set: { if !$0 { ask = nil } }), titleVisibility: .visible) {
-            Button("להאריך בכל זאת") { if let n = ask { store.change(l.id, .extend(n)) }; ask = nil }
-        } }
+        LessonActions(l: l)
         if running, let n = store.doc.after(l) { LiveNext(text: "\(store.name(n)) ב־\(Day.time(n.start))", close: n.start.timeIntervalSince(l.finish) <= 900) }
         HStack(spacing: 9) {
             if l.isZoom, let z = s?.zl, !z.isEmpty, let u = URL(string: z) { pill("פתח זום", "video.fill", u) }
@@ -236,14 +218,62 @@ struct Hero: View {
             if let u = Phone.call(s?.anyPhone ?? "") { pill("חיוג", "phone.fill", u) }
         }
     }
-    private func head(_ s: Stage, _ l: Lesson) -> String {
-        switch s { case .before: "השיעור הבא"; case .ask: "התחלתם?"; case .waiting: "עוד לא התחיל"; case .running: "מתקיים עכשיו"; case .overtime, .ended: store.now.timeIntervalSince(l.finish) >= 600 ? "ממשיכים?" : "מעבר לזמן המתוכנן" }
-    }
-    private func act(_ t: String, _ hit: Bool = false, _ go: @escaping () -> Void) -> some View {
-        Button { withAnimation(.snappy) { go() } } label: { He(hit ? "⚠️ " + t : t).font(.he(15, .bold)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.65).padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 44).background(Color(rgb: 0x1FDCC4).opacity(0.3), in: Capsule()).overlay(Capsule().strokeBorder(Color(rgb: 0x1FDCC4).opacity(0.8))) }.buttonStyle(PressStyle(quiet: true))
-    }
     private func pill(_ t: String, _ icon: String, _ u: URL) -> some View {
         Link(destination: u) { HStack(spacing: 7) { Glyph(name: icon, size: 14); He(t) }.font(.he(15, .bold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 44).background(.white.opacity(0.15), in: Capsule()).overlay(Capsule().strokeBorder(.white.opacity(0.18))) }.buttonStyle(PressStyle())
+    }
+}
+
+/// The same answers as on the lock screen: beginning, ending, and going on. In the big card at home, and in the page of the lesson.
+struct LessonActions: View {
+    @EnvironmentObject var store: Store
+    @EnvironmentObject var ui: UI
+    let l: Lesson
+    /// How long before a lesson it may be started early
+    var early: Double = 900
+    /// After an answer that needs nothing more
+    var done: () -> Void = {}
+    /// A longer lesson that would run into the next one, until he confirms it
+    @State private var ask: Int?
+
+    static func head(_ s: Stage, _ l: Lesson, _ now: Date) -> String {
+        switch s { case .before: "השיעור הבא"; case .ask: "התחלתם?"; case .waiting: "עוד לא התחיל"; case .running: "מתקיים עכשיו"; case .overtime, .ended: now.timeIntervalSince(l.finish) >= 600 ? "ממשיכים?" : "מעבר לזמן המתוכנן" }
+    }
+    static func shown(_ s: Stage, _ l: Lesson, _ now: Date, early: Double) -> Bool { s != .ended && (s != .before || l.date == Day.key(now) && l.start.timeIntervalSince(now) <= early) }
+
+    var body: some View {
+        let stage = store.doc.stage(l, store.now)
+        if LessonActions.shown(stage, l, store.now, early: early) {
+            HStack(spacing: 8) { row(stage) }
+                .confirmationDialog(ask.flatMap { store.doc.clashText(l, $0) } ?? "", isPresented: Binding(get: { ask != nil }, set: { if !$0 { ask = nil } }), titleVisibility: .visible) {
+                    Button("להאריך בכל זאת") { if let n = ask { change(.extend(n)) }; ask = nil }
+                }
+        }
+    }
+    @ViewBuilder private func row(_ stage: Stage) -> some View {
+        switch stage {
+        case .before, .waiting: act("התחל עכשיו") { change(.started) }
+        case .ask:
+            act("התחל עכשיו") { change(.started) }
+            act("התחלנו בזמן") { change(.onTime) }
+            act("עוד לא") { change(.notYet) }
+        case .running: act("סיים שיעור") { end(.ended) }
+        case .overtime:
+            // For ten minutes only the count, and then the question
+            if store.now.timeIntervalSince(l.finish) >= 600 { ForEach(l.longer.filter { until($0) > store.now }, id: \.self) { n in longer(n) } }
+            else { act("סיים שיעור") { end(.ended) } }
+            act("סיימנו בזמן") { end(.asPlanned) }
+        case .ended: EmptyView()
+        }
+    }
+    private func until(_ n: Int) -> Date { l.start.addingTimeInterval(Double(n) * 60) }
+    private func longer(_ n: Int) -> some View {
+        let hit = store.doc.blocks(l, n) != nil, name = n == 90 ? "לשעה וחצי" : "לשעתיים"
+        return act("\(name) · עד \(Day.time(until(n)))", hit) { if hit { ask = n } else { change(.extend(n)) } }
+    }
+    private func change(_ m: Store.Move) { store.change(l.id, m); done() }
+    private func end(_ m: Store.Move) { store.change(l.id, m); ui.sheet = .wrap(l.id) }
+    private func act(_ t: String, _ hit: Bool = false, _ go: @escaping () -> Void) -> some View {
+        Button { withAnimation(.snappy) { go() } } label: { He(hit ? "⚠️ " + t : t).font(.he(15, .bold)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.65).padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 44).background(Color(rgb: 0x1FDCC4).opacity(0.3), in: Capsule()).overlay(Capsule().strokeBorder(Color(rgb: 0x1FDCC4).opacity(0.8))) }.buttonStyle(PressStyle(quiet: true))
     }
 }
 
