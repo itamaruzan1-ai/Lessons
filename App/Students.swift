@@ -17,7 +17,7 @@ struct StudentsView: View {
                 Head(title: "תלמידים", wide: wide)
                 if !all.isEmpty && q.isEmpty {
                     let from = Day.add(store.today, -30), active = Set(store.doc.lessons.filter { !$0.cx && $0.date >= from }.map(\.sid)).count
-                    Banner(title: "התלמידים שלי", value: all.count == 1 ? "תלמיד אחד" : "\(all.count) תלמידים", sub: "\(active) למדו או קבעו בחודש האחרון", art: "empty-students").rise(0)
+                    He("\(all.count == 1 ? "תלמיד אחד" : "\(all.count) תלמידים"), \(active) למדו או קבעו בחודש האחרון").font(.he(15)).foregroundStyle(Ink.mute)
                 }
                 if all.count > 6 { SearchBox(text: $name) }
                 if a.isEmpty && old.isEmpty && !q.isEmpty { Big("הוסף את \(q)", icon: "plus", tint: Ink.accent.opacity(0.16), on: Ink.accent) { ui.sheet = .newStudent(q); name = "" } }
@@ -38,16 +38,20 @@ struct StudentsView: View {
     private func row(_ s: Student) -> some View {
         let mine = store.doc.lessons.filter { $0.sid == s.id }
         let debt = mine.filter { store.status($0) == .unpaid }.reduce(0) { $0 + store.due($1) }, credit = store.credit(s.id)
-        let h = s.rate("home"), z = s.rate("zoom")
-        let price = h == 0 && z == 0 ? "ללא מחיר" : [h > 0 ? "\(Money.shekel(h)) בבית" : nil, z > 0 ? "\(Money.shekel(z)) זום" : nil].compactMap { $0 }.joined(separator: " · ")
+        let next = mine.filter { !$0.cx && $0.finish > store.now }.min { $0.startKey < $1.startKey }
+        let exam = store.doc.exams.filter { $0.sid == s.id && $0.date >= store.today && Day.gap(store.today, $0.date) <= 21 }.min { $0.date < $1.date }
+        let free = s.rate("home") == 0 && s.rate("zoom") == 0
+        let when = next.map { n in "\(Day.near(n.date, now: store.now))\(Day.gap(store.today, n.date) < 7 ? "" : " " + Day.short(n.date)) ב-\(n.time)" }
         return Card(pad: 0) {
             HStack(spacing: 6) {
                 Button { ui.sheet = .stats(s.id) } label: {
                     HStack(spacing: 12) {
                         Avatar(id: s.id, size: 50)
                         VStack(alignment: .leading, spacing: 1) {
-                            He(s.name).font(.he(18, .bold)).lineLimit(1)
-                            He(s.grade.isEmpty ? price : s.grade).font(.he(14)).foregroundStyle(Ink.mute).lineLimit(1)
+                            HStack(alignment: .firstTextBaseline, spacing: 6) { He(s.name).font(.he(18, .bold)); if !s.grade.isEmpty { He(s.grade).font(.he(13)).foregroundStyle(Ink.mute) } }.lineLimit(1)
+                            He(when ?? "אין שיעור קרוב").font(.he(14)).foregroundStyle(Ink.mute).lineLimit(1)
+                            if let exam { He("🍀 \(exam.title), \(Day.near(exam.date, now: store.now)) \(Day.short(exam.date))").font(.he(14, .medium)).foregroundStyle(Ink.green).lineLimit(1) }
+                            if free { He("לא הוגדר מחיר").font(.he(14, .medium)).foregroundStyle(Ink.orange) }
                         }
                         Spacer(minLength: 0)
                         if debt > 0 { He(Money.shekel(debt)).font(.he(17, .bold)).foregroundStyle(Ink.coral).accessibilityLabel("ממתין לתשלום \(Money.shekel(debt))") }
@@ -108,6 +112,7 @@ struct StudentPage: View {
                     Spacer()
                     Button { ui.sheet = .settle(s.id) } label: { He("רישום תשלום").font(.he(15, .bold)).padding(.horizontal, 15).frame(minHeight: 44).modifier(TealPill(radius: 22)) }.buttonStyle(PressStyle())
                 } }
+                ExamList(s: s)
                 contacts
                 if !s.notes.isEmpty { Card { VStack(alignment: .leading, spacing: 5) { Label2("רקע, מה לומדים, קשיים"); He(s.notes).font(.he(16)).textSelection(.enabled) } } }
                 Card { HStack { He("תעריף לשעה").font(.he(15)).foregroundStyle(Ink.mute); Spacer(); He(rates).font(.he(16, .bold)) } }
@@ -217,7 +222,7 @@ struct StudentEditor: View {
             Button(first.ar ? "החזר" : "העבר לארכיון") { archive() }
         }
         .confirmationDialog(count == 0 ? "למחוק את \(first.name)?" : count == 1 ? "למחוק את \(first.name) ואת השיעור שלו?" : "למחוק את \(first.name) ואת \(count) השיעורים שלו?", isPresented: $ask, titleVisibility: .visible) {
-            Button("מחק", role: .destructive) { dismiss(); store.removeStudent(first.id); store.say("נמחק"); Buzz.shared.play(.removed) }
+            Button("מחק", role: .destructive) { let old = store.doc; dismiss(); store.removeStudent(first.id); store.say("נמחק", Store.Act(title: "ביטול") { store.undo(old) }); Buzz.shared.play(.removed) }
         }
     }
     private var ahead: Int { store.doc.lessons.filter { $0.sid == first.id && !$0.cx && $0.start > store.now }.count }

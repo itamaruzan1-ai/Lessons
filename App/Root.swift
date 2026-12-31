@@ -6,7 +6,7 @@ enum Tab: Int, CaseIterable {
     var icon: String { ["house.fill", "calendar", "shekelsign.circle.fill", "person.2.fill"][rawValue] }
 }
 enum Sheet: Identifiable, Hashable {
-    case lesson(String), new(String), newPaid, repeatLesson(String), pay(String), settle(String), payment(String), fixPay(String), wrap(String), student(String), newStudent(String), stats(String), settings, backup
+    case lesson(String), new(String), newPaid, repeatLesson(String), pay(String), settle(String), payment(String), fixPay(String), wrap(String), student(String), newStudent(String), stats(String), exam(String), editExam(String), settings, backup
     var id: Self { self }
 }
 @MainActor final class UI: ObservableObject {
@@ -189,9 +189,15 @@ struct ToastLine: View {
     let bottom: CGFloat
     var body: some View {
         ZStack { if let t = store.toast {
-            He(t).font(.he(16, .medium)).padding(.horizontal, 20).padding(.vertical, 12).background(Ink.text, in: Capsule()).foregroundStyle(Ink.bg)
-                .padding(.bottom, bottom).padding(.horizontal, 20).transition(.move(edge: .bottom).combined(with: .opacity))
-        } }.allowsHitTesting(false)
+            HStack(spacing: 14) {
+                He(t).font(.he(16, .medium))
+                if let a = store.toastAct {
+                    Button { store.hush(); a.run() } label: { He(a.title).font(.he(16, .black)).foregroundStyle(Color(rgb: 0x5B3BE0)).frame(minHeight: 44).contentShape(Rectangle()) }.buttonStyle(PressStyle())
+                }
+            }
+            .padding(.horizontal, 20).padding(.vertical, store.toastAct == nil ? 12 : 2).background(Color(rgb: 0xF1F2FC), in: Capsule()).foregroundStyle(Color(rgb: 0x0B0D1C)).shadow(color: .black.opacity(0.35), radius: 12, y: 5)
+            .padding(.bottom, bottom).padding(.horizontal, 20).transition(.move(edge: .bottom).combined(with: .opacity))
+        } }.allowsHitTesting(store.toastAct != nil)
     }
 }
 
@@ -301,6 +307,8 @@ struct SheetHost: View {
             case .student(let id): if let s = store.doc.student(id) { StudentEditor(s) } else { Gone() }
             case .newStudent(let n): StudentEditor(Student(name: n), isNew: true)
             case .stats(let id): if let s = store.doc.student(id) { StudentPage(s: s) } else { Gone() }
+            case .exam(let id): if let s = store.doc.student(id) { ExamSheet(Exam(sid: s.id, date: Day.add(store.today, 1), subject: store.doc.exams.max { $0.u < $1.u }?.subject ?? ""), isNew: true) } else { Gone() }
+            case .editExam(let id): if let e = store.doc.exams.first(where: { $0.id == id }) { ExamSheet(e, isNew: false) } else { Gone() }
             case .settings: SettingsView()
             case .backup: SettingsView()
             }

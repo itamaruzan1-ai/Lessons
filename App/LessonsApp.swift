@@ -85,6 +85,14 @@ final class Delegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterD
         let store = Store.shared
         if let m = Reminders.methods[action] { await Delegate.paid(id, m); return }
         if action == "more" { await Delegate.time(id, .more(15)); return }
+        if let e = store.doc.exams.first(where: { $0.id == id }) {
+            guard action == "luck", let s = store.doc.student(e.sid) else { return }
+            var x = e; x.wished = true
+            let text = e.wish(s, now: Date())
+            store.put(x)
+            if let u = Phone.whatsapp(s.phone.isEmpty ? s.pph : s.phone, text: text) { await UIApplication.shared.open(u) }
+            return
+        }
         let s = store.doc.lesson(id).flatMap { store.doc.student($0.sid) }
         switch action {
         case "zoom": if let u = URL(string: s?.zl ?? "") { await UIApplication.shared.open(u) }

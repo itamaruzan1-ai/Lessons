@@ -10,6 +10,7 @@ struct SettingsView: View {
     @AppStorage("fs") private var fs = 1.0
     @AppStorage("owner") private var owner = "איתמר"
     @AppStorage("askPaid") private var askPaid = true
+    @AppStorage("askLuck") private var askLuck = true
     @AppStorage("liveOn") private var liveOn = true
     @AppStorage("liveLead") private var liveLead = 30
     @AppStorage("backupName") private var backupName = ""
@@ -106,6 +107,7 @@ struct SettingsView: View {
                 row("שעת הסיכום") { DatePicker("שעת הסיכום", selection: Binding(get: { Day.date(store.today, store.doc.morning) }, set: { store.set("rm", Day.time($0)) }).ticking(), displayedComponents: .hourAndMinute).labelsHidden() }
             }
             Toggle(isOn: $askPaid) { He("בסוף שיעור לשאול אם שולם").font(.he(17)) }.tint(Ink.green).onChange(of: askPaid) { Task { await store.settle() } }
+            Toggle(isOn: $askLuck) { He("בבוקר של מבחן להזכיר לאחל בהצלחה").font(.he(17)) }.tint(Ink.green).onChange(of: askLuck) { Task { await store.settle() } }
             note("בלחיצה ארוכה על ההתראה אפשר לסמן ביט, מזומן או פייבוקס בלי לפתוח את האפליקציה.")
     }
 

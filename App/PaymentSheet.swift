@@ -141,11 +141,12 @@ struct PaymentSheet: View {
         })
         .confirmationDialog("לבטל את התשלום? השיעורים שהוא כיסה יחזרו לרשימת הממתינים", isPresented: $ask, titleVisibility: .visible) {
             Button("בטל את התשלום", role: .destructive) {
+                let before = store.doc
                 dismiss()
                 withAnimation(.snappy) {
                     if let old, let l = store.doc.lesson(old.id) { store.record([], lessons: [store.opened(l).0]) } else if let edit { store.removePay(edit.id) }
                 }
-                store.say("התשלום בוטל"); Buzz.shared.play(.removed)
+                store.say("התשלום בוטל", Store.Act(title: "ביטול") { store.undo(before) }); Buzz.shared.play(.removed)
             }
         }
     }

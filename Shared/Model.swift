@@ -172,6 +172,41 @@ struct Pay: Codable, Equatable, Identifiable, Hashable {
     }
 }
 
+/// An exam that a student told about, to wish good luck in time
+struct Exam: Codable, Equatable, Identifiable, Hashable {
+    var id: String
+    var u: Int64 = 0
+    var sid: String
+    var date: String
+    /// Empty when the hour is not known
+    var time = "", subject = ""
+    var wished = false
+
+    init(id: String = UUID().uuidString.lowercased(), sid: String, date: String, time: String = "", subject: String = "") {
+        self.id = id; self.sid = sid; self.date = date; self.time = time; self.subject = subject
+    }
+    enum CodingKeys: String, CodingKey { case id, u, sid, date, time, subject, wished }
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        sid = try c.decode(String.self, forKey: .sid)
+        date = try c.decode(String.self, forKey: .date)
+        u = c.stamp(.u)
+        time = c.loose(.time); subject = c.loose(.subject); wished = c.flag(.wished)
+        if !Day.isTime(time) { time = "" }
+    }
+    /// מבחן במתמטיקה
+    var title: String { subject.isEmpty ? "מבחן" : "מבחן ב" + subject }
+    /// When there is no longer a point in wishing: when it begins, or in the afternoon if the hour is not known
+    var closes: Date { Day.date(date, time.isEmpty ? "16:00" : time) }
+    /// The evening before, and the day itself until it begins
+    func due(_ now: Date) -> Bool { !wished && now < closes && now >= Day.date(Day.add(date, -1), "17:00") }
+    func wish(_ s: Student, now: Date) -> String {
+        let when = Day.key(now) == date ? "היום" : "מחר"
+        return s.phone.isEmpty && !s.pph.isEmpty ? "היי, המון בהצלחה ל\(s.name) \(when) ב\(title)! 🍀" : "היי \(s.name), המון בהצלחה \(when) ב\(title)! 🍀"
+    }
+}
+
 /// The division of all the payments between the lessons at one moment
 struct Book: Equatable {
     struct Part: Equatable { var lesson: String, sum: Double }
@@ -191,6 +226,7 @@ struct Doc: Codable, Equatable {
     var students: [Student] = []
     var lessons: [Lesson] = []
     var pays: [Pay] = []
+    var exams: [Exam] = []
     /// id → time of deletion
     var del: [String: Int64] = [:]
     /// setting → time of change
@@ -213,6 +249,7 @@ struct Doc: Codable, Equatable {
         students = try c.decode([Student].self, forKey: Key("students"))
         lessons = try c.decode([Lesson].self, forKey: Key("lessons"))
         pays = c.contains(Key("pays")) ? try c.decode([Pay].self, forKey: Key("pays")) : []
+        exams = c.contains(Key("exams")) ? try c.decode([Exam].self, forKey: Key("exams")) : []
         func stamps(_ k: String) -> [String: Int64] {
             let raw = ((try? c.decodeIfPresent([String: Double].self, forKey: Key(k))) ?? nil) ?? [:]
             return raw.filter { $0.value > 0 && $0.value < 9_007_199_254_740_992 }.mapValues { Int64($0) }
@@ -233,6 +270,7 @@ struct Doc: Codable, Equatable {
         try c.encode(students, forKey: Key("students"))
         try c.encode(lessons, forKey: Key("lessons"))
         if !pays.isEmpty { try c.encode(pays, forKey: Key("pays")) }
+        if !exams.isEmpty { try c.encode(exams, forKey: Key("exams")) }
         try c.encode(del, forKey: Key("del"))
         try c.encode(cv, forKey: Key("cv"))
         for (k, v) in set {
@@ -374,6 +412,12 @@ struct Doc: Codable, Equatable {
         for l in lessons where !l.cx && l.date >= from && l.date <= today && here.contains(l.sid) { score[l.sid, default: 0] += 1 / (1 + Double(Day.gap(l.date, today)) / 7) }
         return score.sorted { ($0.value, $1.key) > ($1.value, $0.key) }.prefix(n).map(\.key)
     }
+    /// The later lessons of the same fixed hour: same student, weekday and times
+    func followers(_ l: Lesson, now: Date) -> [Lesson] {
+        let w = Day.weekday(l.date)
+        return lessons.filter { $0.sid == l.sid && $0.id != l.id && !$0.cx && $0.time == l.time && $0.endTime == l.endTime && $0.startKey > l.startKey && Day.weekday($0.date) == w && $0.start > now }
+            .sorted { $0.startKey < $1.startKey }
+    }
     enum Why: Equatable { case habit, free }
     /// A time worth offering, or nil when there is no honest answer
     func suggest(_ day: String, sid: String, length: Int, now: Date, except id: String = "") -> (time: Int, why: Why)? {
@@ -401,7 +445,8 @@ struct Doc: Codable, Equatable {
         func ids(_ a: [String]) throws {
             guard Set(a).count == a.count, a.allSatisfy(Doc.isID) else { throw BadFile(why: "יש בקובץ רשומות כפולות או פגומות") }
         }
-        try ids(students.map(\.id)); try ids(lessons.map(\.id)); try ids(pays.map(\.id))
+        try ids(students.map(\.id)); try ids(lessons.map(\.id)); try ids(pays.map(\.id)); try ids(exams.map(\.id))
+        guard exams.allSatisfy({ Doc.isID($0.sid) && Day.isDay($0.date) }) else { throw BadFile(why: "יש בקובץ מבחן לא תקין") }
         guard pays.allSatisfy({ Doc.isID($0.sid) && Day.isDay($0.date) && $0.amount.isFinite }) else { throw BadFile(why: "יש בקובץ תשלום לא תקין") }
         for l in lessons {
             guard Doc.isID(l.sid), Day.isDay(l.date), Day.isTime(l.time), l.end.isEmpty || Day.isTime(l.end) else {
@@ -428,6 +473,7 @@ struct Doc: Codable, Equatable {
         d.students.sort { $0.id < $1.id }
         d.lessons.sort { ($0.date, $0.time, $0.id) < ($1.date, $1.time, $1.id) }
         d.pays.sort { ($0.date, $0.id) < ($1.date, $1.id) }
+        d.exams.sort { ($0.date, $0.id) < ($1.date, $1.id) }
         return d
     }
 
@@ -436,6 +482,7 @@ struct Doc: Codable, Equatable {
         for s in students { m = max(m, s.u) }
         for l in lessons { m = max(m, l.u) }
         for p in pays { m = max(m, p.u) }
+        for e in exams { m = max(m, e.u) }
         for t in del.values { m = max(m, t) }
         for t in cv.values { m = max(m, t) }
         return m
@@ -477,7 +524,7 @@ struct Doc: Codable, Equatable {
                 r.cv[k] = t > 0 ? t : nil
             }
         }
-        var students: [String: Student] = [:], lessons: [String: Lesson] = [:], pays: [String: Pay] = [:]
+        var students: [String: Student] = [:], lessons: [String: Lesson] = [:], pays: [String: Pay] = [:], exams: [String: Exam] = [:]
         for d in [one, two] {
             for s in d.students {
                 if let old = students[s.id], !newer(s, s.u, than: old, old.u) { continue }
@@ -490,6 +537,10 @@ struct Doc: Codable, Equatable {
             for p in d.pays {
                 if let old = pays[p.id], !newer(p, p.u, than: old, old.u) { continue }
                 pays[p.id] = p
+            }
+            for e in d.exams {
+                if let old = exams[e.id], !newer(e, e.u, than: old, old.u) { continue }
+                exams[e.id] = e
             }
         }
         r.students = students.values.filter { s in r.del[s.id].map { $0 < s.u } ?? true }
@@ -505,6 +556,11 @@ struct Doc: Codable, Equatable {
             if let t = r.del[p.id], t >= p.u { continue }
             r.pays.append(p)
         }
+        for e in exams.values {
+            if !active.contains(e.sid), let gone = r.del[e.sid] { r.del[e.id] = max(r.del[e.id] ?? 0, gone, e.u) }
+            if let t = r.del[e.id], t >= e.u { continue }
+            r.exams.append(e)
+        }
         return r.sorted()
     }
 
@@ -513,14 +569,16 @@ struct Doc: Codable, Equatable {
         var r = Doc()
         r.del = current.del
         r.set = current.set; r.cv = current.cv
-        let keepS = Set(file.students.map(\.id)), keepL = Set(file.lessons.map(\.id)), keepP = Set(file.pays.map(\.id))
+        let keepS = Set(file.students.map(\.id)), keepL = Set(file.lessons.map(\.id)), keepP = Set(file.pays.map(\.id)).union(file.exams.map(\.id))
         for s in current.students where !keepS.contains(s.id) { r.del[s.id] = t }
         for l in current.lessons where !keepL.contains(l.id) { r.del[l.id] = t }
         for p in current.pays where !keepP.contains(p.id) { r.del[p.id] = t }
+        for e in current.exams where !keepP.contains(e.id) { r.del[e.id] = t }
         for (id, when) in file.del where !keepS.contains(id) && !keepL.contains(id) && !keepP.contains(id) { r.del[id] = max(r.del[id] ?? 0, when) }
         r.students = file.students.map { var s = $0; s.u = t; return s }
         r.lessons = file.lessons.map { var l = $0; l.u = t; return l }
         r.pays = file.pays.map { var p = $0; p.u = t; return p }
+        r.exams = file.exams.map { var e = $0; e.u = t; return e }
         // The restored rows are newer than any earlier deletion of them.
         for id in keepS.union(keepL).union(keepP) { r.del[id] = nil }
         for (k, v) in file.set { r.set[k] = v; r.cv[k] = t }

@@ -11,6 +11,10 @@ final class Store: ObservableObject {
     /// How the payments are divided right now
     private(set) var book = Book()
     @Published var toast: String?
+    /// One thing that can be done from the message
+    struct Act { var title: String, run: () -> Void }
+    @Published var toastAct: Act?
+    private var said = 0
     /// Lesson to open after a tap on a notification or a widget
     @Published var openLesson: String?
     struct Cheer: Equatable { var id = UUID(); var name: String, amount: Double }
@@ -145,6 +149,8 @@ final class Store: ObservableObject {
         for l in d.lessons where l.sid == id { d.del[l.id] = t }
         for p in d.pays where p.sid == id { d.del[p.id] = t }
         d.pays.removeAll { $0.sid == id }
+        for e in d.exams where e.sid == id { d.del[e.id] = t }
+        d.exams.removeAll { $0.sid == id }
         d.lessons.removeAll { $0.sid == id }
         d.students.removeAll { $0.id == id }; d.del[id] = t
         commit(d)
@@ -155,6 +161,26 @@ final class Store: ObservableObject {
         d.set[k] = v; d.cv[k] = tick()
         commit(d)
     }
+    func put(_ e: Exam) {
+        var d = doc, e = e
+        e.u = tick()
+        if let i = d.exams.firstIndex(where: { $0.id == e.id }) { d.exams[i] = e } else { d.exams.append(e) }
+        commit(d)
+    }
+    func removeExam(_ id: String) {
+        var d = doc
+        d.exams.removeAll { $0.id == id }; d.del[id] = tick()
+        commit(d)
+    }
+    /// Those to wish good luck now, the nearest first
+    var luck: [Exam] { doc.exams.filter { $0.due(now) && doc.student($0.sid) != nil }.sorted { $0.closes < $1.closes } }
+
+    /// Everything as it was a moment ago
+    func undo(_ old: Doc) {
+        withAnimation(.snappy) { commit(Doc.restore(old, over: doc, at: tick())) }
+        say("הוחזר")
+    }
+
     // MARK: Payments
 
     func due(_ l: Lesson) -> Double { doc.due(l, book) }
@@ -254,13 +280,16 @@ final class Store: ObservableObject {
 
     func demo(_ d: Doc, now: Date) { doc = d.colored(); self.now = now }
 
-    func say(_ t: String) {
-        withAnimation(.spring(duration: 0.35)) { toast = t }
+    func say(_ t: String, _ act: Act? = nil) {
+        said += 1
+        let mine = said
+        withAnimation(.spring(duration: 0.35)) { toast = t; toastAct = act }
         Task {
-            try? await Task.sleep(nanoseconds: 2_300_000_000)
-            if toast == t { withAnimation(.easeOut(duration: 0.25)) { toast = nil } }
+            try? await Task.sleep(nanoseconds: act == nil ? 2_300_000_000 : 6_000_000_000)
+            if mine == said { hush() }
         }
     }
+    func hush() { withAnimation(.easeOut(duration: 0.25)) { toast = nil; toastAct = nil } }
 
     // MARK: Reading
 

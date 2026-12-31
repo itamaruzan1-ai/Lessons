@@ -15,6 +15,7 @@ struct LessonEditor: View {
     @State private var addStudent = false
     @State private var askDelete = false
     @State private var askLeave = false
+    @State private var askSeries = false
     /// The offered hour follows the student and the day until he picks an hour himself
     @State private var auto: Bool
     private let first: Lesson, isNew: Bool
@@ -78,12 +79,24 @@ struct LessonEditor: View {
                 Button("מחק והשאר את הכסף ליתרה", role: .destructive) { remove(true) }
                 Button("מחק גם את התשלום", role: .destructive) { remove(false) }
             } else { Button("מחק", role: .destructive) { remove(false) } }
+            if !later.isEmpty { Button("מחק גם את \(later.count == 1 ? "השיעור הקבוע הבא" : "\(later.count) השיעורים הקבועים הבאים")", role: .destructive) { remove(true, series: true) } }
         }
-        .confirmationDialog("לשמור את השינויים בשיעור?", isPresented: $askLeave, titleVisibility: .visible) { Button("שמור") { save() }; Button("צא בלי לשמור", role: .destructive) { dismiss() } }
+        .confirmationDialog("יש עוד \(later.count == 1 ? "שיעור אחד" : "\(later.count) שיעורים") באותו יום ובאותה שעה", isPresented: $askSeries, titleVisibility: .visible) {
+            Button(l.cx ? "בטל רק את השיעור הזה" : "שנה רק את השיעור הזה") { commit([]) }
+            Button(l.cx ? "בטל גם את כל הבאים" : "שנה גם את כל הבאים") { commit(later) }
+        }
+        .confirmationDialog("לשמור את השינויים בשיעור?", isPresented: $askLeave, titleVisibility: .visible) { Button("שמור") { Task { try? await Task.sleep(nanoseconds: 400_000_000); save() } }; Button("צא בלי לשמור", role: .destructive) { dismiss() } }
     }
 
     private var money: Double { isNew ? 0 : store.received(first) }
-    private func remove(_ keep: Bool) { dismiss(); withAnimation { store.removeLesson(first.id, keepMoney: keep) }; store.say("נמחק"); Buzz.shared.play(.removed) }
+    /// The rest of the same fixed hour
+    private var later: [Lesson] { isNew ? [] : store.doc.followers(first, now: store.now) }
+    private func remove(_ keep: Bool, series: Bool = false) {
+        let old = store.doc, all = [first] + (series ? later : [])
+        dismiss()
+        withAnimation { for x in all { store.removeLesson(x.id, keepMoney: keep) } }
+        store.say(all.count > 1 ? "נמחקו \(all.count) שיעורים" : "נמחק", Store.Act(title: "ביטול") { store.undo(old) }); Buzz.shared.play(.removed)
+    }
 
     // MARK: Student
 
@@ -106,10 +119,20 @@ struct LessonEditor: View {
                     if s.phone.isEmpty && s.pph.isEmpty { He("אין טלפון שמור לתלמיד").font(.he(15)).foregroundStyle(Ink.mute).frame(maxWidth: .infinity, alignment: .leading) }
                     if !s.phone.isEmpty { Contact(title: "התלמיד", phone: s.phone) }
                     if !s.pph.isEmpty { Contact(title: s.parent.isEmpty ? "הורה" : "הורה · " + s.parent, phone: s.pph) }
+                    if first.start > store.now && !l.cx { remind(s) }
                     if l.isZoom, !s.zl.isEmpty, let u = URL(string: s.zl) { Link(destination: u) { HStack(spacing: 8) { Image(systemName: "video.fill"); He("פתח זום") }.font(.he(17, .bold)).frame(maxWidth: .infinity, minHeight: 46).modifier(TealPill(radius: 14)) }.buttonStyle(PressStyle()) }
                 } }
             }
         }
+    }
+
+    /// WhatsApp with a ready reminder. Nothing is sent until he presses send there.
+    @ViewBuilder private func remind(_ s: Student) -> some View {
+        let student = Phone.whatsapp(s.phone, text: LessonText.reminder(first, s, parent: false, now: store.now)), parent = Phone.whatsapp(s.pph, text: LessonText.reminder(first, s, parent: true, now: store.now))
+        let face = HStack(spacing: 8) { Glyph(name: "whatsapp", size: 15); He("שליחת תזכורת על השיעור") }.font(.he(16, .bold)).foregroundStyle(Ink.text).frame(maxWidth: .infinity, minHeight: 46).background(Ink.card2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        if let student, let parent {
+            Menu { Link("אל התלמיד", destination: student); Link("אל \(s.parent.isEmpty ? "ההורה" : s.parent)", destination: parent) } label: { face }
+        } else if let u = student ?? parent { Link(destination: u) { face }.buttonStyle(PressStyle()) }
     }
 
     private var byName: [Student] { store.active }
@@ -341,6 +364,18 @@ struct LessonEditor: View {
     }
     private func save() {
         guard check() else { return }
+        let moved = l.date != first.date || l.time != first.time || l.endTime != first.endTime || l.mode != first.mode || l.cp != first.cp || l.cx && !first.cx
+        if moved && !later.isEmpty && l.sid == first.sid { askSeries = true } else { commit([]) }
+    }
+    /// `also`: the later lessons of the fixed hour, which get the same change
+    private func commit(_ also: [Lesson]) {
+        let old = store.doc, name = store.doc.student(l.sid)
+        let shift = Day.gap(first.date, l.date)
+        let others = also.map { o -> Lesson in
+            var y = o
+            y.date = Day.add(o.date, shift); y.time = l.time; y.end = l.endTime; y.mode = l.mode; y.cp = l.cp; y.cx = l.cx
+            return y
+        }
         var all = series, pays = [Pay]()
         for i in all.indices where i > 0 { all[i].id = UUID().uuidString.lowercased() }
         // A canceled lesson, or one that became dearer, gives its old mark back as money
@@ -350,11 +385,29 @@ struct LessonEditor: View {
         let x = all[0]
         dismiss()
         withAnimation(.snappy) {
-            if isNew { store.put(all) } else { store.record(pays, lessons: [clean(x)]) }
+            if isNew { store.put(all) } else { store.record(pays, lessons: [clean(x)] + others) }
             ui.day = x.date; ui.month = x.date
         }
-        store.say(all.count > 1 ? "נקבעו \(all.count) שיעורים" : isNew ? "השיעור נקבע" : "נשמר")
+        let hits = others.filter { store.clash($0) != nil && !$0.cx }.count
+        let text = all.count > 1 ? "נקבעו \(all.count) שיעורים" : isNew ? "השיעור נקבע" : others.isEmpty ? (x.cx && !first.cx ? "השיעור בוטל" : "נשמר") : "\(others.count + 1) שיעורים עודכנו" + (hits > 0 ? ", \(hits) חופפים" : "")
+        let time = !isNew && !x.cx && x.start > store.now && (x.date != first.date || x.time != first.time)
+        if !isNew && x.cx && !first.cx { store.say(text, Store.Act(title: "החזרה") { store.undo(old) }) }
+        else if time, let s = name, let u = Phone.whatsapp(s.anyPhone, text: LessonText.moved(x, s, also: !others.isEmpty, now: store.now)) { store.say(text, Store.Act(title: "לעדכן בוואטסאפ") { UIApplication.shared.open(u) }) }
+        else { store.say(text) }
         Buzz.shared.play(x.cx && !first.cx ? .removed : .placed)
+    }
+}
+
+/// Ready messages about a lesson
+enum LessonText {
+    private static func when(_ l: Lesson, _ now: Date) -> String { "\(Day.near(l.date, now: now)) (\(Day.short(l.date))) בשעה \(l.time)" }
+    private static func place(_ l: Lesson, _ s: Student) -> String { l.isZoom ? (s.zl.isEmpty ? " בזום" : " בזום: \(s.zl)") : "" }
+    static func reminder(_ l: Lesson, _ s: Student, parent: Bool, now: Date) -> String {
+        parent ? "היי\(s.parent.isEmpty ? "" : " " + s.parent), מזכיר את השיעור של \(s.name) \(when(l, now))\(place(l, s))" : "היי \(s.name), מזכיר את השיעור שלנו \(when(l, now))\(place(l, s))"
+    }
+    static func moved(_ l: Lesson, _ s: Student, also: Bool, now: Date) -> String {
+        let head = s.phone.isEmpty ? "היי, השיעור של \(s.name)" : "היי \(s.name), השיעור שלנו"
+        return also ? "\(head) עובר לשעה קבועה חדשה: יום \(Day.names[Day.weekday(l.date)]) בשעה \(l.time), החל מ-\(Day.short(l.date))\(place(l, s))" : "\(head) עבר ל\(when(l, now))\(place(l, s))"
     }
 }
 

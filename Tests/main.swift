@@ -119,6 +119,16 @@ var top = Doc(); top.students = ["a", "b", "c", "d"].map { Student(id: $0, name:
 func held(_ s: String, _ ago: Int) -> Lesson { Lesson(id: "\(s)\(ago)", sid: s, date: Day.add("2026-12-29", -ago), time: "16:00", end: "17:00") }
 top.lessons = [held("a", 40), held("b", 7), held("b", 14), held("b", 21), held("c", 1), held("d", 1), held("d", 2)]
 check(top.likely(today: "2026-12-29") == ["b", "c", "a"], "steady first, then recent, and no archive")
+// Exams, and a fixed hour that moves
+var ex = Exam(id: "e", sid: "p", date: "2026-12-29", time: "09:00", subject: "מתמטיקה")
+check(ex.due(Day.date("2026-12-28", "18:00")) && ex.due(Day.date("2026-12-29", "08:00")) && !ex.due(Day.date("2026-12-28", "12:00")) && !ex.due(Day.date("2026-12-29", "09:30")), "good luck from the evening before until it begins")
+ex.wished = true; check(!ex.due(Day.date("2026-12-29", "08:00")), "and only once")
+var xd = Doc(); xd.students = [Student(id: "p", name: "נועה")]; xd.exams = [ex]
+check(try Doc.read(xd.json()) == xd.sorted(), "exams are written and read")
+var xe = xd; xe.exams = []; xe.del["e"] = 9
+check(Doc.merge(xd, xe).exams.isEmpty && Doc.restore(xd, over: xe, at: 20).exams.count == 1, "exams follow deletions, and an undo brings them back")
+xd.lessons = (0...3).map { Lesson(id: "f\($0)", sid: "p", date: Day.add("2026-12-29", 7 * $0), time: "17:00", end: "18:00") } + [Lesson(id: "z", sid: "p", date: "2026-12-31", time: "17:00", end: "18:00")]
+check(xd.followers(xd.lesson("f1")!, now: Day.date("2026-12-28", "10:00")).map(\.id) == ["f2", "f3"], "only the later ones of the same hour")
 check(Day.gap("2026-03-26", "2026-03-28") == 2 && Day.add("2026-12-31", 1) == "2027-01-01", "days across clock change and year")
 check(Day.sunday(of: "2026-12-29") == "2026-12-27", "week starts on Sunday")
 check(Day.range("16:00", "17:00").contains("16:00–17:00"), "time range")

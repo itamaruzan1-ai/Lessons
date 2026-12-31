@@ -15,6 +15,7 @@ struct HomeView: View {
         return owner.isEmpty ? g : "\(g), \(owner)"
     }
 
+    @ViewBuilder private var luck: some View { ForEach(store.luck.prefix(3)) { e in LuckCard(e: e).transition(.asymmetric(insertion: .scale(scale: 0.9).combined(with: .opacity), removal: .opacity)) } }
     private var next: Lesson? { store.ordered.first { !$0.cx && $0.finish > store.now } }
 
     var body: some View {
@@ -23,10 +24,10 @@ struct HomeView: View {
                 Head(title: greeting, wide: wide, hour: Double(Day.minutes(Day.time(store.now))) / 60)
                 if wide {
                     HStack(alignment: .top, spacing: 22) {
-                        VStack(spacing: 14) { Hero(l: next); wrap; todayList; debt; again; WeekCard(); backup }.frame(maxWidth: .infinity)
+                        VStack(spacing: 14) { Hero(l: next); luck; wrap; todayList; debt; again; WeekCard(); backup }.frame(maxWidth: .infinity)
                         VStack(alignment: .leading, spacing: 10) { ahead }.frame(maxWidth: .infinity)
                     }
-                } else { Hero(l: next); wrap; todayList; tomorrow; debt; again; WeekCard().rise(6); backup }
+                } else { Hero(l: next); luck; wrap; todayList; tomorrow; debt; again; WeekCard().rise(6); backup }
             }.padding(.horizontal, wide ? 26 : 16).padding(.bottom, 150)
         }.scrollIndicators(.hidden)
     }
