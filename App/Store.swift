@@ -175,6 +175,9 @@ final class Store: ObservableObject {
     /// Those to wish good luck now, the nearest first
     var luck: [Exam] { doc.exams.filter { $0.due(now) && doc.student($0.sid) != nil }.sorted { $0.closes < $1.closes } }
 
+    /// Those that are over, to ask how it was
+    var asks: [Exam] { doc.exams.filter { $0.over(now) && doc.student($0.sid) != nil }.sorted { $0.closes > $1.closes } }
+
     /// Everything as it was a moment ago
     func undo(_ old: Doc) {
         withAnimation(.snappy) { commit(Doc.restore(old, over: doc, at: tick())) }

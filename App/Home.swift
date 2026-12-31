@@ -15,7 +15,10 @@ struct HomeView: View {
         return owner.isEmpty ? g : "\(g), \(owner)"
     }
 
-    @ViewBuilder private var luck: some View { ForEach(store.luck.prefix(3)) { e in LuckCard(e: e).transition(.asymmetric(insertion: .scale(scale: 0.9).combined(with: .opacity), removal: .opacity)) } }
+    @ViewBuilder private var luck: some View { 
+        ForEach(store.luck.prefix(3)) { e in LuckCard(e: e, after: false).transition(.asymmetric(insertion: .scale(scale: 0.9).combined(with: .opacity), removal: .opacity)) }
+        ForEach(store.asks.prefix(3)) { e in LuckCard(e: e, after: true).transition(.asymmetric(insertion: .scale(scale: 0.9).combined(with: .opacity), removal: .opacity)) }
+    }
     private var next: Lesson? { store.ordered.first { !$0.cx && $0.finish > store.now } }
 
     var body: some View {

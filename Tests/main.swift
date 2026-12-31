@@ -128,6 +128,8 @@ check(ex.wish(kid, now: eve) == "היי רונית, מה נשמע? תמסרי ל
 kid.pg = ""; kid.parent = "אבא של נועם"
 check(ex.wish(kid, now: eve).hasPrefix("היי, מה נשמע? תמסור לנועם"), "through the father, known by the name")
 kid.phone = "0500000002"; check(ex.wish(kid, now: eve).hasPrefix("היי נועם, המון בהצלחה היום"), "the student's own phone comes first")
+check(ex.howWasIt(kid) == "היי נועם, איך היה המבחן במתמטיקה?", "asking how it was")
+check(!ex.over(Day.date("2026-12-29", "11:00")) && ex.over(Day.date("2026-12-29", "12:30")) && ex.over(Day.date("2027-01-01", "20:00")) && !ex.over(Day.date("2027-01-02", "08:00")), "asks after the exam, for a few days")
 ex.wished = true; check(!ex.due(Day.date("2026-12-29", "08:00")), "and only once")
 var xd = Doc(); xd.students = [Student(id: "p", name: "נועה")]; xd.exams = [ex]
 check(try Doc.read(xd.json()) == xd.sorted(), "exams are written and read")

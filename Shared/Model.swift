@@ -194,18 +194,20 @@ struct Exam: Codable, Equatable, Identifiable, Hashable {
     /// Empty when the hour is not known
     var time = "", subject = ""
     var wished = false
+    /// He asked how it was, or put the question aside
+    var asked = false
 
     init(id: String = UUID().uuidString.lowercased(), sid: String, date: String, time: String = "", subject: String = "") {
         self.id = id; self.sid = sid; self.date = date; self.time = time; self.subject = subject
     }
-    enum CodingKeys: String, CodingKey { case id, u, sid, date, time, subject, wished }
+    enum CodingKeys: String, CodingKey { case id, u, sid, date, time, subject, wished, asked }
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
         sid = try c.decode(String.self, forKey: .sid)
         date = try c.decode(String.self, forKey: .date)
         u = c.stamp(.u)
-        time = c.loose(.time); subject = c.loose(.subject); wished = c.flag(.wished)
+        time = c.loose(.time); subject = c.loose(.subject); wished = c.flag(.wished); asked = c.flag(.asked)
         if !Day.isTime(time) { time = "" }
     }
     /// מבחן במתמטיקה
@@ -214,6 +216,15 @@ struct Exam: Codable, Equatable, Identifiable, Hashable {
     var closes: Date { Day.date(date, time.isEmpty ? "16:00" : time) }
     /// The evening before, and the day itself until it begins
     func due(_ now: Date) -> Bool { !wished && now < closes && now >= Day.date(Day.add(date, -1), "17:00") }
+    /// From three hours after it began, or 17:00 if the hour is not known, until the end of the third day after it
+    func over(_ now: Date) -> Bool {
+        let from = time.isEmpty ? Day.date(date, "17:00") : Day.date(date, time).addingTimeInterval(3 * 3600)
+        return !asked && now >= from && now < Day.date(Day.add(date, 4), "00:00")
+    }
+    func howWasIt(_ s: Student) -> String {
+        guard s.viaParent else { return "היי \(s.name), איך היה ה\(title)?" }
+        return "היי\(s.parentName.isEmpty ? "" : " " + s.parentName), מה נשמע? איך היה ל\(s.name) ה\(title)?"
+    }
     func wish(_ s: Student, now: Date) -> String {
         let when = Day.key(now) == date ? "היום" : "מחר"
         if s.viaParent {

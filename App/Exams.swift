@@ -12,6 +12,8 @@ struct LuckArt: View {
 /// A clover that lands and sways, with stars around it. When the wish is sent it flies off and the stars burst.
 struct LuckScene: View {
     let sent: Bool
+    /// After the exam a big star takes the place of the clover
+    var after = false
     @State private var landed = false
     @State private var sway = false
     @Environment(\.accessibilityReduceMotion) private var still
@@ -21,7 +23,7 @@ struct LuckScene: View {
         ZStack {
             LuckArt(name: "exam-paper", spare: "", size: 88).rotationEffect(.degrees(landed ? -4 : -14)).offset(x: -10, y: landed ? -6 : 34).opacity(landed ? 1 : 0)
             ForEach(0..<stars.count, id: \.self) { i in star(i) }
-            LuckArt(name: "exam-clover", spare: "🍀", size: 66)
+            LuckArt(name: after ? "exam-star" : "exam-clover", spare: after ? "⭐️" : "🍀", size: after ? 60 : 66)
                 .rotationEffect(.degrees(landed ? (sway ? 7 : -7) : -160))
                 .scaleEffect(sent ? 1.5 : landed ? 1 : 0.2)
                 .offset(x: 24, y: sent ? -110 : 20).opacity(sent ? 0 : landed ? 1 : 0)
@@ -46,51 +48,85 @@ struct LuckScene: View {
     }
 }
 
-/// On the home screen from the evening before the exam until it begins
+/// On the home screen from the evening before the exam until it begins, and again after it to ask how it was. A swipe to either side throws it away.
 struct LuckCard: View {
     @EnvironmentObject var store: Store
     @Environment(\.openURL) private var openURL
-    let e: Exam
+    let e: Exam, after: Bool
+    @GestureState private var drag: CGFloat = 0
+    @State private var gone: CGFloat = 0
+    @State private var swiped = false
     @State private var sent = false
     @State private var askWho = false
 
     var body: some View {
         if let s = store.doc.student(e.sid) {
             let phone = s.phone.isEmpty ? s.pph : s.phone
-            let day = e.date == store.today ? "היום" : "מחר"
+            let ago = Day.gap(e.date, store.today)
+            let day = ago < 0 ? "מחר" : ago == 0 ? "היום" : ago == 1 ? "אתמול" : "ביום \(Day.names[Day.weekday(e.date)])"
+            let colors: [UInt32] = after ? [0x7A45E0, 0x2A3BC8] : [0x0E8F7F, 0x2A3BC8]
+            let x = gone == 0 ? drag : gone
             HStack(spacing: 6) {
                 VStack(alignment: .leading, spacing: 2) {
-                    He("ל\(s.name) יש \(day)").font(.he(16, .medium)).foregroundStyle(.white.opacity(0.9)).lineLimit(1)
+                    He("ל\(s.name) \(after ? "היה" : "יש") \(day)").font(.he(16, .medium)).foregroundStyle(.white.opacity(0.9)).lineLimit(1)
                     He(e.title).font(.he(23, .black)).lineLimit(2).minimumScaleFactor(0.7)
-                    if !e.time.isEmpty { He("בשעה \(e.time)").font(.he(15)).foregroundStyle(.white.opacity(0.9)) }
-                    Button { if s.viaParent && s.parentIs.isEmpty { askWho = true } else { wish(s, phone) } } label: {
+                    if !e.time.isEmpty && !after { He("בשעה \(e.time)").font(.he(15)).foregroundStyle(.white.opacity(0.9)) }
+                    Button { if swiped { return }; if !after && s.viaParent && s.parentIs.isEmpty { askWho = true } else { wish(s, phone) } } label: {
                         HStack(spacing: 7) {
                             if sent { Image(systemName: "checkmark").font(.system(size: 14, weight: .black)) } else if !phone.isEmpty { Glyph(name: "whatsapp", size: 14) }
-                            He(sent ? "בהצלחה!" : phone.isEmpty ? "איחלתי" : "לאחל בהצלחה")
+                            He(label(phone))
                         }.font(.he(16, .bold)).foregroundStyle(Color(rgb: 0x07353A)).padding(.horizontal, 16).frame(minHeight: 44).background(.white, in: Capsule()).contentTransition(.opacity)
                     }.buttonStyle(PressStyle(quiet: true)).disabled(sent).padding(.top, 7)
                 }
                 Spacer(minLength: 0)
-                LuckScene(sent: sent)
+                LuckScene(sent: sent, after: after)
             }
             .foregroundStyle(.white).padding(16)
-            .background(LinearGradient(colors: [Color(rgb: 0x0E8F7F), Color(rgb: 0x2A3BC8)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .background(LinearGradient(colors: colors.map { Color(rgb: $0) }, startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(LinearGradient(colors: [.white.opacity(0.45), .white.opacity(0.05)], startPoint: .top, endPoint: .bottom)))
             .overlay(alignment: .topTrailing) {
-                Button { done() } label: { Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).foregroundStyle(.white.opacity(0.75)).frame(width: 44, height: 44).contentShape(Rectangle()) }.buttonStyle(PressStyle()).accessibilityLabel("לא עכשיו")
+                Button { if !swiped { done() } } label: { Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).foregroundStyle(.white.opacity(0.75)).frame(width: 44, height: 44).contentShape(Rectangle()) }.buttonStyle(PressStyle()).accessibilityLabel("לא עכשיו")
             }
             .shadow(color: .black.opacity(0.25), radius: 10, y: 6)
             .confirmationDialog("יש רק את המספר של \(s.parent.isEmpty ? "ההורה" : s.parent). מי זה?", isPresented: $askWho, titleVisibility: .visible) {
                 Button("אמא") { know(s, "f", phone) }
                 Button("אבא") { know(s, "m", phone) }
             }
+            .rotationEffect(.degrees(Double(x) / 28), anchor: .bottom).offset(x: x).opacity(1 - min(0.6, Double(abs(x)) / 500))
+            .animation(.spring(duration: 0.35, bounce: 0.3), value: drag == 0)
+            .simultaneousGesture(swipe)
         }
+    }
+    private func label(_ phone: String) -> String {
+        if after { return sent ? "נשלח לשאול" : phone.isEmpty ? "שאלתי" : "לשאול איך היה" }
+        return sent ? "בהצלחה!" : phone.isEmpty ? "איחלתי" : "לאחל בהצלחה"
+    }
+    /// Only sideways, so that the page still scrolls when the finger starts on the card
+    private var swipe: some Gesture {
+        DragGesture(minimumDistance: 18, coordinateSpace: .global)
+            .updating($drag) { v, d, _ in if d != 0 || abs(v.translation.width) > abs(v.translation.height) * 1.5 { d = v.translation.width } }
+            .onChanged { v in if abs(v.translation.width) > abs(v.translation.height) { swiped = true } }
+            .onEnded { v in
+                let w = v.translation.width, far = v.predictedEndTranslation.width
+                let sideways = abs(w) > abs(v.translation.height) * 1.5
+                Task { try? await Task.sleep(nanoseconds: 300_000_000); swiped = false }
+                guard sideways, !sent, gone == 0, abs(w) > 110 || abs(far) > 260 else { return }
+                gone = w
+                Buzz.shared.play(.tick)
+                withAnimation(.easeIn(duration: 0.24)) { gone = w > 0 ? 700 : -700 }
+                Task {
+                    try? await Task.sleep(nanoseconds: 240_000_000)
+                    let back = e
+                    done()
+                    store.say("הוסר", Store.Act(title: "החזרה") { withAnimation(.snappy) { store.put(back) } })
+                }
+            }
     }
     /// Asked once, and kept with the student
     private func know(_ s: Student, _ who: String, _ phone: String) { var x = s; x.pg = who; store.put(x); wish(x, phone) }
     /// The clover flies first, and only then WhatsApp opens
     private func wish(_ s: Student, _ phone: String) {
-        let url = Phone.whatsapp(phone, text: e.wish(s, now: store.now))
+        let url = Phone.whatsapp(phone, text: after ? e.howWasIt(s) : e.wish(s, now: store.now))
         Buzz.shared.play(.placed)
         withAnimation(.snappy) { sent = true }
         Task {
@@ -100,7 +136,7 @@ struct LuckCard: View {
             done()
         }
     }
-    private func done() { var x = e; x.wished = true; withAnimation(.snappy) { store.put(x) } }
+    private func done() { var x = e; if after { x.asked = true } else { x.wished = true }; withAnimation(.snappy) { store.put(x) } }
 }
 
 /// In the student's page
@@ -168,7 +204,7 @@ struct ExamSheet: View {
     }
     private func save() {
         guard e.date >= store.today else { store.fail("התאריך כבר עבר"); return }
-        var x = e; x.subject = x.subject.trimmingCharacters(in: .whitespaces); x.wished = false
+        var x = e; x.subject = x.subject.trimmingCharacters(in: .whitespaces); x.wished = false; x.asked = false
         dismiss(); withAnimation(.snappy) { store.put(x) }; store.say(isNew ? "המבחן נוסף" : "נשמר"); Buzz.shared.play(.placed)
     }
     private func remove() {
