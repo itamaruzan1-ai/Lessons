@@ -54,6 +54,8 @@ struct Student: Codable, Equatable, Identifiable, Hashable {
     var ph = "", pz = "", price = ""
     var dm = "home"
     var notes = ""
+    /// The parent whose phone it is: "f" mother, "m" father, empty when not known
+    var pg = ""
     /// Permanent Zoom link (new in the app)
     var zl = ""
     /// Personal colour, an index as text (new in the app)
@@ -63,7 +65,7 @@ struct Student: Codable, Equatable, Identifiable, Hashable {
 
     init(id: String = UUID().uuidString.lowercased(), name: String) { self.id = id; self.name = name }
 
-    enum CodingKeys: String, CodingKey { case id, u, name, grade, phone, parent, pph, ph, pz, price, dm, notes, zl, tone, ar }
+    enum CodingKeys: String, CodingKey { case id, u, name, grade, phone, parent, pph, ph, pz, price, dm, notes, zl, tone, ar, pg }
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
@@ -73,12 +75,23 @@ struct Student: Codable, Equatable, Identifiable, Hashable {
         ph = c.loose(.ph); pz = c.loose(.pz); price = c.loose(.price)
         dm = c.loose(.dm) == "zoom" ? "zoom" : "home"
         notes = c.loose(.notes); zl = c.loose(.zl); tone = c.loose(.tone); ar = c.flag(.ar)
+        pg = c.loose(.pg); if pg != "f" && pg != "m" { pg = "" }
     }
 
     func rate(_ mode: String) -> Double {
         let own = mode == "zoom" ? pz : ph
         return Money.value(own.isEmpty ? price : own) ?? 0
     }
+    /// Chosen, or written in the name itself (אמא של נועם)
+    var parentIs: String {
+        if !pg.isEmpty { return pg }
+        let w = parent.split(separator: " ").first.map(String.init) ?? ""
+        return ["אמא", "אימא"].contains(w) ? "f" : w == "אבא" ? "m" : ""
+    }
+    /// The name to greet by. "אמא של נועם" is not one.
+    var parentName: String { ["אמא", "אימא", "אבא"].contains(parent.split(separator: " ").first.map(String.init) ?? "") ? "" : parent.trimmingCharacters(in: .whitespaces) }
+    /// Only the parent's number is known
+    var viaParent: Bool { phone.isEmpty && !pph.isEmpty }
     var anyPhone: String { phone.isEmpty ? pph : phone }
 }
 
@@ -203,7 +216,16 @@ struct Exam: Codable, Equatable, Identifiable, Hashable {
     func due(_ now: Date) -> Bool { !wished && now < closes && now >= Day.date(Day.add(date, -1), "17:00") }
     func wish(_ s: Student, now: Date) -> String {
         let when = Day.key(now) == date ? "היום" : "מחר"
-        return s.phone.isEmpty && !s.pph.isEmpty ? "היי, המון בהצלחה ל\(s.name) \(when) ב\(title)! 🍀" : "היי \(s.name), המון בהצלחה \(when) ב\(title)! 🍀"
+        if s.viaParent {
+            let hi = s.parentName.isEmpty ? "היי, מה נשמע?" : "היי \(s.parentName), מה נשמע?"
+            let luck = "ל\(s.name) המון בהצלחה \(when) ב\(title) 🍀"
+            switch s.parentIs {
+            case "f": return "\(hi) תמסרי \(luck) ותעדכני אותי איך היה"
+            case "m": return "\(hi) תמסור \(luck) ותעדכן אותי איך היה"
+            default: return "\(hi) רציתי לאחל \(luck) אשמח לשמוע אחר כך איך היה"
+            }
+        }
+        return "היי \(s.name), המון בהצלחה \(when) ב\(title)! 🍀"
     }
 }
 

@@ -205,6 +205,7 @@ struct StudentEditor: View {
                     head("פרטי קשר")
                     Field(title: "טלפון התלמיד", text: $s.phone, keys: .phonePad, ltr: true)
                     HStack(spacing: 10) { Field(title: "שם ההורה", text: $s.parent); Field(title: "טלפון ההורה", text: $s.pph, keys: .phonePad, ltr: true) }
+                    if !s.pph.isEmpty || !s.parent.isEmpty { Choice(value: Binding(get: { s.parentIs }, set: { s.pg = $0 }), options: [("f", "אמא"), ("m", "אבא")]) }
                 } }
                 Card { VStack(spacing: 8) {
                     head("רקע, מה לומדים, קשיים")

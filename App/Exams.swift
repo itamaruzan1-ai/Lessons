@@ -52,6 +52,7 @@ struct LuckCard: View {
     @Environment(\.openURL) private var openURL
     let e: Exam
     @State private var sent = false
+    @State private var askWho = false
 
     var body: some View {
         if let s = store.doc.student(e.sid) {
@@ -62,7 +63,7 @@ struct LuckCard: View {
                     He("ל\(s.name) יש \(day)").font(.he(16, .medium)).foregroundStyle(.white.opacity(0.9)).lineLimit(1)
                     He(e.title).font(.he(23, .black)).lineLimit(2).minimumScaleFactor(0.7)
                     if !e.time.isEmpty { He("בשעה \(e.time)").font(.he(15)).foregroundStyle(.white.opacity(0.9)) }
-                    Button { wish(s, phone) } label: {
+                    Button { if s.viaParent && s.parentIs.isEmpty { askWho = true } else { wish(s, phone) } } label: {
                         HStack(spacing: 7) {
                             if sent { Image(systemName: "checkmark").font(.system(size: 14, weight: .black)) } else if !phone.isEmpty { Glyph(name: "whatsapp", size: 14) }
                             He(sent ? "בהצלחה!" : phone.isEmpty ? "איחלתי" : "לאחל בהצלחה")
@@ -79,8 +80,14 @@ struct LuckCard: View {
                 Button { done() } label: { Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).foregroundStyle(.white.opacity(0.75)).frame(width: 44, height: 44).contentShape(Rectangle()) }.buttonStyle(PressStyle()).accessibilityLabel("לא עכשיו")
             }
             .shadow(color: .black.opacity(0.25), radius: 10, y: 6)
+            .confirmationDialog("יש רק את המספר של \(s.parent.isEmpty ? "ההורה" : s.parent). מי זה?", isPresented: $askWho, titleVisibility: .visible) {
+                Button("אמא") { know(s, "f", phone) }
+                Button("אבא") { know(s, "m", phone) }
+            }
         }
     }
+    /// Asked once, and kept with the student
+    private func know(_ s: Student, _ who: String, _ phone: String) { var x = s; x.pg = who; store.put(x); wish(x, phone) }
     /// The clover flies first, and only then WhatsApp opens
     private func wish(_ s: Student, _ phone: String) {
         let url = Phone.whatsapp(phone, text: e.wish(s, now: store.now))

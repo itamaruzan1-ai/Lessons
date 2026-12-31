@@ -122,6 +122,12 @@ check(top.likely(today: "2026-12-29") == ["b", "c", "a"], "steady first, then re
 // Exams, and a fixed hour that moves
 var ex = Exam(id: "e", sid: "p", date: "2026-12-29", time: "09:00", subject: "מתמטיקה")
 check(ex.due(Day.date("2026-12-28", "18:00")) && ex.due(Day.date("2026-12-29", "08:00")) && !ex.due(Day.date("2026-12-28", "12:00")) && !ex.due(Day.date("2026-12-29", "09:30")), "good luck from the evening before until it begins")
+var kid = Student(id: "p", name: "נועם"); kid.pph = "0500000001"; kid.parent = "רונית"; kid.pg = "f"
+let eve = Day.date("2026-12-29", "08:00")
+check(ex.wish(kid, now: eve) == "היי רונית, מה נשמע? תמסרי לנועם המון בהצלחה היום במבחן במתמטיקה 🍀 ותעדכני אותי איך היה", "through the mother")
+kid.pg = ""; kid.parent = "אבא של נועם"
+check(ex.wish(kid, now: eve).hasPrefix("היי, מה נשמע? תמסור לנועם"), "through the father, known by the name")
+kid.phone = "0500000002"; check(ex.wish(kid, now: eve).hasPrefix("היי נועם, המון בהצלחה היום"), "the student's own phone comes first")
 ex.wished = true; check(!ex.due(Day.date("2026-12-29", "08:00")), "and only once")
 var xd = Doc(); xd.students = [Student(id: "p", name: "נועה")]; xd.exams = [ex]
 check(try Doc.read(xd.json()) == xd.sorted(), "exams are written and read")
