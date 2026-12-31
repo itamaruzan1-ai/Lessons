@@ -120,7 +120,7 @@ struct NextFace: View {
         He(l.name).font(.he(wide ? 28 : 23, .black)).lineLimit(1).minimumScaleFactor(0.6)
         HStack(spacing: 5) {
             He((today(l) ? "" : Day.near(Day.key(l.start), now: now) + " ") + Day.range(l.start, l.end)).font(.he(wide ? 16 : 14, .bold)).lineLimit(1).minimumScaleFactor(0.65)
-            PlaceArt(zoom: l.zoom, size: wide ? 26 : 20).accessibilityHidden(false).accessibilityLabel(l.zoom ? "זום" : "בבית")
+            PlaceArt(zoom: l.zoom, size: wide ? 26 : 20).accessibilityHidden(false).accessibilityLabel(l.zoom ? "אונליין" : "בבית")
         }
     }
     /// A day off has the book and the cup too. In the small one the words stay above, and the sun has the lower corner.

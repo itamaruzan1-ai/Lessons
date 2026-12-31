@@ -227,6 +227,14 @@ final class Store: ObservableObject {
         else { l.paid = true; l.method = method; put([l]) }      // no price was set
     }
 
+    // MARK: Online
+
+    func setLink(_ id: String, _ link: String) {
+        guard var l = doc.lesson(id), Lesson.isMeet(link) else { return }
+        l.ml = link
+        put([l])
+    }
+
     // MARK: The lesson itself
 
     enum Move { case started, onTime, notYet, extend(Int), asPlanned, ended }
@@ -293,7 +301,10 @@ final class Store: ObservableObject {
     func absorb(_ other: Doc) -> Bool {
         let merged = Doc.merge(doc, other)
         clock = max(clock, merged.latest)
+        // A meeting that was just made on the other device: offered here too, on top of whatever is open
+        let fresh = merged.lessons.filter { l in !l.ml.isEmpty && l.date == today && !l.cx && doc.lesson(l.id)?.ml != l.ml }
         if merged != doc.sorted() { withAnimation(.snappy) { commit(merged, share: false) } }
+        for l in fresh { let n = name(l); Task { await Reminders.shared.link(l, n) } }
         return merged != other.sorted()
     }
 

@@ -123,6 +123,15 @@ live.lessons[0].bm = "90"; check(live.lessons[0].billed == 90 && stage("18:13") 
 check(try Doc.read(live.json()) == live.sorted(), "it is all written and read")
 var three = live.lessons[0]; three.ex = ""; three.bm = ""; three.te = "18:05"; check(three.proposed == 60, "exactly between two, the plan wins")
 
+// A meeting link
+check(Lesson.isMeet("https://meet.google.com/abc-defg-hij") && !Lesson.isMeet("https://meet.google.com.evil.io/abc-defg") && !Lesson.isMeet("http://meet.google.com/abc-defg-hij") && !Lesson.isMeet(""), "only a real Meet link")
+var phoneDoc = Doc(); phoneDoc.students = [Student(id: "p", name: "נועה")]; phoneDoc.lessons = [Lesson(id: "o", sid: "p", date: "2026-12-29", time: "17:00", end: "18:00", mode: "zoom")]
+var padDoc = phoneDoc
+phoneDoc.lessons[0].ml = "https://meet.google.com/abc-defg-hij"; phoneDoc.lessons[0].u = 5; padDoc.lessons[0].ts = "17:02"; padDoc.lessons[0].u = 6
+let both = Doc.merge(phoneDoc, padDoc)
+check(both == Doc.merge(padDoc, phoneDoc) && both.lessons[0].ml == phoneDoc.lessons[0].ml && both.lessons[0].ts == "17:02", "a link and a change made together both stay")
+check(try Doc.read(both.json()) == both.sorted() && both.lessons[0].isZoom, "and an online lesson keeps its old name in the file")
+
 // Teaching hours
 var hab = Doc(); hab.students = [Student(id: "p", name: "נועה")]
 check(hab.suggest("2026-12-29", sid: "", length: 60, now: Day.date("2026-12-27", "10:00")) == nil, "nothing is guessed without history")

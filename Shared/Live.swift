@@ -22,15 +22,17 @@ struct LessonAttributes: ActivityAttributes {
         var sure: Int?
         /// The background, as chosen in the settings
         var sky = "time"
+        /// A Google Meet link exists, so the button joins instead of opening a chat
+        var meet = false
         /// Already in the last quarter of an hour, when it may begin early
         var early = false
     }
     var lesson: String
     var name: String
     var place: String
-    var zoom: String
-    /// A chat with the student, for a lesson at home
-    var chat: String
+    var online: Bool
+    /// There is someone to write to
+    var chat: Bool
     var color: UInt32
 }
 
@@ -89,7 +91,7 @@ struct LiveCard<Buttons: View>: View {
                 VStack(alignment: .leading, spacing: 1) {
                     He(name).font(.he(21, .black)).lineLimit(1).minimumScaleFactor(0.7)
                     He(Day.range(start, end)).font(.he(19, .bold)).monospacedDigit().foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
-                    if phase == .soon { He(zoom ? "זום" : "בבית").font(.he(13, .medium)).foregroundStyle(.white.opacity(0.88)) }
+                    if phase == .soon { He(zoom ? "אונליין" : "בבית").font(.he(13, .medium)).foregroundStyle(.white.opacity(0.88)) }
                 }
                 Spacer(minLength: 4)
                 VStack(alignment: .trailing, spacing: -2) {

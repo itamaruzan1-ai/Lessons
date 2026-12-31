@@ -14,6 +14,8 @@ enum Sheet: Identifiable, Hashable {
     private(set) var forward = true
     func go(_ t: Tab) { withAnimation(.spring(duration: 0.38, bounce: 0.14)) { tab = t } }
     @Published var sheet: Sheet?
+    /// The settings open straight at Google Meet
+    var meet = false
     @Published var day = Day.today()
     @Published var month = Day.today()
 
@@ -90,6 +92,12 @@ struct RootView: View {
             }
             guard u.scheme == "uzanlessons" else { return }
             if u.host == "lesson", store.doc.lesson(u.lastPathComponent) != nil { ui.sheet = .lesson(u.lastPathComponent) }
+            // From the lock screen. The system lets a link there open only this app, and it goes on from here.
+            else if u.host == "join", let x = store.doc.lesson(u.lastPathComponent), let to = URL(string: x.ml), !x.ml.isEmpty { UIApplication.shared.open(to) }
+            else if u.host == "chat", let x = store.doc.lesson(u.lastPathComponent) {
+                // Only a parent's number: the card at home says so before anything opens
+                if let s = store.doc.student(x.sid), let to = Phone.whatsapp(s.phone) { UIApplication.shared.open(to) } else { ui.sheet = .lesson(x.id) }
+            }
             else if u.host == "day", Day.isDay(u.lastPathComponent) { ui.sheet = nil; ui.day = u.lastPathComponent; ui.month = ui.day; ui.tab = .cal }
             else if u.host == "pay" { ui.tab = .pay } else { ui.tab = .home }
         }
@@ -312,7 +320,7 @@ struct SheetHost: View {
             case .stats(let id): if let s = store.doc.student(id) { StudentPage(s: s) } else { Gone() }
             case .exam(let id): if let s = store.doc.student(id) { ExamSheet(Exam(sid: s.id, date: Day.add(store.today, 1), subject: store.doc.exams.max { $0.u < $1.u }?.subject ?? ""), isNew: true) } else { Gone() }
             case .editExam(let id): if let e = store.doc.exams.first(where: { $0.id == id }) { ExamSheet(e, isNew: false) } else { Gone() }
-            case .settings: SettingsView()
+            case .settings: SettingsView(ui.meet ? .meet : nil).onDisappear { ui.meet = false }
             case .backup: SettingsView()
             }
         }.foregroundStyle(Ink.text).tint(Ink.accent).overlay(alignment: .bottom) { ToastLine(bottom: 26) }

@@ -17,13 +17,13 @@ actor Reminders {
     static func wait(_ id: String, _ n: Int?) { UserDefaults.standard.set(n.map { "\(id)|\($0)" } ?? "", forKey: "sure") }
 
     static func register() {
-        let open = UNNotificationAction(identifier: "zoom", title: "פתח זום", options: [.foreground])
+        let join = UNNotificationAction(identifier: "join", title: "הצטרף לשיעור", options: [.foreground])
         func act(_ id: String, _ t: String) -> UNNotificationAction { UNNotificationAction(identifier: id, title: t) }
         let done = act("planned", "סיימנו בזמן")
         let msg = UNNotificationAction(identifier: "whatsapp", title: "וואטסאפ לתלמיד", options: [.foreground])
         UNUserNotificationCenter.current().setNotificationCategories([
             UNNotificationCategory(identifier: "before", actions: [msg], intentIdentifiers: []),
-            UNNotificationCategory(identifier: "beforeZoom", actions: [open, msg], intentIdentifiers: []),
+            UNNotificationCategory(identifier: "beforeZoom", actions: [join, msg], intentIdentifiers: []),
             UNNotificationCategory(identifier: "exam", actions: [UNNotificationAction(identifier: "luck", title: "לאחל בהצלחה 🍀", options: [.foreground])], intentIdentifiers: []),
             UNNotificationCategory(identifier: "start", actions: [act("start", "התחל עכשיו"), act("ontime", "התחלנו בזמן"), act("notyet", "עוד לא")], intentIdentifiers: []),
             UNNotificationCategory(identifier: "go60", actions: [act("m90", "ממשיכים לשעה וחצי"), act("m120", "ממשיכים לשעתיים"), done], intentIdentifiers: []),
@@ -44,12 +44,12 @@ actor Reminders {
             if doc.before > 0 {
                 out.append(Plan(id: "ls-b-" + l.id, at: l.start.addingTimeInterval(-Double(doc.before) * 60),
                                 title: "⏰ \(name) בעוד \(Day.span(doc.before))", body: "\(Day.near(l.date, now: l.start.addingTimeInterval(-Double(doc.before) * 60))) \(l.hours) · \(l.place)",
-                                category: l.isZoom && !(s?.zl ?? "").isEmpty ? "beforeZoom" : "before", lesson: l.id))
+                                category: l.isZoom && !l.ml.isEmpty ? "beforeZoom" : "before", lesson: l.id))
             }
             // Half an hour before: only a vibration. When this is also the time of the usual reminder, one is enough.
             if doc.before != 30 && UserDefaults.standard.object(forKey: "halfHour") as? Bool ?? true {
                 out.append(Plan(id: "ls-h-" + l.id, at: l.start.addingTimeInterval(-1800), title: "\(name) בעוד חצי שעה", body: "\(l.hours) · \(l.place)",
-                                category: l.isZoom && !(s?.zl ?? "").isEmpty ? "beforeZoom" : "before", lesson: l.id, quiet: true))
+                                category: l.isZoom && !l.ml.isEmpty ? "beforeZoom" : "before", lesson: l.id, quiet: true))
             }
             // Without the live activity the question at the beginning comes as a notification
             if !alone && l.ts.isEmpty && l.te.isEmpty && !l.wt {
@@ -95,6 +95,11 @@ actor Reminders {
     /// Asks once more, when the first answer came from a notification
     func sure(_ l: Lesson, _ n: Int, _ doc: Doc) async {
         await now("ls-y-" + l.id, "להאריך בכל זאת?", (doc.clashText(l, n) ?? "") + ". לחיצה ארוכה לתשובה", "sure", l.id)
+    }
+
+    /// The link was made on the other device. One tap here opens the meeting.
+    func link(_ l: Lesson, _ name: String) async {
+        await now("ls-l-" + l.id, "הקישור לשיעור עם \(name) מוכן", "לחיצה מצטרפת לפגישה", "beforeZoom", l.id)
     }
 
     func update(_ doc: Doc) async {

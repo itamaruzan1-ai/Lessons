@@ -114,6 +114,8 @@ struct Lesson: Codable, Equatable, Identifiable, Hashable {
     var ba = false
     /// Goes on longer than planned: the new length in minutes. And the length that was approved for charging, empty until then.
     var ex = "", bm = ""
+    /// The Google Meet link of this one lesson
+    var ml = ""
     /// The hour came, and he answered that they have not begun yet
     var wt = false
     /// What was learned, only if he feels like writing it
@@ -123,7 +125,7 @@ struct Lesson: Codable, Equatable, Identifiable, Hashable {
         self.id = id; self.sid = sid; self.date = date; self.time = time; self.end = end; self.mode = mode
     }
 
-    enum CodingKeys: String, CodingKey { case id, u, sid, date, time, end, mode, cp, cx, paid, amount, method, note, fm, ts, te, ba, ln, ex, bm, wt }
+    enum CodingKeys: String, CodingKey { case id, u, sid, date, time, end, mode, cp, cx, paid, amount, method, note, fm, ts, te, ba, ln, ex, bm, wt, ml }
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
@@ -136,15 +138,17 @@ struct Lesson: Codable, Equatable, Identifiable, Hashable {
         cp = c.loose(.cp); cx = c.flag(.cx); paid = c.flag(.paid)
         amount = c.loose(.amount); method = c.loose(.method); note = c.loose(.note); fm = c.flag(.fm)
         ts = c.loose(.ts); te = c.loose(.te); ba = c.flag(.ba); ln = c.loose(.ln)
-        ex = c.loose(.ex); bm = c.loose(.bm); wt = c.flag(.wt)
+        ex = c.loose(.ex); bm = c.loose(.bm); wt = c.flag(.wt); ml = c.loose(.ml)
+        if !Lesson.isMeet(ml) { ml = "" }
         if !Lesson.isLength(ex) { ex = "" }
         if !Lesson.isLength(bm) { bm = "" }
         if !Day.isTime(ts) { ts = "" }
         if !Day.isTime(te) { te = "" }
     }
 
+    /// Online. The word in the file stays as it was, so that every older lesson and backup still opens.
     var isZoom: Bool { mode == "zoom" }
-    var place: String { isZoom ? "זום" : "פרונטלי בבית" }
+    var place: String { isZoom ? "אונליין" : "פרונטלי בבית" }
     var startKey: String { date + " " + time }
     var hours: String { Day.range(Day.time(start), Day.time(finish)) }
     var endTime: String { end.isEmpty ? Day.clock(Day.minutes(time) + 60) : end }
@@ -157,6 +161,10 @@ struct Lesson: Codable, Equatable, Identifiable, Hashable {
     var finish: Date {
         let e = te.isEmpty ? .distantPast : Day.date(date, te)
         return e > start ? e : start.addingTimeInterval(Double(target) * 60)
+    }
+    static func isMeet(_ s: String) -> Bool {
+        guard let u = URLComponents(string: s) else { return false }
+        return u.scheme == "https" && u.host == "meet.google.com" && u.path.count > 3
     }
     static func isLength(_ s: String) -> Bool { s.isEmpty || (Int(s).map { (1...1439).contains($0) } ?? false) }
     /// How long it is meant to be now, after what he chose during it
@@ -614,8 +622,11 @@ struct Doc: Codable, Equatable {
                 students[s.id] = s
             }
             for l in d.lessons {
-                if let old = lessons[l.id], !newer(l, l.u, than: old, old.u) { continue }
-                lessons[l.id] = l
+                guard let old = lessons[l.id] else { lessons[l.id] = l; continue }
+                var win = newer(l, l.u, than: old, old.u) ? l : old
+                // A link made on one device is not lost to a change made at the same time on the other
+                if win.ml.isEmpty { win.ml = l.ml.isEmpty ? old.ml : l.ml }
+                lessons[l.id] = win
             }
             for p in d.pays {
                 if let old = pays[p.id], !newer(p, p.u, than: old, old.u) { continue }

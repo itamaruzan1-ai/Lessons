@@ -100,7 +100,8 @@ final class Delegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterD
     func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse) async {
         guard let id = r.notification.request.content.userInfo["lesson"] as? String else { return }
         let action = r.actionIdentifier
-        await handle(id, action)
+        // The notice that a link is ready joins with a plain tap
+        await handle(id, action == UNNotificationDefaultActionIdentifier && r.notification.request.identifier.hasPrefix("ls-l-") ? "join" : action)
     }
 
     @MainActor private func handle(_ id: String, _ action: String) async {
@@ -116,7 +117,7 @@ final class Delegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterD
         }
         let s = store.doc.lesson(id).flatMap { store.doc.student($0.sid) }
         switch action {
-        case "zoom": if let u = URL(string: s?.zl ?? "") { await UIApplication.shared.open(u) }
+        case "join": if let u = URL(string: store.doc.lesson(id)?.ml ?? "") { await UIApplication.shared.open(u) }
         case "whatsapp": if let u = Phone.whatsapp(s?.anyPhone ?? "") { await UIApplication.shared.open(u) }
         case UNNotificationDefaultActionIdentifier: store.openLesson = id
         default: break

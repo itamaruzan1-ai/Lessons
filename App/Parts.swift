@@ -146,7 +146,7 @@ struct LessonRow: View {
     private var detail: String {
         var p = [String]()
         if showDate { p.append(l.hours) }
-        p.append(l.isZoom ? "זום" : "בבית")
+        p.append(l.isZoom ? "אונליין" : "בבית")
         if l.fm && !l.cx { p.append("מפגש ראשון") }
         if l.cx { p.append("בוטל") } else if l.taught != 60 { p.append(Day.long(l.taught)) }
         if l.paid && !l.cx && !l.method.isEmpty { p.append(l.method) }

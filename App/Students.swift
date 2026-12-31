@@ -125,7 +125,7 @@ struct StudentPage: View {
         }.presentationDragIndicator(.visible)
     }
     private var rates: String {
-        [s.rate("home") > 0 ? "\(Money.shekel(s.rate("home"))) בבית" : nil, s.rate("zoom") > 0 ? "\(Money.shekel(s.rate("zoom"))) זום" : nil].compactMap { $0 }.joined(separator: " · ").ifEmpty("לא הוגדר")
+        [s.rate("home") > 0 ? "\(Money.shekel(s.rate("home"))) בבית" : nil, s.rate("zoom") > 0 ? "\(Money.shekel(s.rate("zoom"))) אונליין" : nil].compactMap { $0 }.joined(separator: " · ").ifEmpty("לא הוגדר")
     }
     private func total(_ mine: [Lesson]) -> Double {
         let marked = mine.filter { $0.paid && !$0.cx }.reduce(0) { $0 + (Money.value($1.amount) ?? 0) }
@@ -196,10 +196,10 @@ struct StudentEditor: View {
                 } }
                 Card { VStack(spacing: 12) {
                     head("תעריף לשעה")
-                    HStack(spacing: 10) { Field(title: "בבית", text: $s.ph, keys: .decimalPad); Field(title: "זום", text: $s.pz, keys: .decimalPad) }
+                    HStack(spacing: 10) { Field(title: "בבית", text: $s.ph, keys: .decimalPad); Field(title: "אונליין", text: $s.pz, keys: .decimalPad) }
                     if (s.ph.isEmpty && s.pz.isEmpty), let u = usual { Button { withAnimation(.snappy) { s.ph = u.0; s.pz = u.1 } } label: { He("כמו אצל רוב התלמידים: ₪\(u.0) בבית, ₪\(u.1) זום").font(.he(15, .bold)).foregroundStyle(Ink.accent).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading) }.buttonStyle(PressStyle()) }
-                    Label2("מיקום רגיל"); Choice(value: $s.dm, options: [("home", "בבית"), ("zoom", "זום")], art: ["home": "HomeS", "zoom": "ZoomS"])
-                    if s.dm == "zoom" || !s.zl.isEmpty { Field(title: "קישור זום קבוע (לא חובה)", text: $s.zl, keys: .URL, ltr: true) }
+                    Label2("מיקום רגיל"); Choice(value: $s.dm, options: [("home", "בבית"), ("zoom", "אונליין")], art: ["home": "HomeS", "zoom": "ZoomS"])
+                    if !s.zl.isEmpty { Field(title: "קישור זום קיים", text: $s.zl, keys: .URL, ltr: true) }
                 } }
                 Card { VStack(spacing: 12) {
                     head("פרטי קשר")

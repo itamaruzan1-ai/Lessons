@@ -80,12 +80,12 @@ struct WeekWidget: Widget {
 struct LessonLive: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: LessonAttributes.self) { c in
-            let a = c.attributes, s = c.state, p = a.phase(s, stale: c.isStale), zoom = a.place == "זום"
+            let a = c.attributes, s = c.state, p = a.phase(s, stale: c.isStale), zoom = a.online
             LiveCard(name: a.name, start: s.start, end: s.end, zoom: zoom, phase: p, next: s.next, close: s.close, sky: s.sky, color: a.color, sure: sure(s, p)) { buttons(a, s, p) }
                 .modifier(Hebrew()).activityBackgroundTint(Color(rgb: 0x14207A)).activitySystemActionForegroundColor(.white)
                 .widgetURL(URL(string: "uzanlessons://lesson/" + a.lesson))
         } dynamicIsland: { c in
-            let a = c.attributes, s = c.state, p = a.phase(s, stale: c.isStale), zoom = a.place == "זום", tone = LiveTimer.tone(p)
+            let a = c.attributes, s = c.state, p = a.phase(s, stale: c.isStale), zoom = a.online, tone = LiveTimer.tone(p)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) { LiveMark(start: s.start, end: s.end, zoom: zoom, phase: p, size: 52).padding(.leading, 4) }
                 DynamicIslandExpandedRegion(.trailing) {
@@ -130,11 +130,10 @@ struct LessonLive: Widget {
         HStack(spacing: 7) {
             switch p {
             case .soon:
-                if let u = URL(string: a.zoom), !a.zoom.isEmpty { Link(destination: u) { face("", art: "ZoomWord") } }
-                else if let u = URL(string: a.chat), !a.chat.isEmpty { Link(destination: u) { face("וואטסאפ", art: "whatsapp") } }
+                door(a, s)
                 if s.early { act(a, "start", "התחל עכשיו", true) }
             case .ask: act(a, "start", "התחל עכשיו", true); act(a, "ontime", "התחלנו בזמן"); act(a, "notyet", "עוד לא")
-            case .waiting: act(a, "start", "התחל עכשיו", true)
+            case .waiting: act(a, "start", "התחל עכשיו", true); if s.meet { door(a, s) }
             case .running:
                 Button(intent: LiveTimeIntent(a.lesson, "end")) { face("סיים שיעור").overlay(Capsule().strokeBorder(Ink.teal, lineWidth: 1.3)) }.buttonStyle(.plain)
             case .overtime:
@@ -145,6 +144,11 @@ struct LessonLive: Widget {
             case .over: EmptyView()
             }
         }
+    }
+    /// The meeting when there is one, and a chat until then. Through the app, which is the only place that a link here may open.
+    @ViewBuilder private func door(_ a: LessonAttributes, _ s: LessonAttributes.ContentState) -> some View {
+        if s.meet, let u = URL(string: "uzanlessons://join/" + a.lesson) { Link(destination: u) { face("הצטרף ל־Meet", art: "GoogleMeet") } }
+        else if a.chat, let u = URL(string: "uzanlessons://chat/" + a.lesson) { Link(destination: u) { face("וואטסאפ", art: "whatsapp") } }
     }
     /// Until when it would go on, and a warning only on the choice that needs one
     private func longer(_ a: LessonAttributes, _ s: LessonAttributes.ContentState, _ n: Int) -> some View {
@@ -163,7 +167,8 @@ struct LessonLive: Widget {
     private func face(_ t: String, _ main: Bool = false, art: String = "") -> some View {
         HStack(spacing: 7) {
             if art == "whatsapp" { Image(art).renderingMode(.template).resizable().scaledToFit().frame(width: 19, height: 19) }
-            if art == "ZoomWord" { ZoomLabel(size: 17) } else { He(t).font(.he(17, .bold)) }
+            else if !art.isEmpty { Image(art).resizable().scaledToFit().frame(width: 20, height: 20).padding(4).background(.white, in: Circle()) }
+            He(t).font(.he(17, .bold))
         }.foregroundStyle(main ? Color(rgb: 0x0B1220) : .white).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 40)
             .background(main ? Color(rgb: 0x1FDCC4) : .white.opacity(0.16), in: Capsule())
     }

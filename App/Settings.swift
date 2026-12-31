@@ -31,9 +31,9 @@ struct SettingsView: View {
     private let before = [(0, "ללא"), (5, "5 דק׳"), (10, "10 דק׳"), (15, "רבע שעה"), (30, "חצי שעה"), (60, "שעה"), (120, "שעתיים"), (1440, "יום")]
 
     enum Page: String, CaseIterable, Hashable {
-        case bell = "תזכורות", hours = "שעות הוראה", intro = "מחיר מפגש ראשון", live = "ספירה לאחור חיה", link = "חיבור אייפון ואייפד", backup = "גיבוי", looks = "מראה", colors = "צבעים", buzz = "רטט"
-        var icon: String { switch self { case .bell: "bell.badge.fill"; case .hours: "clock.fill"; case .intro: "gift.fill"; case .live: "timer"; case .link: "link"; case .backup: "externaldrive.fill"; case .looks: "paintbrush.fill"; case .colors: "paintpalette.fill"; case .buzz: "iphone.radiowaves.left.and.right" } }
-        var tone: UInt32 { switch self { case .bell: 0xDE4F26; case .hours: 0x7A4BD8; case .intro: 0x0F9F8E; case .live: 0xB87800; case .link: 0x2F74E8; case .backup: 0x1389B3; case .looks: 0x6242E0; case .colors: 0xCC3D7A; case .buzz: 0x3D5AFE } }
+        case bell = "תזכורות", hours = "שעות הוראה", intro = "מחיר מפגש ראשון", live = "ספירה לאחור חיה", meet = "Google Meet", link = "חיבור אייפון ואייפד", backup = "גיבוי", looks = "מראה", colors = "צבעים", buzz = "רטט"
+        var icon: String { switch self { case .bell: "bell.badge.fill"; case .hours: "clock.fill"; case .intro: "gift.fill"; case .live: "timer"; case .meet: "video.fill"; case .link: "link"; case .backup: "externaldrive.fill"; case .looks: "paintbrush.fill"; case .colors: "paintpalette.fill"; case .buzz: "iphone.radiowaves.left.and.right" } }
+        var tone: UInt32 { switch self { case .bell: 0xDE4F26; case .hours: 0x7A4BD8; case .intro: 0x0F9F8E; case .live: 0xB87800; case .meet: 0x1E8E3E; case .link: 0x2F74E8; case .backup: 0x1389B3; case .looks: 0x6242E0; case .colors: 0xCC3D7A; case .buzz: 0x3D5AFE } }
     }
     @State private var path: [Page]
     init(_ p: Page? = nil) { _path = State(initialValue: p.map { [$0] } ?? []) }
@@ -66,7 +66,7 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private func page(_ p: Page) -> some View {
-        switch p { case .bell: reminders; case .hours: hours; case .intro: intro; case .live: live; case .link: link; case .backup: backup; case .looks: looks; case .colors: colors; case .buzz: BuzzPage() }
+        switch p { case .bell: reminders; case .hours: hours; case .intro: intro; case .live: live; case .meet: MeetPage(); case .link: link; case .backup: backup; case .looks: looks; case .colors: colors; case .buzz: BuzzPage() }
     }
     /// What is set now, and whether it needs attention
     private func state(_ p: Page) -> (String, Bool) {
@@ -77,8 +77,9 @@ struct SettingsView: View {
             return (own == 0 ? "נלמדות מהשיעורים שלך" : own == 1 ? "יום אחד נקבע ביד, השאר נלמדים" : "\(own) ימים נקבעו ביד", false)
         case .intro:
             let h = store.doc.firstPrice("home"), z = store.doc.firstPrice("zoom")
-            return (h == 0 && z == 0 ? "כבוי" : [h > 0 ? "\(Money.shekel(h)) בבית" : nil, z > 0 ? "\(Money.shekel(z)) זום" : nil].compactMap { $0 }.joined(separator: " · "), false)
+            return (h == 0 && z == 0 ? "כבוי" : [h > 0 ? "\(Money.shekel(h)) בבית" : nil, z > 0 ? "\(Money.shekel(z)) אונליין" : nil].compactMap { $0 }.joined(separator: " · "), false)
         case .live: return (liveOn ? "\(Day.span(liveLead)) לפני השיעור" : "כבויה", false)
+        case .meet: return (Meet.shared.linked ? "מחובר, לשיעורי אונליין" : "לא מחובר", false)
         case .link: switch peer.state { case .off: return ("לא מחובר", false); case .searching: return ("מחפש את המכשיר השני", false); case .connected(let n): return ("מחובר ל\(n)", false) }
         case .backup: return backupFailed ? ("בחר תיקייה מחדש", true) : backupName.isEmpty ? ("עוד לא נבחרה תיקייה", true) : ("אחרי כל שינוי, אל \(backupName)", false)
         case .looks: return (theme == "light" ? "בהיר" : theme == "auto" ? "אוטומטי" : "כהה", false)
@@ -151,7 +152,7 @@ struct SettingsView: View {
     @ViewBuilder private var intro: some View {
         HStack(spacing: 10) {
             Field(title: "בבית", text: Binding(get: { store.doc.setting("fh") }, set: { store.set("fh", $0) }), keys: .decimalPad)
-            Field(title: "זום", text: Binding(get: { store.doc.setting("fz") }, set: { store.set("fz", $0) }), keys: .decimalPad)
+            Field(title: "אונליין", text: Binding(get: { store.doc.setting("fz") }, set: { store.set("fz", $0) }), keys: .decimalPad)
         }
         note("בשיעור הראשון של תלמיד חדש יופיע מתג להפעלת המחיר הזה. הוא כבוי עד שתדליק אותו. בשיעור ארוך יותר הוא חל רק על השעה הראשונה. שדה ריק מבטל.")
     }
@@ -175,7 +176,7 @@ struct SettingsView: View {
 
     @ViewBuilder private var colors: some View {
             Toggle(isOn: Binding(get: { !walletOff }, set: { walletOff = !$0; Task { await store.settle() } })) { He("להציג בווידג׳טים כמה שיעורים ממתינים לתשלום").font(.he(17)) }.tint(Ink.green)
-            swatches("ch", "שיעור בבית"); swatches("cz", "שיעור בזום"); swatches("cc", "שיעור שבוטל")
+            swatches("ch", "שיעור בבית"); swatches("cz", "שיעור אונליין"); swatches("cc", "שיעור שבוטל")
     }
     private func swatches(_ k: String, _ t: String) -> some View {
         VStack(alignment: .leading, spacing: 7) {

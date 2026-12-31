@@ -76,6 +76,13 @@ final class PeerSync: NSObject, ObservableObject {
     }
     func unpair() { stop(); code = ""; key = nil; UserDefaults.standard.removeObject(forKey: "pairCode"); state = .off }
 
+    /// Now, and with a moment for it to leave, before another app comes to the front
+    func flush() async {
+        guard let s = session, !s.connectedPeers.isEmpty else { return }
+        send()
+        try? await Task.sleep(nanoseconds: 700_000_000)
+    }
+
     /// Sends the whole state. It is small, and merging is safe to repeat.
     func send() {
         sending?.cancel()

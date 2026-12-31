@@ -56,11 +56,11 @@ struct LessonEditor: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
-                if !isNew { live }
+                if !isNew { live; online }
                 who
                 when
                 if let c = store.clash(l), !l.cx, !l.sid.isEmpty { clash(c) }
-                VStack(spacing: 8) { Label2("מיקום"); Choice(value: $l.mode, options: [("home", "בבית"), ("zoom", "זום")], art: ["home": "HomeS", "zoom": "ZoomS"]) }
+                VStack(spacing: 8) { Label2("מיקום"); Choice(value: $l.mode, options: [("home", "בבית"), ("zoom", "אונליין")], art: ["home": "HomeS", "zoom": "ZoomS"]) }
                 if !l.sid.isEmpty { price }
                 if isNew { again } else { pay; notes }
                 if !isNew { Button("מחיקת השיעור", role: .destructive) { askDelete = true }.font(.he(16, .medium)).foregroundStyle(Ink.red).frame(minHeight: 44).buttonStyle(PressStyle()).padding(.top, 14) }
@@ -121,7 +121,6 @@ struct LessonEditor: View {
                     if !s.phone.isEmpty { Contact(title: "התלמיד", phone: s.phone) }
                     if !s.pph.isEmpty { Contact(title: s.parent.isEmpty ? "הורה" : "הורה · " + s.parent, phone: s.pph) }
                     if first.start > store.now && !l.cx { remind(s) }
-                    if l.isZoom, !s.zl.isEmpty, let u = URL(string: s.zl) { Link(destination: u) { ZoomLabel(size: 17).frame(maxWidth: .infinity, minHeight: 46).modifier(TealPill(radius: 14)) }.buttonStyle(PressStyle()) }
                 } }
             }
         }
@@ -342,6 +341,10 @@ struct LessonEditor: View {
             } }
         }
     }
+    @ViewBuilder private var online: some View {
+        // The link may arrive from the other device while the page is open
+        if let x = store.doc.lesson(first.id), !changed, OnlineRow.shown(x, store.doc.stage(x, store.now), store.now) { OnlineRow(l: x) }
+    }
     @ViewBuilder private var notes: some View {
         if first.start <= store.now && !l.cx {
             Button { go(.wrap(l.id)) } label: {
@@ -368,6 +371,7 @@ struct LessonEditor: View {
     private func clean(_ x: Lesson) -> Lesson {
         var y = x
         y.ln = y.ln.trimmingCharacters(in: .whitespacesAndNewlines)
+        if y.ml.isEmpty, let now = store.doc.lesson(y.id) { y.ml = now.ml }
         return y
     }
     private func save() {
@@ -409,7 +413,12 @@ struct LessonEditor: View {
 /// Ready messages about a lesson
 enum LessonText {
     private static func when(_ l: Lesson, _ now: Date) -> String { "\(Day.near(l.date, now: now)) (\(Day.short(l.date))) בשעה \(l.time)" }
-    private static func place(_ l: Lesson, _ s: Student) -> String { l.isZoom ? (s.zl.isEmpty ? " בזום" : " בזום: \(s.zl)") : "" }
+    private static func place(_ l: Lesson, _ s: Student) -> String { l.isZoom ? (l.ml.isEmpty ? " אונליין" : " אונליין: \(l.ml)") : "" }
+    /// Sent by him, from WhatsApp, after he looked at it
+    static func meet(_ l: Lesson, _ s: Student, now: Date) -> String {
+        let day = Day.near(l.date, now: now) == "היום" ? "היום" : "ב\(Day.full(l.date))"
+        return s.viaParent ? "היי\(s.parentName.isEmpty ? "" : " " + s.parentName) 👋\nמצרף קישור לשיעור של \(s.name) \(day) בשעה \(l.time)\n\(l.ml)" : "היי \(s.name) 👋\nמצרף לך קישור לשיעור שלנו \(day) בשעה \(l.time)\n\(l.ml)"
+    }
     static func reminder(_ l: Lesson, _ s: Student, parent: Bool, now: Date) -> String {
         parent ? "היי\(s.parent.isEmpty ? "" : " " + s.parent), מזכיר את השיעור של \(s.name) \(when(l, now))\(place(l, s))" : "היי \(s.name), מזכיר את השיעור שלנו \(when(l, now))\(place(l, s))"
     }

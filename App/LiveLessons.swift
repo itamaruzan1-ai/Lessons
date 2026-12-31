@@ -28,11 +28,10 @@ enum LiveLessons {
 
     private static func attributes(_ l: Lesson, _ doc: Doc) -> LessonAttributes {
         let s = doc.student(l.sid)
-        return LessonAttributes(lesson: l.id, name: s?.name ?? "תלמיד", place: l.isZoom ? "זום" : "בבית", zoom: l.isZoom ? (s?.zl ?? "") : "", chat: l.isZoom ? "" : Phone.whatsapp(s?.anyPhone ?? "")?.absoluteString ?? "",
-                                color: Store.shared.rgb(l))
+        return LessonAttributes(lesson: l.id, name: s?.name ?? "תלמיד", place: l.isZoom ? "אונליין" : "בבית", online: l.isZoom, chat: Phone.whatsapp(s?.anyPhone ?? "") != nil, color: Store.shared.rgb(l))
     }
     private static func same(_ a: LessonAttributes, _ b: LessonAttributes) -> Bool {
-        a.lesson == b.lesson && a.name == b.name && a.place == b.place && a.zoom == b.zoom && a.chat == b.chat && a.color == b.color
+        a.lesson == b.lesson && a.name == b.name && a.place == b.place && a.online == b.online && a.chat == b.chat && a.color == b.color
     }
 
     private static func run(_ doc: Doc) async {
@@ -45,6 +44,7 @@ enum LiveLessons {
             let n = doc.after(l)
             var c = LessonAttributes.ContentState(stage: p.rawValue, start: l.start, end: l.finish, length: l.target)
             c.sky = UserDefaults.standard.string(forKey: "liveSky") ?? "time"
+            c.meet = l.isZoom && !l.ml.isEmpty
             c.early = p == .soon && l.start.timeIntervalSince(now) <= 900
             guard let n else { return c }
             c.next = who(n)
