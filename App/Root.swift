@@ -89,6 +89,7 @@ struct RootView: View {
             }
             guard u.scheme == "uzanlessons" else { return }
             if u.host == "lesson", store.doc.lesson(u.lastPathComponent) != nil { ui.sheet = .lesson(u.lastPathComponent) }
+            else if u.host == "day", Day.isDay(u.lastPathComponent) { ui.sheet = nil; ui.day = u.lastPathComponent; ui.month = ui.day; ui.tab = .cal }
             else if u.host == "pay" { ui.tab = .pay } else { ui.tab = .home }
         }
         .alert("שים לב", isPresented: Binding(get: { store.loadProblem != nil }, set: { if !$0 { store.loadProblem = nil } })) { Button("הבנתי") {} } message: { He(store.loadProblem ?? "") }

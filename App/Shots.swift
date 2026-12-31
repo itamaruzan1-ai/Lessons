@@ -39,6 +39,7 @@ struct ShotsView: View {
         let faces = VStack(spacing: 16) {
             NextFace(g: g, now: t0, wide: false).padding(16).frame(width: 158, height: 158).environment(\.colorScheme, .dark).background(Ink.night, in: RoundedRectangle(cornerRadius: 24))
             NextFace(g: g, now: t0, wide: true).padding(16).frame(width: 338, height: 158).environment(\.colorScheme, .dark).background(Ink.night, in: RoundedRectangle(cornerRadius: 24))
+            WeekFace(g: .sampleWeek, now: t0).padding(16).frame(width: 338, height: 158).environment(\.colorScheme, .dark).background(Ink.night, in: RoundedRectangle(cornerRadius: 24))
             DayFace(g: g, now: t0, rows: 2).padding(16).frame(width: 338, height: 158).environment(\.colorScheme, .dark).background(Ink.night, in: RoundedRectangle(cornerRadius: 24))
             LiveCard(name: "דניאל", place: "בבית", start: t0.addingTimeInterval(1500), end: t0.addingTimeInterval(5100), color: Tint.bright(0x8E24AA), zoom: false, phase: .soon) { EmptyView() }.frame(width: 361).background(Tint.deep(0x8E24AA), in: RoundedRectangle(cornerRadius: 24))
             LiveCard(name: "נועה", place: "זום", start: t0.addingTimeInterval(1500), end: t0.addingTimeInterval(5100), color: Tint.bright(0x039BE5), zoom: true, phase: .soon) { EmptyView() }.frame(width: 361).background(Tint.deep(0x039BE5), in: RoundedRectangle(cornerRadius: 24))

@@ -5,14 +5,15 @@ import AppIntents
 
 @main
 struct LessonsWidgets: WidgetBundle {
-    var body: some Widget { NextWidget(); DayWidget(); LessonLive() }
+    var body: some Widget { NextWidget(); DayWidget(); WeekWidget(); LessonLive() }
 }
 
 struct Entry: TimelineEntry { let date: Date; let g: Glance }
 
 struct Provider: TimelineProvider {
-    func placeholder(in: Context) -> Entry { Entry(date: Date(), g: .sample) }
-    func getSnapshot(in c: Context, completion done: @escaping (Entry) -> Void) { done(Entry(date: Date(), g: Glance.load() ?? (c.isPreview ? .sample : Glance()))) }
+    var sample = Glance.sample
+    func placeholder(in: Context) -> Entry { Entry(date: Date(), g: sample) }
+    func getSnapshot(in c: Context, completion done: @escaping (Entry) -> Void) { done(Entry(date: Date(), g: Glance.load() ?? (c.isPreview ? sample : Glance()))) }
     func getTimeline(in: Context, completion done: @escaping (Timeline<Entry>) -> Void) {
         let now = Date(), g = Glance.load() ?? Glance()
         // Redraws exactly when something changes: a lesson starts or ends, or a new day begins
@@ -84,6 +85,16 @@ private struct DayView: View {
     @Environment(\.widgetFamily) private var family
     let e: Entry
     var body: some View { DayFace(g: e.g, now: e.date, rows: family == .systemLarge ? 6 : 2).environment(\.colorScheme, .dark).containerBackground(Ink.night, for: .widget) }
+}
+
+struct WeekWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "week", provider: Provider(sample: .sampleWeek)) { e in
+            WeekFace(g: e.g, now: e.date).environment(\.colorScheme, .dark).containerBackground(Ink.night, for: .widget).modifier(Hebrew())
+        }
+        .configurationDisplayName("השבוע שלי").description("שבעה ימים במבט אחד: איזה יום עמוס ואיזה פנוי")
+        .supportedFamilies([.systemMedium])
+    }
 }
 
 // MARK: Dynamic Island and lock screen

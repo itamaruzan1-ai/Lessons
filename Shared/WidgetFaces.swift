@@ -64,6 +64,40 @@ struct DayFace: View {
     }
 }
 
+/// Seven days at a glance: a circle for every lesson, in the colour of its student
+struct WeekFace: View {
+    let g: Glance, now: Date
+    var body: some View {
+        let week = g.week(now), n = week.reduce(0) { $0 + $1.items.count }
+        VStack(spacing: 7) {
+            HStack { He("השבוע שלי").font(.he(17, .black)); Spacer(); He(n == 0 ? "אין שיעורים" : n == 1 ? "שיעור אחד" : "\(n) שיעורים").font(.he(14)).foregroundStyle(Ink.mute) }
+            HStack(spacing: 4) { ForEach(week, id: \.day) { d in
+                if let u = URL(string: "uzanlessons://day/" + d.day) { Link(destination: u) { column(d.day, d.items) } }
+            } }
+        }.foregroundStyle(Ink.text).frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+    private func column(_ day: String, _ a: [Glance.Item]) -> some View {
+        let today = day == Day.key(now), shown = a.count > 3 ? 2 : a.count
+        return VStack(spacing: 3) {
+            He(today ? "היום" : String(Day.names[Day.weekday(day)].prefix(1)) + "׳").font(.he(12, today ? .black : .medium)).foregroundStyle(today ? Ink.text : Ink.mute).lineLimit(1).minimumScaleFactor(0.8)
+            ForEach(a.prefix(shown)) { dot($0) }
+            if a.count > shown { He("+\(a.count - shown)").font(.he(12, .bold)).frame(width: 22, height: 22).background(Color.white.opacity(0.14), in: Circle()) }
+            if a.isEmpty { Circle().strokeBorder(Color.white.opacity(0.16), style: StrokeStyle(lineWidth: 1.2, dash: [2.5, 3])).frame(width: 22, height: 22) }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 4).frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.white.opacity(today ? 0.13 : 0.05), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(Day.full(day)), \(a.isEmpty ? "פנוי" : a.map { "\($0.name) \(Day.time($0.start))" }.joined(separator: ", "))")
+    }
+    private func dot(_ l: Glance.Item) -> some View {
+        let c = Color(rgb: l.tint ?? l.color)
+        return He(String(l.name.prefix(1))).font(.he(12, .bold)).foregroundStyle(.white).frame(width: 22, height: 22)
+            .background(LinearGradient(colors: [c, c.opacity(0.75)], startPoint: .top, endPoint: .bottom), in: Circle())
+            .opacity(l.end <= now ? 0.4 : 1)
+    }
+}
+
 struct Mark: View {
     let l: Glance.Item, size: CGFloat
     var body: some View {

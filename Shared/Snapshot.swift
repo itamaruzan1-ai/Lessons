@@ -43,6 +43,8 @@ enum SharedBox {
 struct Glance: Codable {
     struct Item: Codable, Identifiable, Hashable {
         var id: String, name: String, start: Date, end: Date, zoom: Bool, color: UInt32
+        /// The student's own colour
+        var tint: UInt32? = nil
     }
     var items: [Item] = []
     var unpaid = 0
@@ -58,6 +60,21 @@ struct Glance: Codable {
     func current(_ now: Date) -> Item? { items.first { $0.start <= now && $0.end > now } }
     func next(_ now: Date) -> Item? { items.first { $0.start > now } }
     func day(_ now: Date) -> [Item] { items.filter { Day.key($0.start) == Day.key(now) } }
+
+    /// From today, seven days
+    func week(_ now: Date) -> [(day: String, items: [Item])] {
+        let today = Day.key(now), by = Dictionary(grouping: items) { Day.key($0.start) }
+        return (0..<7).map { let d = Day.add(today, $0); return (d, (by[d] ?? []).sorted { $0.start < $1.start }) }
+    }
+
+    static let sampleWeek: Glance = {
+        let day = Calendar.current.startOfDay(for: Date()), names = ["דניאל", "נועה", "יובל", "מאיה", "איתי"], tints = Ink.tones
+        let plan: [(Int, Double)] = [(0, 16), (0, 17.5), (1, 17), (3, 16), (3, 17), (3, 18.5), (4, 18), (6, 17)]
+        return Glance(items: plan.enumerated().map { i, p in
+            let at = Calendar.current.date(byAdding: .day, value: p.0, to: day)!.addingTimeInterval(p.1 * 3600), n = i * 2 % 5
+            return Item(id: "w\(i)", name: names[n], start: at, end: at.addingTimeInterval(3600), zoom: false, color: 0x8E24AA, tint: tints[n])
+        })
+    }()
 
     static let sample: Glance = {
         let day = Calendar.current.startOfDay(for: Date())
