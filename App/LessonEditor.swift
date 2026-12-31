@@ -371,7 +371,7 @@ struct LessonEditor: View {
     private func clean(_ x: Lesson) -> Lesson {
         var y = x
         y.ln = y.ln.trimmingCharacters(in: .whitespacesAndNewlines)
-        if y.ml.isEmpty, let now = store.doc.lesson(y.id) { y.ml = now.ml }
+        if y.ml == first.ml, let now = store.doc.lesson(y.id) { y.ml = now.ml }
         return y
     }
     private func save() {
@@ -413,11 +413,11 @@ struct LessonEditor: View {
 /// Ready messages about a lesson
 enum LessonText {
     private static func when(_ l: Lesson, _ now: Date) -> String { "\(Day.near(l.date, now: now)) (\(Day.short(l.date))) בשעה \(l.time)" }
-    private static func place(_ l: Lesson, _ s: Student) -> String { l.isZoom ? (l.ml.isEmpty ? " אונליין" : " אונליין: \(l.ml)") : "" }
+    private static func place(_ l: Lesson, _ s: Student) -> String { l.isZoom ? (l.link.isEmpty ? " אונליין" : " אונליין: \(l.link)") : "" }
     /// Sent by him, from WhatsApp, after he looked at it
     static func meet(_ l: Lesson, _ s: Student, now: Date) -> String {
         let day = Day.near(l.date, now: now) == "היום" ? "היום" : "ב\(Day.full(l.date))"
-        return s.viaParent ? "היי\(s.parentName.isEmpty ? "" : " " + s.parentName) 👋\nמצרף קישור לשיעור של \(s.name) \(day) בשעה \(l.time)\n\(l.ml)" : "היי \(s.name) 👋\nמצרף לך קישור לשיעור שלנו \(day) בשעה \(l.time)\n\(l.ml)"
+        return s.viaParent ? "היי\(s.parentName.isEmpty ? "" : " " + s.parentName) 👋\nמצרף קישור לשיעור של \(s.name) \(day) בשעה \(l.time)\n\(l.link)" : "היי \(s.name) 👋\nמצרף לך קישור לשיעור שלנו \(day) בשעה \(l.time)\n\(l.link)"
     }
     static func reminder(_ l: Lesson, _ s: Student, parent: Bool, now: Date) -> String {
         parent ? "היי\(s.parent.isEmpty ? "" : " " + s.parent), מזכיר את השיעור של \(s.name) \(when(l, now))\(place(l, s))" : "היי \(s.name), מזכיר את השיעור שלנו \(when(l, now))\(place(l, s))"

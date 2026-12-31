@@ -49,6 +49,8 @@ struct Glance: Codable {
         var plan: Date? = nil
         /// He said that it ended, or has not said yet that it began
         var done: Bool? = nil, ask: Bool? = nil
+        /// He made a Google Meet meeting for this one
+        var meet: Bool? = nil
     }
     var items: [Item] = []
     var unpaid = 0

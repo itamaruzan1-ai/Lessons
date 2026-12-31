@@ -117,7 +117,7 @@ final class Delegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterD
         }
         let s = store.doc.lesson(id).flatMap { store.doc.student($0.sid) }
         switch action {
-        case "join": if let u = URL(string: store.doc.lesson(id)?.ml ?? "") { await UIApplication.shared.open(u) }
+        case "join": if let u = URL(string: store.doc.lesson(id)?.link ?? "") { await UIApplication.shared.open(u) }
         case "whatsapp": if let u = Phone.whatsapp(s?.anyPhone ?? "") { await UIApplication.shared.open(u) }
         case UNNotificationDefaultActionIdentifier: store.openLesson = id
         default: break

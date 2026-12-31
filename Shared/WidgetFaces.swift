@@ -120,7 +120,7 @@ struct NextFace: View {
         He(l.name).font(.he(wide ? 28 : 23, .black)).lineLimit(1).minimumScaleFactor(0.6)
         HStack(spacing: 5) {
             He((today(l) ? "" : Day.near(Day.key(l.start), now: now) + " ") + Day.range(l.start, l.end)).font(.he(wide ? 16 : 14, .bold)).lineLimit(1).minimumScaleFactor(0.65)
-            PlaceArt(zoom: l.zoom, size: wide ? 26 : 20).accessibilityHidden(false).accessibilityLabel(l.zoom ? "אונליין" : "בבית")
+            PlaceArt(zoom: l.zoom, size: wide ? 26 : 20, meet: l.meet == true).accessibilityHidden(false).accessibilityLabel(l.zoom ? "אונליין" : "בבית")
         }
     }
     /// A day off has the book and the cup too. In the small one the words stay above, and the sun has the lower corner.
@@ -146,7 +146,7 @@ struct NextFace: View {
                     if let l { He("הבא: \(l.name)").font(.he(wide ? 16 : 14, .bold)).lineLimit(1).minimumScaleFactor(0.7) }
                 }
                 HStack(alignment: .bottom, spacing: 5) {
-                    if let l { He(whenText(l, now)).font(.he(wide ? 16 : 14, .bold)).lineLimit(1).minimumScaleFactor(0.7); if wide { PlaceArt(zoom: l.zoom, size: 20) } }
+                    if let l { He(whenText(l, now)).font(.he(wide ? 16 : 14, .bold)).lineLimit(1).minimumScaleFactor(0.7); if wide { PlaceArt(zoom: l.zoom, size: 20, meet: l.meet == true) } }
                     if !wide { Spacer(minLength: 0); Image("DoneS").resizable().scaledToFit().frame(width: 50) }
                 }
             }
@@ -313,7 +313,7 @@ struct Clay: View {
 struct Mark: View {
     let l: Glance.Item, size: CGFloat
     var body: some View {
-        PlaceArt(zoom: l.zoom, size: size * 0.8).frame(width: size, height: size)
+        PlaceArt(zoom: l.zoom, size: size * 0.8, meet: l.meet == true).frame(width: size, height: size)
             .background(Color(rgb: l.color).opacity(0.28), in: RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))
     }
 }

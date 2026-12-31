@@ -79,7 +79,7 @@ struct SettingsView: View {
             let h = store.doc.firstPrice("home"), z = store.doc.firstPrice("zoom")
             return (h == 0 && z == 0 ? "כבוי" : [h > 0 ? "\(Money.shekel(h)) בבית" : nil, z > 0 ? "\(Money.shekel(z)) אונליין" : nil].compactMap { $0 }.joined(separator: " · "), false)
         case .live: return (liveOn ? "\(Day.span(liveLead)) לפני השיעור" : "כבויה", false)
-        case .meet: return (Meet.shared.linked ? "מחובר, לשיעורי אונליין" : "לא מחובר", false)
+        case .meet: return (Meet.shared.linked ? "מחובר, לשימוש כשתבחר" : "לא חובה, רק אם תצטרך", false)
         case .link: switch peer.state { case .off: return ("לא מחובר", false); case .searching: return ("מחפש את המכשיר השני", false); case .connected(let n): return ("מחובר ל\(n)", false) }
         case .backup: return backupFailed ? ("בחר תיקייה מחדש", true) : backupName.isEmpty ? ("עוד לא נבחרה תיקייה", true) : ("אחרי כל שינוי, אל \(backupName)", false)
         case .looks: return (theme == "light" ? "בהיר" : theme == "auto" ? "אוטומטי" : "כהה", false)

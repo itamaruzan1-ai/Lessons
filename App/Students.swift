@@ -97,7 +97,7 @@ struct StudentPage: View {
                 if let next {
                     Button { ui.sheet = .lesson(next.id) } label: {
                         HStack(spacing: 12) {
-                            PlaceArt(zoom: next.isZoom, size: 40)
+                            PlaceArt(zoom: next.isZoom, size: 40, meet: !next.link.isEmpty)
                             VStack(alignment: .leading, spacing: 0) { He(next.start <= store.now ? "מתקיים עכשיו" : "השיעור הבא").font(.he(14)).foregroundStyle(Ink.mute); He("\(Day.near(next.date, now: store.now)) \(Day.short(next.date)), \(next.hours)").font(.he(17, .bold)).foregroundStyle(Ink.text) }
                             Spacer(minLength: 0); Image(systemName: "chevron.forward").font(.system(size: 13, weight: .bold)).foregroundStyle(Ink.mute)
                         }.padding(14).panel(radius: 20).contentShape(Rectangle())

@@ -114,7 +114,7 @@ struct Lesson: Codable, Equatable, Identifiable, Hashable {
     var ba = false
     /// Goes on longer than planned: the new length in minutes. And the length that was approved for charging, empty until then.
     var ex = "", bm = ""
-    /// The Google Meet link of this one lesson
+    /// The Google Meet link of this one lesson. "off" when he took it back: then an older copy on the other device cannot bring it back.
     var ml = ""
     /// The hour came, and he answered that they have not begun yet
     var wt = false
@@ -139,7 +139,7 @@ struct Lesson: Codable, Equatable, Identifiable, Hashable {
         amount = c.loose(.amount); method = c.loose(.method); note = c.loose(.note); fm = c.flag(.fm)
         ts = c.loose(.ts); te = c.loose(.te); ba = c.flag(.ba); ln = c.loose(.ln)
         ex = c.loose(.ex); bm = c.loose(.bm); wt = c.flag(.wt); ml = c.loose(.ml)
-        if !Lesson.isMeet(ml) { ml = "" }
+        if !Lesson.isMeet(ml) && ml != "off" { ml = "" }
         if !Lesson.isLength(ex) { ex = "" }
         if !Lesson.isLength(bm) { bm = "" }
         if !Day.isTime(ts) { ts = "" }
@@ -162,6 +162,8 @@ struct Lesson: Codable, Equatable, Identifiable, Hashable {
         let e = te.isEmpty ? .distantPast : Day.date(date, te)
         return e > start ? e : start.addingTimeInterval(Double(target) * 60)
     }
+    /// Only when there is a meeting to join
+    var link: String { isZoom && Lesson.isMeet(ml) ? ml : "" }
     static func isMeet(_ s: String) -> Bool {
         guard let u = URLComponents(string: s) else { return false }
         return u.scheme == "https" && u.host == "meet.google.com" && u.path.count > 3

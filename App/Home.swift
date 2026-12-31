@@ -202,7 +202,7 @@ struct Hero: View {
                     if !today { He("\(Day.near(l.date, now: store.now)) \(Day.short(l.date))").font(.he(16, .medium)) }
                     HStack(spacing: 7) {
                         He(l.hours).font(.he(18, .bold))
-                        PlaceArt(zoom: l.isZoom, size: 30)
+                        PlaceArt(zoom: l.isZoom, size: 30, meet: !l.link.isEmpty)
                         He(l.isZoom ? "אונליין" : "בבית").font(.he(17, .medium))
                     }.lineLimit(1).minimumScaleFactor(0.75)
                 }
@@ -212,13 +212,14 @@ struct Hero: View {
         }.buttonStyle(PressStyle()).padding(.top, running ? 12 : 16)
         LessonActions(l: l)
         if running, let n = store.doc.after(l) { LiveNext(text: "\(store.name(n)) ב־\(Day.time(n.start))", close: n.start.timeIntervalSince(l.finish) <= 900) }
-        // At the foot of the card, from half an hour before a lesson online
         let online = OnlineRow.shown(l, stage, store.now)
-        if online { OnlineRow(l: l, sky: true) }
+        if online && !l.link.isEmpty { OnlineRow(l: l, sky: true) }
         HStack(spacing: 9) {
-            if !online, let u = Phone.whatsapp(s?.anyPhone ?? "") { pill("וואטסאפ", "whatsapp", u) }
-            if let u = Phone.call(s?.anyPhone ?? "") { pill("חיוג", "phone.fill", u) }
+            if let u = Phone.whatsapp(s?.anyPhone ?? "") { pill(s?.viaParent == true ? "וואטסאפ להורה" : "וואטסאפ", "whatsapp", u) }
+            if let u = Phone.call(s?.anyPhone ?? "") { pill(s?.viaParent == true ? "חיוג להורה" : "חיוג", "phone.fill", u) }
         }
+        // A meeting is one more tool, quiet below the usual two, and only from half an hour before a lesson online
+        if online && l.link.isEmpty { OnlineRow(l: l, sky: true) }
     }
     private func pill(_ t: String, _ icon: String, _ u: URL) -> some View {
         Link(destination: u) { HStack(spacing: 7) { Glyph(name: icon, size: 14); He(t) }.font(.he(15, .bold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 44).background(.white.opacity(0.15), in: Capsule()).overlay(Capsule().strokeBorder(.white.opacity(0.18))) }.buttonStyle(PressStyle())

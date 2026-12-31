@@ -44,7 +44,7 @@ enum LiveLessons {
             let n = doc.after(l)
             var c = LessonAttributes.ContentState(stage: p.rawValue, start: l.start, end: l.finish, length: l.target)
             c.sky = UserDefaults.standard.string(forKey: "liveSky") ?? "time"
-            c.meet = l.isZoom && !l.ml.isEmpty
+            c.meet = !l.link.isEmpty
             c.early = p == .soon && l.start.timeIntervalSince(now) <= 900
             guard let n else { return c }
             c.next = who(n)

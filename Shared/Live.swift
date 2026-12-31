@@ -82,12 +82,13 @@ struct LiveCard<Buttons: View>: View {
     var next: String?, close = false, sky = "time", color: UInt32 = 0x8E24AA
     /// "לשעתיים יחפוף למאיה ב־18:30. להאריך בכל זאת?"
     var sure: String?
+    var meet = false
     @ViewBuilder var buttons: Buttons
 
     var body: some View {
         VStack(spacing: 7) {
             HStack(spacing: 11) {
-                LiveMark(start: start, end: end, zoom: zoom, phase: phase, size: 54)
+                LiveMark(start: start, end: end, zoom: zoom, phase: phase, size: 54, meet: meet)
                 VStack(alignment: .leading, spacing: 1) {
                     He(name).font(.he(21, .black)).lineLimit(1).minimumScaleFactor(0.7)
                     He(Day.range(start, end)).font(.he(19, .bold)).monospacedDigit().foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
@@ -127,11 +128,12 @@ struct LiveNext: View {
 /// Both rings are moved by the system, each through its own stretch of time, so nothing has to wake up for it.
 struct LiveMark: View {
     let start: Date, end: Date, zoom: Bool, phase: LivePhase, size: CGFloat
+    var meet = false
     var body: some View {
         if phase == .soon {
             ZStack {
                 ring(3600, Ink.teal); ring(600, Ink.gold)
-                PlaceArt(zoom: zoom, size: size * 0.52)
+                PlaceArt(zoom: zoom, size: size * 0.52, meet: meet)
             }.frame(width: size, height: size).background(.white.opacity(0.13), in: Circle()).environment(\.layoutDirection, .leftToRight)
         } else {
             LiveStopwatch(start: start, end: end, phase: phase, size: size * 1.12, time: false)

@@ -100,7 +100,9 @@ enum Art { static func place(_ zoom: Bool) -> String { zoom ? "ZoomS" : "HomeS" 
 
 struct PlaceArt: View {
     let zoom: Bool, size: CGFloat
-    var body: some View { Image(Art.place(zoom)).resizable().scaledToFit().frame(width: size, height: size).accessibilityHidden(true) }
+    /// Only for a lesson that he made a meeting for
+    var meet = false
+    var body: some View { Image(meet ? "GoogleMeet" : Art.place(zoom)).resizable().scaledToFit().frame(width: size, height: size).accessibilityHidden(true) }
 }
 
 /// "פתח", and the logo completes the words. In the colour of the text around it, and read aloud in full.

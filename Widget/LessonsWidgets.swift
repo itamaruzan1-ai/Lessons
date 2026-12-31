@@ -81,13 +81,13 @@ struct LessonLive: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: LessonAttributes.self) { c in
             let a = c.attributes, s = c.state, p = a.phase(s, stale: c.isStale), zoom = a.online
-            LiveCard(name: a.name, start: s.start, end: s.end, zoom: zoom, phase: p, next: s.next, close: s.close, sky: s.sky, color: a.color, sure: sure(s, p)) { buttons(a, s, p) }
+            LiveCard(name: a.name, start: s.start, end: s.end, zoom: zoom, phase: p, next: s.next, close: s.close, sky: s.sky, color: a.color, sure: sure(s, p), meet: s.meet) { buttons(a, s, p) }
                 .modifier(Hebrew()).activityBackgroundTint(Color(rgb: 0x14207A)).activitySystemActionForegroundColor(.white)
                 .widgetURL(URL(string: "uzanlessons://lesson/" + a.lesson))
         } dynamicIsland: { c in
             let a = c.attributes, s = c.state, p = a.phase(s, stale: c.isStale), zoom = a.online, tone = LiveTimer.tone(p)
             return DynamicIsland {
-                DynamicIslandExpandedRegion(.leading) { LiveMark(start: s.start, end: s.end, zoom: zoom, phase: p, size: 52).padding(.leading, 4) }
+                DynamicIslandExpandedRegion(.leading) { LiveMark(start: s.start, end: s.end, zoom: zoom, phase: p, size: 52, meet: s.meet).padding(.leading, 4) }
                 DynamicIslandExpandedRegion(.trailing) {
                     VStack(spacing: -1) {
                         if p != .ask { He(LiveTimer.label(p)).font(.he(12, .medium)).foregroundStyle(.white.opacity(0.88)).lineLimit(1).minimumScaleFactor(0.7) }
@@ -108,7 +108,7 @@ struct LessonLive: Widget {
                     }.padding(.top, 4).modifier(Hebrew())
                 }
             } compactLeading: {
-                if p == .soon { PlaceArt(zoom: zoom, size: 24) } else { LiveStopwatch(start: s.start, end: s.end, phase: p, size: 27, time: false) }
+                if p == .soon { PlaceArt(zoom: zoom, size: 24, meet: s.meet) } else { LiveStopwatch(start: s.start, end: s.end, phase: p, size: 27, time: false) }
             } compactTrailing: {
                 timer(s, p, 15, tone, hours: false).frame(width: 50)
             } minimal: {

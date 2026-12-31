@@ -135,7 +135,8 @@ final class Meet: NSObject, ObservableObject, ASWebAuthenticationPresentationCon
     private static func text(_ d: Data) -> String { d.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "") }
 }
 
-/// For a lesson online: a chat or a new meeting, and once there is a link, one large button to join. Nothing here starts the clock of the lesson.
+/// Google Meet for this one lesson, when he wants it: a quiet button that makes a meeting, and once there is one, a large button to join.
+/// Nothing here starts the clock of the lesson, and nothing is remembered for the next one.
 struct OnlineRow: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var ui: UI
@@ -150,28 +151,32 @@ struct OnlineRow: View {
 
     /// From half an hour before. A link that already exists stays in view the whole time.
     static func shown(_ l: Lesson, _ s: Stage, _ now: Date) -> Bool {
-        l.isZoom && !l.cx && s != .ended && (!l.ml.isEmpty || l.start.timeIntervalSince(now) <= 1800)
+        l.isZoom && !l.cx && s != .ended && (!l.link.isEmpty || l.start.timeIntervalSince(now) <= 1800)
     }
 
     var body: some View {
         let s = store.doc.student(l.sid)
         VStack(spacing: 8) {
-            if l.ml.isEmpty {
-                HStack(spacing: 9) {
-                    Button { chat(s) } label: { face("WhatsApp", "פתיחת הצ׳אט") { Image("whatsapp").renderingMode(.template).resizable().scaledToFit().frame(width: 24, height: 24) } }.buttonStyle(PressStyle())
-                    Button { if meet.linked { make(s) } else { setup = true } } label: {
-                        face("Google Meet", meet.busy == l.id ? "יוצר פגישה…" : "יצירת פגישה") { if meet.busy == l.id { ProgressView().frame(width: 26, height: 26) } else { Image("GoogleMeet").resizable().scaledToFit().frame(width: 26, height: 26) } }
-                    }.buttonStyle(PressStyle()).disabled(meet.busy != nil)
-                }
-                if let z = s?.zl, !z.isEmpty, let u = URL(string: z) { Link(destination: u) { ZoomLabel(size: 15).frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle()) }.buttonStyle(PressStyle()) }
+            if l.link.isEmpty {
+                Button { if meet.linked { make(s) } else { setup = true } } label: {
+                    HStack(spacing: 8) {
+                        if meet.busy == l.id { ProgressView().tint(sky ? .white : Ink.text).frame(width: 20, height: 20) } else { Image("GoogleMeet").resizable().scaledToFit().frame(width: 20, height: 20) }
+                        He(meet.busy == l.id ? "יוצר פגישה…" : "יצירת פגישה ב־Google Meet").font(.he(14, .medium)).lineLimit(1).minimumScaleFactor(0.8)
+                    }.opacity(0.95).frame(maxWidth: .infinity, minHeight: 44).overlay(Capsule().strokeBorder(edge)).contentShape(Capsule())
+                }.buttonStyle(PressStyle()).disabled(meet.busy != nil)
+                // An old Zoom link is kept, and offered only in the page of the lesson
+                if !sky, let z = s?.zl, !z.isEmpty, let u = URL(string: z) { Link(destination: u) { ZoomLabel(size: 15).frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle()) }.buttonStyle(PressStyle()) }
             } else {
                 Button { join() } label: {
                     HStack(spacing: 10) { Image("GoogleMeet").resizable().scaledToFit().frame(width: 27, height: 27).padding(5).background(.white, in: Circle()); He("הצטרף לשיעור").font(.he(19, .black)) }.frame(maxWidth: .infinity, minHeight: 54).modifier(TealPill(radius: 18))
                 }.buttonStyle(PressStyle())
                 HStack(spacing: 9) {
                     Button { deliver(s) } label: { small { Image("whatsapp").renderingMode(.template).resizable().scaledToFit().frame(width: 18, height: 18); He("שלח קישור") } }.buttonStyle(PressStyle())
-                    Button { UIPasteboard.general.string = l.ml; store.say("הקישור הועתק"); Buzz.shared.play(.placed) } label: { small { Image(systemName: "doc.on.doc"); He("העתק") } }.buttonStyle(PressStyle(quiet: true))
-                    Button { again = true } label: { small { if meet.busy == l.id { ProgressView() } else { Image(systemName: "arrow.triangle.2.circlepath"); He("החלף") } } }.buttonStyle(PressStyle()).disabled(meet.busy != nil)
+                    Button { UIPasteboard.general.string = l.link; store.say("הקישור הועתק"); Buzz.shared.play(.placed) } label: { small { Image(systemName: "doc.on.doc"); He("העתק") } }.buttonStyle(PressStyle(quiet: true))
+                    Menu {
+                        Button { again = true } label: { Label("קישור חלופי", systemImage: "arrow.triangle.2.circlepath") }
+                        Button(role: .destructive) { drop() } label: { Label("ביטול Meet, חזרה לאונליין רגיל", systemImage: "xmark.circle") }
+                    } label: { small { if meet.busy == l.id { ProgressView() } else { Image(systemName: "ellipsis"); He("עוד") } } }.disabled(meet.busy != nil)
                 }
             }
         }
@@ -188,15 +193,9 @@ struct OnlineRow: View {
             Button("להדביק קישור מהלוח") { paste(s) }
         }
         // The iPad of the same Apple account offers this page by itself, even when the app is closed there
-        .userActivity(NSUserActivityTypeBrowsingWeb, isActive: !l.ml.isEmpty) { a in a.webpageURL = URL(string: l.ml) }
+        .userActivity(NSUserActivityTypeBrowsingWeb, isActive: !l.link.isEmpty) { a in a.webpageURL = URL(string: l.link) }
     }
 
-    private func face<I: View>(_ t: String, _ sub: String, @ViewBuilder _ icon: () -> I) -> some View {
-        HStack(spacing: 9) {
-            icon()
-            VStack(alignment: .leading, spacing: -1) { Text(verbatim: t).font(.he(16, .bold)); He(sub).font(.he(12, .medium)).opacity(0.88) }.lineLimit(1).minimumScaleFactor(0.7)
-        }.padding(.horizontal, 8).frame(maxWidth: .infinity, minHeight: 54).background(back, in: RoundedRectangle(cornerRadius: 18, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(edge)).contentShape(Rectangle())
-    }
     private func small<C: View>(@ViewBuilder _ c: () -> C) -> some View {
         HStack(spacing: 6) { c() }.font(.he(14, .bold)).lineLimit(1).minimumScaleFactor(0.65).padding(.horizontal, 5).frame(maxWidth: .infinity, minHeight: 44).background(back, in: Capsule()).overlay(Capsule().strokeBorder(edge)).contentShape(Rectangle())
     }
@@ -206,7 +205,13 @@ struct OnlineRow: View {
 
     // MARK: Actions
 
-    private func chat(_ s: Student?) { go(s, "") }
+    /// Back to a plain lesson online, here and on the other device
+    private func drop() {
+        let link = l.link
+        withAnimation(.snappy) { store.setLink(l.id, "off") }
+        Buzz.shared.play(.removed)
+        store.say("חזרנו לאונליין רגיל", Store.Act(title: "ביטול") { withAnimation(.snappy) { store.setLink(l.id, link) } })
+    }
     private func deliver(_ s: Student?) {
         guard let s, let l = store.doc.lesson(l.id) else { return }
         go(s, LessonText.meet(l, s, now: store.now))
@@ -216,12 +221,12 @@ struct OnlineRow: View {
         guard let s, !s.phone.isEmpty || !s.pph.isEmpty else { store.fail("אין מספר טלפון לתלמיד"); return }
         if s.phone.isEmpty { parent = text } else if let u = Phone.whatsapp(s.phone, text: text) { openURL(u) } else { store.fail("המספר של התלמיד לא תקין") }
     }
-    private func join() { if let u = URL(string: l.ml) { openURL(u) } }
+    private func join() { if let u = URL(string: l.link) { openURL(u) } }
     private func make(_ s: Student?, again: Bool = false) {
         Task {
             do {
                 // It may have come from the other device in the meantime
-                if !again, let x = store.doc.lesson(l.id), !x.ml.isEmpty { return }
+                if !again, let x = store.doc.lesson(l.id), !x.link.isEmpty { return }
                 guard let link = try await meet.create(for: l.id) else { return }
                 await keep(link, s)
             } catch let e as Meet.Trouble { store.fail(e.say) } catch {}

@@ -93,7 +93,7 @@ struct RootView: View {
             guard u.scheme == "uzanlessons" else { return }
             if u.host == "lesson", store.doc.lesson(u.lastPathComponent) != nil { ui.sheet = .lesson(u.lastPathComponent) }
             // From the lock screen. The system lets a link there open only this app, and it goes on from here.
-            else if u.host == "join", let x = store.doc.lesson(u.lastPathComponent), let to = URL(string: x.ml), !x.ml.isEmpty { UIApplication.shared.open(to) }
+            else if u.host == "join", let x = store.doc.lesson(u.lastPathComponent), let to = URL(string: x.link), !x.link.isEmpty { UIApplication.shared.open(to) }
             else if u.host == "chat", let x = store.doc.lesson(u.lastPathComponent) {
                 // Only a parent's number: the card at home says so before anything opens
                 if let s = store.doc.student(x.sid), let to = Phone.whatsapp(s.phone) { UIApplication.shared.open(to) } else { ui.sheet = .lesson(x.id) }

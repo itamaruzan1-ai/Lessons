@@ -44,12 +44,12 @@ actor Reminders {
             if doc.before > 0 {
                 out.append(Plan(id: "ls-b-" + l.id, at: l.start.addingTimeInterval(-Double(doc.before) * 60),
                                 title: "⏰ \(name) בעוד \(Day.span(doc.before))", body: "\(Day.near(l.date, now: l.start.addingTimeInterval(-Double(doc.before) * 60))) \(l.hours) · \(l.place)",
-                                category: l.isZoom && !l.ml.isEmpty ? "beforeZoom" : "before", lesson: l.id))
+                                category: !l.link.isEmpty ? "beforeZoom" : "before", lesson: l.id))
             }
             // Half an hour before: only a vibration. When this is also the time of the usual reminder, one is enough.
             if doc.before != 30 && UserDefaults.standard.object(forKey: "halfHour") as? Bool ?? true {
                 out.append(Plan(id: "ls-h-" + l.id, at: l.start.addingTimeInterval(-1800), title: "\(name) בעוד חצי שעה", body: "\(l.hours) · \(l.place)",
-                                category: l.isZoom && !l.ml.isEmpty ? "beforeZoom" : "before", lesson: l.id, quiet: true))
+                                category: !l.link.isEmpty ? "beforeZoom" : "before", lesson: l.id, quiet: true))
             }
             // Without the live activity the question at the beginning comes as a notification
             if !alone && l.ts.isEmpty && l.te.isEmpty && !l.wt {
@@ -113,7 +113,7 @@ actor Reminders {
         guard mine == turn else { return }
         center.removePendingNotificationRequests(withIdentifiers: waiting)
         let settled = doc.lessons.filter { $0.cx || !$0.te.isEmpty || !$0.ex.isEmpty }.flatMap { ["ls-a-" + $0.id, "ls-y-" + $0.id] } + doc.lessons.filter { $0.cx || !$0.ts.isEmpty || $0.wt }.map { "ls-s-" + $0.id }
-            + doc.lessons.filter { $0.cx || !$0.bm.isEmpty }.map { "ls-c-" + $0.id } + doc.del.keys.map { "ls-a-" + $0 } + doc.exams.filter(\.wished).map { "ls-x-" + $0.id }
+            + doc.lessons.filter { $0.cx || !$0.bm.isEmpty }.map { "ls-c-" + $0.id } + doc.lessons.filter { $0.cx || $0.link.isEmpty }.map { "ls-l-" + $0.id } + doc.del.keys.map { "ls-a-" + $0 } + doc.exams.filter(\.wished).map { "ls-x-" + $0.id }
         center.removeDeliveredNotifications(withIdentifiers: settled)
         for p in plan {
             guard mine == turn else { return }

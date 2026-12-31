@@ -166,7 +166,7 @@ struct LessonRow: View {
                     VStack(alignment: .leading, spacing: 1) {
                         if named { He(store.name(l)).font(.he(18, .bold)).foregroundStyle(Ink.text).strikethrough(l.cx).lineLimit(1) }
                         HStack(spacing: 5) {
-                            PlaceArt(zoom: l.isZoom, size: 20)
+                            PlaceArt(zoom: l.isZoom, size: 20, meet: !l.link.isEmpty)
                             He(detail).font(.he(14)).lineLimit(1).minimumScaleFactor(0.8)
                         }.foregroundStyle(Ink.mute)
                     }
@@ -365,7 +365,9 @@ struct Sky: View {
     }
     /// Small and high, so that the sun stays in view and the ring stays clear.
     /// name, width, height on the card, seconds for one crossing, starting point, strength
-    private static let clouds: [(String, Double, Double, Double, Double, Double)] = [("cloud-3", 58, 62, 105, 0.72, 1), ("cloud-2", 92, 20, 140, 0.2, 1), ("cloud-1", 116, 40, 185, 0.5, 1), ("cloud-1", 200, 112, 260, 0.52, 0.2)]
+    private static let clouds: [(String, Double, Double, Double, Double, Double)] = [("cloud-3", 58, 62, 105, 0.72, 1), ("cloud-2", 92, 20, 140, 0.2, 1), ("cloud-1", 116, 40, 185, 0.5, 1), ("cloud-1", 170, 88, 260, 0.52, 0.2)]
+    /// Below this are the buttons, and nothing passes behind their words
+    private static let floor: Double = 135
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 30, paused: still || Store.demo)) { tl in
@@ -398,6 +400,7 @@ struct Sky: View {
             let part: Double = (t / time + begin).truncatingRemainder(dividingBy: 1)
             let x: Double = from + (to - from) * part
             var one = g
+            one.clip(to: Path(CGRect(x: 0, y: 0, width: s.width, height: Sky.floor)))
             one.opacity = strength * min(1, max(0, (1 - part) / 0.25))
             one.addFilter(.colorMultiply(k.tint))
             paint(&one, name, width: w, at: CGPoint(x: x, y: y + sin(t * 0.35 + begin * 9) * 2))

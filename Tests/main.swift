@@ -132,6 +132,11 @@ let both = Doc.merge(phoneDoc, padDoc)
 check(both == Doc.merge(padDoc, phoneDoc) && both.lessons[0].ml == phoneDoc.lessons[0].ml && both.lessons[0].ts == "17:02", "a link and a change made together both stay")
 check(try Doc.read(both.json()) == both.sorted() && both.lessons[0].isZoom, "and an online lesson keeps its old name in the file")
 
+phoneDoc.lessons[0].ml = "off"; phoneDoc.lessons[0].u = 9
+let taken = Doc.merge(phoneDoc, both)
+check(taken == Doc.merge(both, phoneDoc) && taken.lessons[0].link.isEmpty && (try Doc.read(taken.json())).lessons[0].ml == "off", "a meeting that was taken back stays away")
+var atHome = both.lessons[0]; atHome.mode = "home"; check(atHome.link.isEmpty, "no meeting for a lesson at home")
+
 // Teaching hours
 var hab = Doc(); hab.students = [Student(id: "p", name: "נועה")]
 check(hab.suggest("2026-12-29", sid: "", length: 60, now: Day.date("2026-12-27", "10:00")) == nil, "nothing is guessed without history")
