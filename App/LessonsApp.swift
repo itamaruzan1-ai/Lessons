@@ -25,6 +25,7 @@ struct LessonsApp: App {
             switch p {
             case .active:
                 store.now = Date()
+                Buzz.shared.warm()
                 PeerSync.shared.start()
                 Task { await store.settle() }
             case .background:

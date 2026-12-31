@@ -128,16 +128,16 @@ struct PaymentSheet: View {
                     split(p, v)
                 } }
                 Card { VStack(spacing: 13) {
-                    HStack { He("התקבל בתאריך").font(.he(16, .medium)); Spacer(); DatePicker("התקבל בתאריך", selection: $day, in: ...max(store.now, day), displayedComponents: .date).labelsHidden() }
+                    HStack { He("התקבל בתאריך").font(.he(16, .medium)); Spacer(); DatePicker("התקבל בתאריך", selection: $day.ticking(), in: ...max(store.now, day), displayedComponents: .date).labelsHidden() }
                     MethodChips(method: $method)
                     Field(title: "הערה", text: $note)
                 } }
-                if edit != nil { Button("ביטול התשלום הזה", role: .destructive) { ask = true }.font(.he(16, .medium)).foregroundStyle(Ink.red).frame(minHeight: 44).padding(.top, 10) }
+                if edit != nil { Button("ביטול התשלום הזה", role: .destructive) { ask = true }.font(.he(16, .medium)).foregroundStyle(Ink.red).frame(minHeight: 44).buttonStyle(PressStyle()).padding(.top, 10) }
             }.padding(.horizontal, 20).padding(.bottom, 20)
         }
         .scrollDismissesKeyboard(.interactively)
         .modifier(Pinned(title: edit == nil ? "רישום תשלום" : "תיקון תשלום", sub: s.name, close: { dismiss() }) {
-            Big(edit == nil ? "רשום תשלום" : "שמור שינויים", icon: "checkmark") { save(s, p) }
+            Big(edit == nil ? "רשום תשלום" : "שמור שינויים", icon: "checkmark", quiet: true) { save(s, p) }
         })
         .confirmationDialog("לבטל את התשלום? השיעורים שהוא כיסה יחזרו לרשימת הממתינים", isPresented: $ask, titleVisibility: .visible) {
             Button("בטל את התשלום", role: .destructive) {
@@ -145,7 +145,7 @@ struct PaymentSheet: View {
                 withAnimation(.snappy) {
                     if let old, let l = store.doc.lesson(old.id) { store.record([], lessons: [store.opened(l).0]) } else if let edit { store.removePay(edit.id) }
                 }
-                store.say("התשלום בוטל")
+                store.say("התשלום בוטל"); Buzz.shared.play(.removed)
             }
         }
     }
@@ -154,7 +154,7 @@ struct PaymentSheet: View {
         Card(pad: 0) { VStack(spacing: 0) {
             HStack {
                 He(p.open.count == 1 ? "עבור השיעור" : "עבור אילו שיעורים?").font(.he(17, .bold)); Spacer()
-                if p.open.count > 1 { Button(picked.count == p.open.count ? "נקה" : "בחר הכל") { picked = picked.count == p.open.count ? [] : Set(p.open.map(\.id)); agreed = false }.font(.he(15, .bold)).foregroundStyle(Ink.accent).frame(minHeight: 44) }
+                if p.open.count > 1 { Button(picked.count == p.open.count ? "נקה" : "בחר הכל") { picked = picked.count == p.open.count ? [] : Set(p.open.map(\.id)); agreed = false }.font(.he(15, .bold)).foregroundStyle(Ink.accent).frame(minHeight: 44).buttonStyle(PressStyle()) }
             }.padding(.horizontal, 16).padding(.top, 8)
             ForEach(p.open) { l in
                 let on = picked.contains(l.id), due = p.due[l.id] ?? 0, cost = base.cost(l)
@@ -192,9 +192,9 @@ struct PaymentSheet: View {
     }
 
     private func save(_ s: Student, _ p: Plan) {
-        if typed && !amount.isEmpty { guard let x = Money.value(amount), x >= 0 else { store.say("הסכום לא תקין"); return } }
+        if typed && !amount.isEmpty { guard let x = Money.value(amount), x >= 0 else { store.fail("הסכום לא תקין"); return } }
         let v = Doc.cents(value(p.sum))
-        guard v > 0 || p.blank > 0 else { store.say("כמה התקבל?"); return }
+        guard v > 0 || p.blank > 0 else { store.fail("כמה התקבל?"); return }
         var (_, changed) = apply(to: base, sum: p.sum, value: v)
         // The old mark on the lesson gives way to the payment
         if let old, !changed.contains(where: { $0.id == old.id }), let l = base.lesson(old.id) { changed.append(l) }
@@ -209,7 +209,7 @@ struct PaymentSheet: View {
         dismiss()
         withAnimation(.snappy) { store.record(pays, lessons: changed) }
         if v == 0, let edit, old == nil { store.removePay(edit.id) }
-        if edit == nil { store.cheer(s.name, v) } else { store.say("נשמר") }
+        if edit == nil { store.cheer(s.name, v) } else { store.say("נשמר"); Buzz.shared.play(.placed) }
     }
 }
 
@@ -227,8 +227,8 @@ struct WrapSheet: View {
         ScrollView {
             VStack(spacing: 14) {
                 Card { VStack(spacing: 12) {
-                    row("התחיל", Binding(get: { l.start }, set: { let e = l.finish; l.ts = Day.time($0); l.te = Day.time(e); fit() }), Day.date(l.date, "00:00")...Day.date(l.date, "23:58"))
-                    row("הסתיים", Binding(get: { l.finish }, set: { l.te = Day.time($0); fit() }), l.start.addingTimeInterval(60)...Day.date(l.date, "23:59"))
+                    row("התחיל", Binding(get: { l.start }, set: { let e = l.finish, old = l.taught; l.ts = Day.time($0); l.te = Day.time(e); fit(); Buzz.shared.length(old, l.taught) }), Day.date(l.date, "00:00")...Day.date(l.date, "23:58"))
+                    row("הסתיים", Binding(get: { l.finish }, set: { let old = l.taught; l.te = Day.time($0); fit(); Buzz.shared.length(old, l.taught) }), l.start.addingTimeInterval(60)...Day.date(l.date, "23:59"))
                     HStack { He("משך השיעור").font(.he(15)).foregroundStyle(Ink.mute); Spacer(); He(Day.long(l.taught)).font(.he(17, .bold)) }
                     if extra != 0 {
                         He(extra > 0 ? "\(extra) דק׳ יותר מהמתוכנן" : "\(-extra) דק׳ פחות מהמתוכנן").font(.he(14, .medium)).foregroundStyle(extra > 0 ? Ink.orange : Ink.mute).frame(maxWidth: .infinity, alignment: .leading)
@@ -243,8 +243,8 @@ struct WrapSheet: View {
         .scrollDismissesKeyboard(.interactively)
         .modifier(Pinned(title: "סיכום השיעור", sub: "\(store.name(l)) · \(Day.near(l.date, now: store.now))", close: { dismiss() }) {
             HStack(spacing: 10) {
-                Big("שמור", icon: "checkmark", tint: store.covered(first) ? Ink.accent : Ink.card2, on: store.covered(first) ? Ink.onAccent : Ink.text) { save(); dismiss() }
-                if !store.covered(first) { Big("רישום תשלום", icon: "shekelsign") { save(); ui.sheet = .pay(l.id) } }
+                Big("שמור", icon: "checkmark", tint: store.covered(first) ? Ink.accent : Ink.card2, on: store.covered(first) ? Ink.onAccent : Ink.text, quiet: true) { save(); dismiss() }
+                if !store.covered(first) { Big("רישום תשלום", icon: "shekelsign", quiet: true) { save(); ui.sheet = .pay(l.id) } }
             }
         })
     }
@@ -255,12 +255,12 @@ struct WrapSheet: View {
         HStack { He(t).font(.he(17, .medium)); Spacer(); DatePicker(t, selection: v, in: range, displayedComponents: .hourAndMinute).labelsHidden() }
     }
     private func save() {
-        guard l != first else { return }
+        guard l != first else { Buzz.shared.play(.tick); return }
         var x = l, pays = [Pay]()
         // A lesson that got dearer after it was marked as paid
         if x.paid, store.doc.cost(x) > store.doc.cost(first) + 0.005 { let (y, p) = store.opened(x); if let p { x = y; pays = [p] } }
         withAnimation(.snappy) { store.record(pays, lessons: [x]) }
-        store.say("נשמר")
+        store.say("נשמר"); Buzz.shared.play(.placed)
     }
 }
 

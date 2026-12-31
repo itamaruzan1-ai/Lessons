@@ -66,7 +66,7 @@ struct SearchBox: View {
         HStack(spacing: 9) {
             Image(systemName: "magnifyingglass").foregroundStyle(Ink.mute)
             Input(text: $text, hint: "חיפוש תלמיד").frame(height: 48)
-            if !text.isEmpty { Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Ink.mute).frame(width: 40, height: 44) }.accessibilityLabel("ניקוי") }
+            if !text.isEmpty { Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Ink.mute).frame(width: 40, height: 44) }.buttonStyle(PressStyle()).accessibilityLabel("ניקוי") }
         }.padding(.horizontal, 14).background(Ink.card2, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
     }
 }
@@ -208,16 +208,16 @@ struct StudentEditor: View {
                 if !isNew {
                     Button { box = true } label: { HStack(spacing: 8) { Image(systemName: first.ar ? "tray.and.arrow.up.fill" : "archivebox.fill"); He(first.ar ? "החזרה מהארכיון" : "העברה לארכיון") }.font(.he(16, .bold)).foregroundStyle(Ink.text).frame(maxWidth: .infinity, minHeight: 50).background(Ink.card2, in: RoundedRectangle(cornerRadius: 15, style: .continuous)) }.buttonStyle(PressStyle()).padding(.top, 8)
                 }
-                if !isNew { Button("מחיקת התלמיד", role: .destructive) { ask = true }.font(.he(16, .medium)).foregroundStyle(Ink.red).frame(minHeight: 44).padding(.top, 18) }
+                if !isNew { Button("מחיקת התלמיד", role: .destructive) { ask = true }.font(.he(16, .medium)).foregroundStyle(Ink.red).frame(minHeight: 44).buttonStyle(PressStyle()).padding(.top, 18) }
             }.padding(.horizontal, 20).padding(.bottom, 20)
         }
-        .modifier(Pinned(title: isNew ? "תלמיד חדש" : "עריכת תלמיד", sub: s.name, close: { dismiss() }) { Big(isNew ? "הוסף תלמיד" : "שמור שינויים", icon: "checkmark") { save() } })
+        .modifier(Pinned(title: isNew ? "תלמיד חדש" : "עריכת תלמיד", sub: s.name, close: { dismiss() }) { Big(isNew ? "הוסף תלמיד" : "שמור שינויים", icon: "checkmark", quiet: true) { save() } })
         .scrollDismissesKeyboard(.interactively).interactiveDismissDisabled(s != first)
         .confirmationDialog(first.ar ? "להחזיר את \(first.name) לרשימה?" : ahead > 0 ? "להעביר את \(first.name) לארכיון? \(ahead == 1 ? "שיעור אחד שכבר נקבע יישאר" : "\(ahead) שיעורים שכבר נקבעו יישארו") בלוח" : "להעביר את \(first.name) לארכיון? השיעורים והתשלומים נשמרים", isPresented: $box, titleVisibility: .visible) {
             Button(first.ar ? "החזר" : "העבר לארכיון") { archive() }
         }
         .confirmationDialog(count == 0 ? "למחוק את \(first.name)?" : count == 1 ? "למחוק את \(first.name) ואת השיעור שלו?" : "למחוק את \(first.name) ואת \(count) השיעורים שלו?", isPresented: $ask, titleVisibility: .visible) {
-            Button("מחק", role: .destructive) { dismiss(); store.removeStudent(first.id); store.say("נמחק") }
+            Button("מחק", role: .destructive) { dismiss(); store.removeStudent(first.id); store.say("נמחק"); Buzz.shared.play(.removed) }
         }
     }
     private var ahead: Int { store.doc.lessons.filter { $0.sid == first.id && !$0.cx && $0.start > store.now }.count }
@@ -247,13 +247,13 @@ struct StudentEditor: View {
     private var count: Int { store.doc.lessons.filter { $0.sid == first.id }.count }
     private func save() {
         s.name = s.name.trimmingCharacters(in: .whitespaces)
-        guard !s.name.isEmpty else { store.say("חסר שם"); return }
-        if isNew && store.doc.students.contains(where: { $0.name == s.name }) { store.say("כבר יש תלמיד בשם הזה"); return }
-        for p in [s.ph, s.pz] where !p.isEmpty && Money.value(p) == nil { store.say("המחיר לא תקין"); return }
+        guard !s.name.isEmpty else { store.fail("חסר שם"); return }
+        if isNew && store.doc.students.contains(where: { $0.name == s.name }) { store.fail("כבר יש תלמיד בשם הזה"); return }
+        for p in [s.ph, s.pz] where !p.isEmpty && Money.value(p) == nil { store.fail("המחיר לא תקין"); return }
         s.zl = s.zl.trimmingCharacters(in: .whitespacesAndNewlines)
         if !s.zl.isEmpty && !s.zl.contains("://") { s.zl = "https://" + s.zl }
         s.price = ""
-        withAnimation(.snappy) { store.put(s) }; saved(s); dismiss(); store.say(isNew ? "\(s.name) נוסף" : "נשמר")
+        withAnimation(.snappy) { store.put(s) }; saved(s); dismiss(); store.say(isNew ? "\(s.name) נוסף" : "נשמר"); Buzz.shared.play(.placed)
     }
 }
 

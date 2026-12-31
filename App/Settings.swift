@@ -17,6 +17,8 @@ struct SettingsView: View {
     @State private var allowed = true
     @State private var typed = ""
     @State private var shareFile: URL?
+    @AppStorage("buzz") private var buzzOn = true
+    @AppStorage("buzz.strength") private var buzzStrength = 1.0
     @AppStorage("backupLive") private var backupLive = true
     @State private var copies = [Backup.Copy]()
     @State private var past: Doc?
@@ -25,9 +27,9 @@ struct SettingsView: View {
     private let before = [(0, "ללא"), (5, "5 דק׳"), (10, "10 דק׳"), (15, "רבע שעה"), (30, "חצי שעה"), (60, "שעה"), (120, "שעתיים"), (1440, "יום")]
 
     enum Page: String, CaseIterable, Hashable {
-        case bell = "תזכורות", hours = "שעות הוראה", intro = "מחיר מפגש ראשון", live = "ספירה לאחור חיה", link = "חיבור אייפון ואייפד", backup = "גיבוי", looks = "מראה", colors = "צבעים"
-        var icon: String { switch self { case .bell: "bell.badge.fill"; case .hours: "clock.fill"; case .intro: "gift.fill"; case .live: "timer"; case .link: "link"; case .backup: "externaldrive.fill"; case .looks: "paintbrush.fill"; case .colors: "paintpalette.fill" } }
-        var tone: UInt32 { switch self { case .bell: 0xDE4F26; case .hours: 0x7A4BD8; case .intro: 0x0F9F8E; case .live: 0xB87800; case .link: 0x2F74E8; case .backup: 0x1389B3; case .looks: 0x6242E0; case .colors: 0xCC3D7A } }
+        case bell = "תזכורות", hours = "שעות הוראה", intro = "מחיר מפגש ראשון", live = "ספירה לאחור חיה", link = "חיבור אייפון ואייפד", backup = "גיבוי", looks = "מראה", colors = "צבעים", buzz = "רטט"
+        var icon: String { switch self { case .bell: "bell.badge.fill"; case .hours: "clock.fill"; case .intro: "gift.fill"; case .live: "timer"; case .link: "link"; case .backup: "externaldrive.fill"; case .looks: "paintbrush.fill"; case .colors: "paintpalette.fill"; case .buzz: "iphone.radiowaves.left.and.right" } }
+        var tone: UInt32 { switch self { case .bell: 0xDE4F26; case .hours: 0x7A4BD8; case .intro: 0x0F9F8E; case .live: 0xB87800; case .link: 0x2F74E8; case .backup: 0x1389B3; case .looks: 0x6242E0; case .colors: 0xCC3D7A; case .buzz: 0x3D5AFE } }
     }
     @State private var path: [Page]
     init(_ p: Page? = nil) { _path = State(initialValue: p.map { [$0] } ?? []) }
@@ -37,7 +39,7 @@ struct SettingsView: View {
             ScrollView {
                 VStack(spacing: 10) {
                     BackupCard().padding(.bottom, 4)
-                    ForEach(Page.allCases.filter { $0 != .backup }, id: \.self) { p in
+                    ForEach(Page.allCases.filter { $0 != .backup && ($0 != .buzz || Buzz.possible) }, id: \.self) { p in
                         NavigationLink(value: p) {
                             HStack(spacing: 13) {
                                 Image(systemName: p.icon).font(.system(size: 17, weight: .semibold)).foregroundStyle(.white).frame(width: 40, height: 40).background(Color(rgb: p.tone).gradient, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -60,7 +62,7 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private func page(_ p: Page) -> some View {
-        switch p { case .bell: reminders; case .hours: hours; case .intro: intro; case .live: live; case .link: link; case .backup: backup; case .looks: looks; case .colors: colors }
+        switch p { case .bell: reminders; case .hours: hours; case .intro: intro; case .live: live; case .link: link; case .backup: backup; case .looks: looks; case .colors: colors; case .buzz: BuzzPage() }
     }
     /// What is set now, and whether it needs attention
     private func state(_ p: Page) -> (String, Bool) {
@@ -76,6 +78,7 @@ struct SettingsView: View {
         case .link: switch peer.state { case .off: return ("לא מחובר", false); case .searching: return ("מחפש את המכשיר השני", false); case .connected(let n): return ("מחובר ל\(n)", false) }
         case .backup: return backupFailed ? ("בחר תיקייה מחדש", true) : backupName.isEmpty ? ("עוד לא נבחרה תיקייה", true) : ("אחרי כל שינוי, אל \(backupName)", false)
         case .looks: return (theme == "light" ? "בהיר" : theme == "auto" ? "אוטומטי" : "כהה", false)
+        case .buzz: return (buzzOn ? Buzz.strengths.first { $0.0 == buzzStrength }?.1 ?? "רגיל" : "כבוי", false)
         case .colors: return ("באי הדינמי, במסך הנעילה ובווידג׳טים", false)
         }
     }
@@ -90,17 +93,17 @@ struct SettingsView: View {
 
     @ViewBuilder private var reminders: some View {
             if !allowed {
-                Button { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } } label: { Label("ההתראות כבויות. לחץ כדי להפעיל בהגדרות האייפון", systemImage: "bell.slash.fill").font(.he(15, .bold)).foregroundStyle(Ink.red).multilineTextAlignment(.leading) }
+                Button { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } } label: { Label("ההתראות כבויות. לחץ כדי להפעיל בהגדרות האייפון", systemImage: "bell.slash.fill").font(.he(15, .bold)).foregroundStyle(Ink.red).multilineTextAlignment(.leading) }.buttonStyle(PressStyle())
             }
             row("לפני השיעור") {
-                Picker("לפני השיעור", selection: Binding(get: { store.doc.before }, set: { store.set("rb", "\($0)") })) {
+                Picker("לפני השיעור", selection: Binding(get: { store.doc.before }, set: { store.set("rb", "\($0)") }).ticking()) {
                     ForEach(before, id: \.0) { He($0.1).tag($0.0) }
                     if !before.contains(where: { $0.0 == store.doc.before }) { He("\(store.doc.before) דק׳").tag(store.doc.before) }
                 }
             }
             Toggle(isOn: Binding(get: { !store.doc.morning.isEmpty }, set: { store.set("rm", $0 ? "08:00" : "") })) { He("סיכום בבוקר יום שיש בו שיעורים").font(.he(17)) }.tint(Ink.green)
             if !store.doc.morning.isEmpty {
-                row("שעת הסיכום") { DatePicker("שעת הסיכום", selection: Binding(get: { Day.date(store.today, store.doc.morning) }, set: { store.set("rm", Day.time($0)) }), displayedComponents: .hourAndMinute).labelsHidden() }
+                row("שעת הסיכום") { DatePicker("שעת הסיכום", selection: Binding(get: { Day.date(store.today, store.doc.morning) }, set: { store.set("rm", Day.time($0)) }).ticking(), displayedComponents: .hourAndMinute).labelsHidden() }
             }
             Toggle(isOn: $askPaid) { He("בסוף שיעור לשאול אם שולם").font(.he(17)) }.tint(Ink.green).onChange(of: askPaid) { Task { await store.settle() } }
             note("בלחיצה ארוכה על ההתראה אפשר לסמן ביט, מזומן או פייבוקס בלי לפתוח את האפליקציה.")
@@ -124,7 +127,7 @@ struct SettingsView: View {
                 Picker("יום \(Day.names[i])", selection: Binding(get: { kind }, set: { n in
                     let s = known ?? (16 * 60, 20 * 60)
                     store.set(k, n == 1 ? "off" : n == 2 ? "\(Day.clock(s.0))-\(Day.clock(s.1))" : "")
-                })) { He("לומדת לבד").tag(0); He("לא מלמד").tag(1); He("שעות קבועות").tag(2) }
+                }).ticking()) { He("לומדת לבד").tag(0); He("לא מלמד").tag(1); He("שעות קבועות").tag(2) }
             }
             if let own {
                 HStack(spacing: 10) {
@@ -136,7 +139,7 @@ struct SettingsView: View {
         }
     }
     private func hour(_ m: Int, _ set: @escaping (Int) -> Void) -> some View {
-        DatePicker("שעה", selection: Binding(get: { Day.date(store.today, Day.clock(m)) }, set: { set(Day.minutes(Day.time($0))) }), displayedComponents: .hourAndMinute).labelsHidden()
+        DatePicker("שעה", selection: Binding(get: { Day.date(store.today, Day.clock(m)) }, set: { set(Day.minutes(Day.time($0))) }).ticking(), displayedComponents: .hourAndMinute).labelsHidden()
     }
 
     @ViewBuilder private var intro: some View {
@@ -150,7 +153,7 @@ struct SettingsView: View {
     @ViewBuilder private var live: some View {
             Toggle(isOn: $liveOn) { He("\u{200F}Dynamic Island ומסך הנעילה").font(.he(17)) }.tint(Ink.green).onChange(of: liveOn) { Task { await LiveLessons.update(store.doc) } }
             if liveOn {
-                row("מתי תופיע") { Picker("מתי תופיע", selection: $liveLead) { ForEach([10, 15, 30, 45, 60, 90], id: \.self) { He("\($0) דק׳ לפני").tag($0) } }.onChange(of: liveLead) { Task { await LiveLessons.restart(store.doc) } } }
+                row("מתי תופיע") { Picker("מתי תופיע", selection: $liveLead.ticking()) { ForEach([10, 15, 30, 45, 60, 90], id: \.self) { He("\($0) דק׳ לפני").tag($0) } }.onChange(of: liveLead) { Task { await LiveLessons.restart(store.doc) } } }
                 if !LiveLessons.allowed { note("הפעילויות החיות כבויות לאפליקציה הזו בהגדרות האייפון.") }
                 if #available(iOS 26.0, *) { note("מתוזמנת מראש לשיעורים הקרובים. פתח את האפליקציה פעם בכמה ימים כדי שגם הבאים יתוזמנו.") }
                 else { note("בגרסת iOS הזו היא מתחילה רק כשפותחים את האפליקציה סמוך לשיעור. מ-iOS 26 היא עולה לבד. ההתראות הרגילות עובדות בכל מקרה.") }
@@ -179,13 +182,13 @@ struct SettingsView: View {
                 Big("יצירת קוד", icon: "key.fill") { peer.pair(PeerSync.make()) }
                 HStack(alignment: .bottom, spacing: 8) {
                     Field(title: "או קוד מהמכשיר השני", text: $typed, ltr: true)
-                    Button { let c = PeerSync.clean(typed); if c.count == 8 { peer.pair(c); typed = "" } else { store.say("בקוד יש 8 אותיות וספרות") } } label: { He("חבר").font(.he(17, .bold)).padding(.horizontal, 18).frame(height: 48).background(Ink.accent, in: RoundedRectangle(cornerRadius: 13)).foregroundStyle(Ink.onAccent) }.buttonStyle(PressStyle())
+                    Button { let c = PeerSync.clean(typed); if c.count == 8 { peer.pair(c); typed = "" } else { store.fail("בקוד יש 8 אותיות וספרות") } } label: { He("חבר").font(.he(17, .bold)).padding(.horizontal, 18).frame(height: 48).background(Ink.accent, in: RoundedRectangle(cornerRadius: 13)).foregroundStyle(Ink.onAccent) }.buttonStyle(PressStyle())
                 }
             } else {
                 HStack { PeerLine(); Spacer(); Text(verbatim: "\(peer.code.prefix(4))-\(peer.code.suffix(4))").font(.system(size: 21, weight: .bold, design: .monospaced)).environment(\.layoutDirection, .leftToRight).textSelection(.enabled) }
                 note(peer.last.map { "סונכרן לאחרונה: \(Day.near(Day.key($0))) \(Day.time($0))" } ?? "הקלד את הקוד הזה במכשיר השני, בהגדרות.")
                 note("הסנכרון קורה כששני המכשירים קרובים והאפליקציה פתוחה בשניהם.")
-                Button("ניתוק") { peer.unpair() }.font(.he(16, .medium)).foregroundStyle(Ink.red).frame(minHeight: 44)
+                Button("ניתוק") { peer.unpair() }.font(.he(16, .medium)).foregroundStyle(Ink.red).frame(minHeight: 44).buttonStyle(PressStyle())
             }
     }
 
@@ -196,7 +199,7 @@ struct SettingsView: View {
         He("לאן לגבות").font(.he(17, .bold))
         Button {
             FilePicker.folder { u in
-                guard Backup.choose(u) else { store.say("אי אפשר להשתמש בתיקייה הזו"); return }
+                guard Backup.choose(u) else { store.fail("אי אפשר להשתמש בתיקייה הזו"); return }
                 store.backupNow()
             }
         } label: {
@@ -210,14 +213,14 @@ struct SettingsView: View {
             .onAppear { copies = Backup.copies() }.onChange(of: store.backup) { copies = Backup.copies() }
         if copies.isEmpty { note("העותק הראשון יופיע כאן אחרי השינוי הבא.") }
         ForEach(copies.prefix(more ? 60 : 7)) { c in
-            Button { if let d = Backup.load(c) { past = d } else { store.say("הקובץ הזה לא נקרא") } } label: {
+            Button { if let d = Backup.load(c) { past = d } else { store.fail("הקובץ הזה לא נקרא") } } label: {
                 HStack {
                     VStack(alignment: .leading, spacing: 0) { He("\(Day.near(c.day, now: store.now)), \(Day.short(c.day))").font(.he(16, .medium)).foregroundStyle(Ink.text); He("\(Backup.size(c.bytes)) · \(c.outside ? "בתיקייה" : "בתוך האפליקציה")").font(.he(14)).foregroundStyle(Ink.mute) }
                     Spacer(); He("שחזור").font(.he(15, .bold)).foregroundStyle(Ink.accent)
                 }.frame(minHeight: 48).contentShape(Rectangle())
             }.buttonStyle(PressStyle())
         }
-        if copies.count > 7 && !more { Button("הצג הכל") { withAnimation(.snappy) { more = true } }.font(.he(15, .bold)).foregroundStyle(Ink.accent).frame(minHeight: 44) }
+        if copies.count > 7 && !more { Button("הצג הכל") { withAnimation(.snappy) { more = true } }.font(.he(15, .bold)).foregroundStyle(Ink.accent).frame(minHeight: 44).buttonStyle(PressStyle()) }
         Color.clear.frame(height: 0).restoreDialog($past) { d, replace in store.restore(d, replace) }
         note("אם האייפון לא נותן לבחור תיקייה, ״גיבוי עכשיו״ במסך ההגדרות עובד תמיד.")
     }
@@ -252,7 +255,7 @@ struct ImportButton<L: View>: View {
         do {
             let d = try Backup.read(u)
             if store.doc.students.isEmpty && store.doc.lessons.isEmpty { finish(d, false) } else { found = d }
-        } catch { problem = (error as? BadFile)?.why ?? "לא הצלחתי לקרוא את הקובץ" }
+        } catch { problem = (error as? BadFile)?.why ?? "לא הצלחתי לקרוא את הקובץ"; Buzz.shared.play(.error) }
     }
     private func finish(_ d: Doc, _ replace: Bool) { store.restore(d, replace); done() }
 }

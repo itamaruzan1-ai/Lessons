@@ -19,6 +19,7 @@ enum Sheet: Identifiable, Hashable {
 
     /// The one button that adds, according to the open screen
     func add(_ store: Store) {
+        Buzz.shared.play(.placed)
         if tab == .stu || store.doc.students.isEmpty { sheet = .newStudent("") }
         else { sheet = tab == .pay ? .newPaid : .new(tab == .cal ? day : store.today) }
     }
@@ -67,6 +68,7 @@ struct RootView: View {
             SheetHost(sheet: s).environmentObject(ui).environmentObject(store).environmentObject(PeerSync.shared)
                 .environment(\.layoutDirection, .rightToLeft).environment(\.locale, Locale(identifier: "he_IL")).preferredColorScheme(scheme)
         }
+        .task(id: edge) { await wait(for: edge) }
         .onReceive(beat) { t in store.now = t; hourNow = Calendar.current.component(.hour, from: t) }
         .onChange(of: store.openLesson, initial: true) { _, id in
             guard let id else { return }
@@ -77,7 +79,7 @@ struct RootView: View {
         .onOpenURL { u in
             // A backup file opened from Files or from a share menu
             if u.isFileURL {
-                guard let d = try? Backup.read(u) else { store.say("לא הצלחתי לקרוא את הקובץ"); return }
+                guard let d = try? Backup.read(u) else { store.fail("לא הצלחתי לקרוא את הקובץ"); return }
                 ui.sheet = nil
                 if store.doc.students.isEmpty && store.doc.lessons.isEmpty {
                     store.restore(d, false); welcomed = true
@@ -93,6 +95,21 @@ struct RootView: View {
         .fullScreenCover(isPresented: Binding(get: { !welcomed && !Store.demo }, set: { if !$0 { welcomed = true } })) {
             Welcome { welcomed = true }.environmentObject(store).environment(\.layoutDirection, .rightToLeft).preferredColorScheme(scheme)
         }
+    }
+
+    /// The next moment today in which a lesson begins or ends
+    private var edge: Date? {
+        store.doc.lessons.filter { $0.date == store.today && !$0.cx }.flatMap { [$0.start, $0.finish] }.filter { $0 > store.now }.min()
+    }
+    /// Turns the page over exactly on time, and lets it be felt when the card that changes is in view
+    private func wait(for e: Date?) async {
+        guard let e, !Store.demo else { return }
+        try? await Task.sleep(nanoseconds: UInt64(max(0, e.timeIntervalSinceNow) * 1_000_000_000))
+        // After a sleep in the background it is no longer the moment
+        guard !Task.isCancelled, abs(e.timeIntervalSinceNow) < 2 else { return }
+        let begins = store.doc.lessons.contains { $0.date == store.today && !$0.cx && abs($0.start.timeIntervalSince(e)) < 1 }
+        withAnimation(.snappy) { store.now = max(Date(), e) }
+        if ui.tab == .home && ui.sheet == nil { Buzz.shared.play(begins ? .started : .ended) }
     }
 
     private func page(_ wide: Bool) -> some View {
@@ -146,7 +163,7 @@ struct TabBar: View {
                 guard drag != nil || abs(v.translation.width) > 8 else { return }
                 let x = max(0, min(4, (v.location.x - 4) / w - 0.5))
                 withAnimation(.interactiveSpring) { drag = x }
-                if let t = order[Int(x.rounded())], t != ui.tab { withAnimation(.easeOut(duration: 0.16)) { ui.tab = t } }
+                if let t = order[Int(x.rounded())], t != ui.tab { Buzz.shared.play(.tick); withAnimation(.easeOut(duration: 0.16)) { ui.tab = t } }
             }.onEnded { v in
                 if drag == nil, let t = order[max(0, min(4, Int((v.location.x - 4) / w)))] { pick(t) }
                 withAnimation(.spring(duration: 0.3)) { drag = nil }
@@ -155,16 +172,15 @@ struct TabBar: View {
                 Button { ui.add(store) } label: {
                     Image(systemName: "plus").font(.system(size: 23, weight: .bold)).foregroundStyle(.white).frame(width: 50, height: 50)
                         .background(Ink.plus, in: Circle()).overlay(Circle().strokeBorder(LinearGradient(colors: [.white.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom))).shadow(color: Color(rgb: 0x1B7BE0).opacity(0.45), radius: 8, y: 3).frame(width: 60, height: 62).contentShape(Rectangle())
-                }.buttonStyle(PressStyle()).accessibilityLabel(ui.addTitle)
+                }.buttonStyle(PressStyle(quiet: true)).accessibilityLabel(ui.addTitle)
             }
         }
         .environment(\.layoutDirection, .leftToRight)
         .frame(height: 62).frame(maxWidth: 520)
         .modifier(Glass(radius: 27))
         .padding(.horizontal, 14).padding(.bottom, 4)
-        .sensoryFeedback(.selection, trigger: ui.tab)
     }
-    private func pick(_ t: Tab) { ui.go(t) }
+    private func pick(_ t: Tab) { Buzz.shared.play(.tick); ui.go(t) }
 }
 
 /// A short message. Shown over the screen, or over the open sheet.
@@ -223,7 +239,7 @@ struct Rail: View {
                 }.buttonStyle(PressStyle()).accessibilityAddTraits(ui.tab == t ? .isSelected : [])
             }
             Spacer()
-            Big(ui.addTitle, icon: "plus") { ui.add(store) }.padding(.horizontal, 4).padding(.bottom, 8)
+            Big(ui.addTitle, icon: "plus", quiet: true) { ui.add(store) }.padding(.horizontal, 4).padding(.bottom, 8)
             if peer.state != .off { PeerLine().padding(.horizontal, 14) }
             Button { ui.sheet = .settings } label: {
                 HStack(spacing: 12) { GearSign(size: 32); He("הגדרות"); Spacer() }.font(.he(17, .medium)).foregroundStyle(Ink.mute).padding(.horizontal, 14).frame(height: 50).contentShape(Rectangle())
@@ -231,7 +247,6 @@ struct Rail: View {
         }
         .padding(.horizontal, 10).frame(width: 214 * max(1, Face.scale * 0.95))
         .background(Ink.card.opacity(0.7).ignoresSafeArea())
-        .sensoryFeedback(.selection, trigger: ui.tab)
     }
 }
 

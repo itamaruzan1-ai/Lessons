@@ -68,7 +68,7 @@ final class Store: ObservableObject {
     private func write() {
         guard !Store.demo else { return }
         do { try doc.json().write(to: file, options: .atomic) }
-        catch { say("השמירה נכשלה. בדוק שיש מקום פנוי במכשיר") }
+        catch { fail("השמירה נכשלה. בדוק שיש מקום פנוי במכשיר") }
     }
 
     /// Updates all that follows from the data: widgets, reminders, live countdown
@@ -111,11 +111,11 @@ final class Store: ObservableObject {
     func backupNow() {
         if Backup.hasFolder {
             runBackup()
-            say(UserDefaults.standard.bool(forKey: "backupFailed") ? "הגיבוי נכשל. בחר תיקייה מחדש" : "הגיבוי נשמר")
+            if UserDefaults.standard.bool(forKey: "backupFailed") { fail("הגיבוי נכשל. בחר תיקייה מחדש") } else { say("הגיבוי נשמר") }
             return
         }
         let d = doc
-        guard let u = Backup.export(d) else { say("יצירת הקובץ נכשלה"); return }
+        guard let u = Backup.export(d) else { fail("יצירת הקובץ נכשלה"); return }
         FilePicker.save(u) { _ in Backup.mark("savedMark", d); self.say("הגיבוי נשמר"); self.finishBackup(true) }
     }
     func demo(_ j: Job) { backup = j }
@@ -226,6 +226,7 @@ final class Store: ObservableObject {
             l.te = Day.time(to); l.ba = true
         }
         record(moved.map { [$0] } ?? [], lessons: [l])
+        switch m { case .started: Buzz.shared.play(.started); case .ended: Buzz.shared.play(.ended); case .more: Buzz.shared.play(.notch) }
     }
 
     /// With `money` false the payments that were only for this lesson go too. Otherwise the money waits for the next lesson.

@@ -79,7 +79,7 @@ struct HomeView: View {
                 }
                 HStack(spacing: 9) {
                     Button { ui.sheet = .pay(l.id) } label: { He("רישום תשלום").font(.he(16, .bold)).frame(maxWidth: .infinity, minHeight: 44).modifier(TealPill(radius: 14)) }.buttonStyle(PressStyle())
-                    if l.date == store.today { Button { withAnimation(.snappy) { store.change(l.id, .more(15)) } } label: { He("ממשיך עוד 15 דק׳").font(.he(16, .bold)).foregroundStyle(Ink.text).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 44).background(Ink.card2, in: RoundedRectangle(cornerRadius: 14, style: .continuous)) }.buttonStyle(PressStyle()) }
+                    if l.date == store.today { Button { withAnimation(.snappy) { store.change(l.id, .more(15)) } } label: { He("ממשיך עוד 15 דק׳").font(.he(16, .bold)).foregroundStyle(Ink.text).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 44).background(Ink.card2, in: RoundedRectangle(cornerRadius: 14, style: .continuous)) }.buttonStyle(PressStyle(quiet: true)) }
                 }
             }.padding(14).panel(Ink.accent, radius: 22).rise(1).transition(.opacity)
         }
@@ -226,7 +226,7 @@ struct Hero: View {
         return Doc.cents(max(0, store.doc.cost(x) - store.doc.cost(l)))
     }
     private func act(_ t: String, _ go: @escaping () -> Void) -> some View {
-        Button { withAnimation(.snappy) { go() } } label: { He(t).font(.he(15, .bold)).lineLimit(1).minimumScaleFactor(0.65).padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 44).background(Color(rgb: 0x1FDCC4).opacity(0.3), in: Capsule()).overlay(Capsule().strokeBorder(Color(rgb: 0x1FDCC4).opacity(0.8))) }.buttonStyle(PressStyle())
+        Button { withAnimation(.snappy) { go() } } label: { He(t).font(.he(15, .bold)).lineLimit(1).minimumScaleFactor(0.65).padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 44).background(Color(rgb: 0x1FDCC4).opacity(0.3), in: Capsule()).overlay(Capsule().strokeBorder(Color(rgb: 0x1FDCC4).opacity(0.8))) }.buttonStyle(PressStyle(quiet: true))
     }
     private func pill(_ t: String, _ icon: String, _ u: URL) -> some View {
         Link(destination: u) { HStack(spacing: 7) { Glyph(name: icon, size: 14); He(t) }.font(.he(15, .bold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 44).background(.white.opacity(0.15), in: Capsule()).overlay(Capsule().strokeBorder(.white.opacity(0.18))) }.buttonStyle(PressStyle())
@@ -328,7 +328,7 @@ struct WeekCard: View {
     }
     private func bar(_ i: Int, _ h: Double, _ top: Double, _ now: Int) -> some View {
         let fill: AnyShapeStyle = h == 0 ? AnyShapeStyle(Ink.card2) : i == now ? AnyShapeStyle(Ink.plus) : AnyShapeStyle(Ink.accent.opacity(i < now ? 0.75 : 0.35))
-        return Button { withAnimation(.snappy) { open = open == i ? nil : i } } label: {
+        return Button { Buzz.shared.play(.tick); withAnimation(.snappy) { open = open == i ? nil : i } } label: {
             VStack(spacing: 5) {
                 RoundedRectangle(cornerRadius: 7, style: .continuous).fill(fill).frame(height: max(7, 58 * h / top))
                     .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(open == i ? Ink.text : .clear, lineWidth: 1.5))

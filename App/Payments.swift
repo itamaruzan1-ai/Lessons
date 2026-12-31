@@ -195,6 +195,6 @@ struct MethodChips: View {
                         .background(method == m ? Ink.accent : Ink.card2, in: RoundedRectangle(cornerRadius: 14, style: .continuous)).foregroundStyle(method == m ? Ink.onAccent : Ink.text)
                 }.buttonStyle(PressStyle()).accessibilityAddTraits(method == m ? .isSelected : [])
             }
-        }.sensoryFeedback(.selection, trigger: method)
+        }
     }
 }

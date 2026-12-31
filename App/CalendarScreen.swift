@@ -51,7 +51,7 @@ struct CalendarView: View {
             VStack(spacing: 2) {
                 He("\(Day.months[m]) \(y)").font(.he(24, .black)).id(first).transition(.push(from: forward ? .trailing : .leading))
                 if (big && first.prefix(7) != store.today.prefix(7)) || ui.day != store.today {
-                    Button("בחזרה להיום") { forward = store.today > first; withAnimation(.snappy) { ui.month = store.today; ui.day = store.today } }.font(.he(14, .bold)).frame(minHeight: 30)
+                    Button("בחזרה להיום") { forward = store.today > first; withAnimation(.snappy) { ui.month = store.today; ui.day = store.today } }.font(.he(14, .bold)).foregroundStyle(Ink.accent).frame(minHeight: 30).buttonStyle(PressStyle())
                 }
             }.clipped()
             Spacer()
@@ -91,7 +91,7 @@ struct CalendarView: View {
 
     private func cell(_ d: String, _ n: Int, _ by: [String: [Lesson]]) -> some View {
         let a = by[d] ?? [], on = d == ui.day, isToday = d == store.today
-        return Button { withAnimation(.snappy(duration: 0.26)) { ui.day = d } } label: {
+        return Button { Buzz.shared.play(.tick); withAnimation(.snappy(duration: 0.26)) { ui.day = d } } label: {
             VStack(spacing: 5) {
                 He("\(n)").font(.he(wide ? 19 : 17, isToday || on ? .bold : .regular)).foregroundStyle(on ? .white : isToday ? Ink.accent : Ink.text)
                 HStack(spacing: 3) { ForEach(a.prefix(4)) { l in Circle().fill(on ? .white : store.status(l).color).frame(width: 6, height: 6) } }.frame(height: 6)

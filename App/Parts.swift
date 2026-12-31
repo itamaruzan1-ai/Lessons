@@ -1,10 +1,13 @@
 import SwiftUI
 
 struct PressStyle: ButtonStyle {
+    /// For a button whose action has a vibration of its own
+    var quiet = false
     @Environment(\.accessibilityReduceMotion) private var still
     func makeBody(configuration c: Configuration) -> some View {
         c.label.scaleEffect(c.isPressed && !still ? 0.96 : 1).opacity(c.isPressed ? 0.85 : 1)
             .animation(.spring(duration: 0.22), value: c.isPressed)
+            .onChange(of: c.isPressed) { if c.isPressed && !quiet { Buzz.shared.play(.tick) } }
     }
 }
 
@@ -33,11 +36,12 @@ struct Choice<T: Hashable>: View {
     @Binding var value: T
     let options: [(T, String)]
     var art: [T: String] = [:]
+    var quiet = false
     @Namespace private var space
     var body: some View {
         HStack(spacing: 0) {
             ForEach(options, id: \.0) { v, title in
-                Button { withAnimation(.snappy(duration: 0.28)) { value = v } } label: {
+                Button { if value != v && !quiet { Buzz.shared.play(.tick) }; withAnimation(.snappy(duration: 0.28)) { value = v } } label: {
                     HStack(spacing: 7) {
                         if let a = art[v] { Image(a).resizable().scaledToFit().frame(width: 26, height: 26) }
                         He(title).font(.he(16, value == v ? .bold : .regular)).lineLimit(1).minimumScaleFactor(0.75)
@@ -49,14 +53,13 @@ struct Choice<T: Hashable>: View {
             }
         }
         .padding(3).background(Ink.card2, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-        .sensoryFeedback(.selection, trigger: value)
     }
 }
 
 struct Big: View {
-    let title: String, icon: String?, tint: Color, on: Color, action: () -> Void
-    init(_ title: String, icon: String? = nil, tint: Color = Ink.accent, on: Color = Ink.onAccent, action: @escaping () -> Void) {
-        self.title = title; self.icon = icon; self.tint = tint; self.on = on; self.action = action
+    let title: String, icon: String?, tint: Color, on: Color, quiet: Bool, action: () -> Void
+    init(_ title: String, icon: String? = nil, tint: Color = Ink.accent, on: Color = Ink.onAccent, quiet: Bool = false, action: @escaping () -> Void) {
+        self.title = title; self.icon = icon; self.tint = tint; self.on = on; self.quiet = quiet; self.action = action
     }
     var body: some View {
         Button(action: action) {
@@ -65,7 +68,7 @@ struct Big: View {
                 .background(tint.gradient, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(LinearGradient(colors: [.white.opacity(0.28), .clear], startPoint: .top, endPoint: .bottom)))
                 .foregroundStyle(on)
-        }.buttonStyle(PressStyle())
+        }.buttonStyle(PressStyle(quiet: quiet))
     }
 }
 
@@ -221,7 +224,7 @@ struct IconLink: View {
         Link(destination: url) {
             Glyph(name: icon, size: 16).foregroundStyle(.white).frame(width: 40, height: 40).background(tint.gradient, in: Circle())
                 .frame(minWidth: 44, minHeight: 44)
-        }.accessibilityLabel(label)
+        }.buttonStyle(PressStyle()).accessibilityLabel(label)
     }
 }
 
@@ -317,9 +320,9 @@ struct Celebration: View {
             }.foregroundStyle(.white).padding(30).background(Ink.night, in: RoundedRectangle(cornerRadius: 32, style: .continuous)).shadow(color: .black.opacity(0.35), radius: 30, y: 12)
         }
         .onAppear {
+            Buzz.shared.play(.paid)
             withAnimation(.spring(duration: 0.85, bounce: 0.28)) { ring = 1 }
         }
-        .sensoryFeedback(.success, trigger: ring)
     }
 }
 

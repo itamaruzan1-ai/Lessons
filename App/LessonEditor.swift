@@ -30,9 +30,10 @@ struct LessonEditor: View {
 
     private var start: Binding<Date> { Binding(get: { l.planStart }, set: { d in
         let day = Day.key(d)
+        if d != l.planStart { Buzz.shared.play(.tick) }
         if day != l.date { pick(day) } else { auto = false; move(Day.minutes(Day.time(d))) }
     }) }
-    private var end: Binding<Date> { Binding(get: { l.planEnd }, set: { l.end = Day.time($0); l.te = ""; l.ba = false }) }
+    private var end: Binding<Date> { Binding(get: { l.planEnd }, set: { let old = l.length; l.end = Day.time($0); l.te = ""; l.ba = false; Buzz.shared.length(old, l.length) }) }
     /// Moves the lesson and keeps its length. A new plan clears what was marked about the old one.
     private func move(_ minute: Int) {
         let len = l.length, m = min(minute, 23 * 60 + 58)
@@ -43,8 +44,8 @@ struct LessonEditor: View {
         propose()
     }
     private func setLength(_ n: Int) {
-        let m = Day.minutes(l.time) + n
-        if m <= 1439 { l.end = Day.clock(m); l.te = ""; l.ba = false; propose() } else { store.say("השיעור צריך להסתיים באותו יום") }
+        let m = Day.minutes(l.time) + n, old = l.length
+        if m <= 1439 { Buzz.shared.length(old, n); l.end = Day.clock(m); l.te = ""; l.ba = false; propose() } else { store.fail("השיעור צריך להסתיים באותו יום") }
     }
     private func propose() {
         guard auto, let s = store.doc.suggest(l.date, sid: l.sid, length: l.length, now: store.now, except: l.id) else { return }
@@ -60,13 +61,13 @@ struct LessonEditor: View {
                 VStack(spacing: 8) { Label2("מיקום"); Choice(value: $l.mode, options: [("home", "בבית"), ("zoom", "זום")], art: ["home": "HomeS", "zoom": "ZoomS"]) }
                 if !l.sid.isEmpty { price }
                 if isNew { again } else { pay; notes }
-                if !isNew { Button("מחיקת השיעור", role: .destructive) { askDelete = true }.font(.he(16, .medium)).foregroundStyle(Ink.red).frame(minHeight: 44).padding(.top, 14) }
+                if !isNew { Button("מחיקת השיעור", role: .destructive) { askDelete = true }.font(.he(16, .medium)).foregroundStyle(Ink.red).frame(minHeight: 44).buttonStyle(PressStyle()).padding(.top, 14) }
             }.padding(.horizontal, 20).padding(.bottom, 16)
                 .animation(.snappy(duration: 0.28), value: l).animation(.snappy(duration: 0.28), value: pickStudent).animation(.snappy(duration: 0.28), value: fixed)
         }
         .scrollDismissesKeyboard(.interactively).interactiveDismissDisabled(changed)
         .modifier(Pinned(title: isNew ? "שיעור חדש" : "עריכת שיעור", sub: store.doc.student(l.sid).map { "\($0.name) · \(Day.near(l.date, now: store.now)) \(l.time)" } ?? "", close: leave) {
-            Big(!isNew ? "שמור שינויים" : repeats ? "קבע \(times) שיעורים" : "קבע שיעור", icon: "checkmark") { save() }
+            Big(!isNew ? "שמור שינויים" : repeats ? "קבע \(times) שיעורים" : "קבע שיעור", icon: "checkmark", quiet: true) { save() }
         })
         .sheet(isPresented: $addStudent) {
             ZStack { Ink.bg.ignoresSafeArea(); StudentEditor(Student(name: q), isNew: true) { choose($0) } }.foregroundStyle(Ink.text).tint(Ink.accent)
@@ -82,7 +83,7 @@ struct LessonEditor: View {
     }
 
     private var money: Double { isNew ? 0 : store.received(first) }
-    private func remove(_ keep: Bool) { dismiss(); withAnimation { store.removeLesson(first.id, keepMoney: keep) }; store.say("נמחק") }
+    private func remove(_ keep: Bool) { dismiss(); withAnimation { store.removeLesson(first.id, keepMoney: keep) }; store.say("נמחק"); Buzz.shared.play(.removed) }
 
     // MARK: Student
 
@@ -105,7 +106,7 @@ struct LessonEditor: View {
                     if s.phone.isEmpty && s.pph.isEmpty { He("אין טלפון שמור לתלמיד").font(.he(15)).foregroundStyle(Ink.mute).frame(maxWidth: .infinity, alignment: .leading) }
                     if !s.phone.isEmpty { Contact(title: "התלמיד", phone: s.phone) }
                     if !s.pph.isEmpty { Contact(title: s.parent.isEmpty ? "הורה" : "הורה · " + s.parent, phone: s.pph) }
-                    if l.isZoom, !s.zl.isEmpty, let u = URL(string: s.zl) { Link(destination: u) { HStack(spacing: 8) { Image(systemName: "video.fill"); He("פתח זום") }.font(.he(17, .bold)).frame(maxWidth: .infinity, minHeight: 46).modifier(TealPill(radius: 14)) } }
+                    if l.isZoom, !s.zl.isEmpty, let u = URL(string: s.zl) { Link(destination: u) { HStack(spacing: 8) { Image(systemName: "video.fill"); He("פתח זום") }.font(.he(17, .bold)).frame(maxWidth: .infinity, minHeight: 46).modifier(TealPill(radius: 14)) }.buttonStyle(PressStyle()) }
                 } }
             }
         }
@@ -170,7 +171,7 @@ struct LessonEditor: View {
                 Button { auto = false; l.date = h.0; move(h.1) } label: { HStack(spacing: 6) { Image(systemName: "clock.arrow.circlepath").font(.system(size: 14, weight: .bold)); He("השעה הרגילה: \(Day.full(h.0)) ב-\(Day.clock(h.1))") }.font(.he(15, .bold)).foregroundStyle(Ink.accent).frame(maxWidth: .infinity, minHeight: 40, alignment: .leading) }.buttonStyle(PressStyle())
             }
             if isNew, let h = hint { He(h).font(.he(14)).foregroundStyle(Ink.mute).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading) }
-            HStack(spacing: 7) { ForEach([60, 90, 120], id: \.self) { n in segment(Day.long(n), l.length == n) { setLength(n) } } }
+            HStack(spacing: 7) { ForEach([60, 90, 120], id: \.self) { n in segment(Day.long(n), l.length == n, quiet: true) { setLength(n) } } }
             if ![60, 90, 120].contains(l.length) { He("משך: \(l.length) דקות").font(.he(14)).foregroundStyle(Ink.mute).frame(maxWidth: .infinity, alignment: .leading) }
         } }
     }
@@ -193,12 +194,12 @@ struct LessonEditor: View {
         }
         return w == .unknown ? "עוד לא למדתי את השעות שלך ביום הזה, אז בחר שעה" : "אין יותר שעה פנויה בשעות שאתה מלמד ביום הזה"
     }
-    private func segment(_ t: String, _ on: Bool, _ go: @escaping () -> Void) -> some View {
+    private func segment(_ t: String, _ on: Bool, quiet: Bool = false, _ go: @escaping () -> Void) -> some View {
         Button(action: go) {
             He(t).font(.he(16, on ? .bold : .medium)).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(Ink.text).frame(maxWidth: .infinity, minHeight: 44)
                 .background(on ? Ink.accent.opacity(0.24) : Ink.card2, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(on ? Ink.accent.opacity(0.75) : .clear, lineWidth: 1.5))
-        }.buttonStyle(PressStyle()).accessibilityAddTraits(on ? .isSelected : [])
+        }.buttonStyle(PressStyle(quiet: quiet)).accessibilityAddTraits(on ? .isSelected : [])
     }
 
     private func clash(_ c: Lesson) -> some View {
@@ -225,7 +226,7 @@ struct LessonEditor: View {
                     if !own && !l.fm && rate > 0 { He("\(Day.long(l.billed)) × \(Money.shekel(rate)) לשעה").font(.he(14)).foregroundStyle(Ink.mute) }
                 }
                 Spacer()
-                Button(manual ? "לפי התעריף" : "שינוי מחיר") { withAnimation(.snappy) { manual.toggle(); if !manual { l.cp = "" } } }.font(.he(15, .bold)).foregroundStyle(Ink.accent).frame(minHeight: 44)
+                Button(manual ? "לפי התעריף" : "שינוי מחיר") { withAnimation(.snappy) { manual.toggle(); if !manual { l.cp = "" } } }.font(.he(15, .bold)).foregroundStyle(Ink.accent).frame(minHeight: 44).buttonStyle(PressStyle())
             }
             if manual { Field(title: "מחיר לשיעור הזה בלבד", text: $l.cp, keys: .decimalPad) }
             if (l.fm || store.doc.isFirst(l)) && store.doc.firstPrice(l.mode) > 0 {
@@ -254,7 +255,7 @@ struct LessonEditor: View {
             Toggle(isOn: $fixed) { VStack(alignment: .leading, spacing: 0) { He("שיעור קבוע").font(.he(17, .bold)); He(fixed ? "עד \(Day.full(Day.add(l.date, every * (times - 1))))" : "אותו יום ואותה שעה").font(.he(14)).foregroundStyle(Ink.mute) } }.tint(Ink.green)
             if fixed {
                 HStack(spacing: 7) { segment("כל שבוע", every == 7) { every = 7 }; segment("כל שבועיים", every == 14) { every = 14 } }
-                Stepper(value: $times, in: 2...26) { VStack(alignment: .leading, spacing: 0) { He("\(times) שיעורים").font(.he(17, .bold)).contentTransition(.numericText()); He("כולל הראשון").font(.he(14)).foregroundStyle(Ink.mute) } }
+                Stepper(value: $times.ticking(), in: 2...26) { VStack(alignment: .leading, spacing: 0) { He("\(times) שיעורים").font(.he(17, .bold)).contentTransition(.numericText()); He("כולל הראשון").font(.he(14)).foregroundStyle(Ink.mute) } }
                 let bad = series.compactMap { x in store.clash(x).map { (x.date, store.name($0), $0.hours) } }
                 Flow(spacing: 6) { ForEach(series) { x in
                     let hit = bad.contains { $0.0 == x.date }
@@ -284,7 +285,7 @@ struct LessonEditor: View {
                     }
                     Spacer(minLength: 4)
                     if !done { Button { go(.pay(l.id)) } label: { He("רישום תשלום").font(.he(15, .bold)).padding(.horizontal, 14).frame(minHeight: 42).modifier(TealPill(radius: 21)) }.buttonStyle(PressStyle()) }
-                    else if first.paid { Button("תיקון") { go(.fixPay(l.id)) }.font(.he(15, .bold)).foregroundStyle(Ink.accent).frame(minHeight: 44) }
+                    else if first.paid { Button("תיקון") { go(.fixPay(l.id)) }.font(.he(15, .bold)).foregroundStyle(Ink.accent).frame(minHeight: 44).buttonStyle(PressStyle()) }
                 }
                 ForEach(store.doc.pays.filter { p in (store.book.parts[p.id] ?? []).contains { $0.lesson == l.id } }) { p in
                     Button { go(.payment(p.id)) } label: {
@@ -306,7 +307,7 @@ struct LessonEditor: View {
             }.buttonStyle(PressStyle())
         }
         if first.start <= store.now && store.now < first.finish && first.ts.isEmpty && !l.cx {
-            Button { store.change(l.id, .started); dismiss(); store.say("הספירה התחילה מעכשיו") } label: { He("התחלתם באיחור? התחל מעכשיו").font(.he(16, .bold)).frame(maxWidth: .infinity, minHeight: 46).modifier(TealPill(radius: 15)) }.buttonStyle(PressStyle())
+            Button { store.change(l.id, .started); dismiss(); store.say("הספירה התחילה מעכשיו") } label: { He("התחלתם באיחור? התחל מעכשיו").font(.he(16, .bold)).frame(maxWidth: .infinity, minHeight: 46).modifier(TealPill(radius: 15)) }.buttonStyle(PressStyle(quiet: true))
         }
         if let p = store.doc.lastNote(l.sid, before: l.startKey) { LastNote(p: p) }
         NoteCard(l: $l)
@@ -316,9 +317,9 @@ struct LessonEditor: View {
 
     private func leave() { if changed && !(isNew && l.sid.isEmpty) { askLeave = true } else { dismiss() } }
     private func check() -> Bool {
-        guard store.doc.student(l.sid) != nil else { store.say("בחר תלמיד"); withAnimation { pickStudent = true }; return false }
-        guard l.cp.isEmpty || Money.value(l.cp) != nil else { store.say("המחיר לא תקין"); return false }
-        guard Day.minutes(l.end) > Day.minutes(l.time) else { store.say("שעת הסיום צריכה להיות אחרי ההתחלה"); return false }
+        guard store.doc.student(l.sid) != nil else { store.fail("בחר תלמיד"); withAnimation { pickStudent = true }; return false }
+        guard l.cp.isEmpty || Money.value(l.cp) != nil else { store.fail("המחיר לא תקין"); return false }
+        guard Day.minutes(l.end) > Day.minutes(l.time) else { store.fail("שעת הסיום צריכה להיות אחרי ההתחלה"); return false }
         return true
     }
     private func clean(_ x: Lesson) -> Lesson {
@@ -341,6 +342,7 @@ struct LessonEditor: View {
             ui.day = x.date; ui.month = x.date
         }
         store.say(all.count > 1 ? "נקבעו \(all.count) שיעורים" : isNew ? "השיעור נקבע" : "נשמר")
+        Buzz.shared.play(x.cx && !first.cx ? .removed : .placed)
     }
 }
 
