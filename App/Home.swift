@@ -231,7 +231,7 @@ struct WrapCard: View {
                 Avatar(id: l.sid, size: 44)
                 VStack(alignment: .leading, spacing: 0) {
                     He("השיעור עם \(store.name(l)) ממתין לאישור").font(.he(17, .bold)).lineLimit(2)
-                    He((l.date == store.today ? "" : Day.near(l.date, now: store.now) + " ") + l.hours + (blank ? " · התחיל והסתיים בזמן?" : open ? " · הסתיים בזמן?" : " · בפועל \(Day.span(l.taught))")).font(.he(14)).foregroundStyle(Ink.mute).lineLimit(2)
+                    He((l.date == store.today ? "" : Day.near(l.date, now: store.now) + " ") + l.hours + (blank ? "\nהתחיל והסתיים בזמן?" : open ? " · הסתיים בזמן?" : " · בפועל \(Day.span(l.taught))")).font(.he(14)).foregroundStyle(Ink.mute).lineLimit(2)
                 }
                 Spacer(minLength: 0)
                 Button(action: aside) { Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Ink.mute).frame(width: 44, height: 44) }.buttonStyle(PressStyle()).accessibilityLabel("לא עכשיו")
@@ -308,7 +308,7 @@ struct LessonActions: View {
     private func until(_ n: Int) -> Date { l.start.addingTimeInterval(Double(n) * 60) }
     private func longer(_ n: Int) -> some View {
         let hit = store.doc.blocks(l, n) != nil, name = n == 90 ? "לשעה וחצי" : "לשעתיים"
-        return act("\(name) · עד \(Day.time(until(n)))", hit) { if hit { ask = n } else { change(.extend(n)) } }
+        return act("\(name)\nעד \(Day.time(until(n)))", hit) { if hit { ask = n } else { change(.extend(n)) } }
     }
     private func change(_ m: Store.Move) { store.change(l.id, m); done() }
     private func end(_ m: Store.Move) { store.change(l.id, m); ui.sheet = .wrap(l.id) }

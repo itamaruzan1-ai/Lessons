@@ -76,7 +76,7 @@ struct NextFace: View {
         let past = running && l.end.addingTimeInterval(Doc.grace) <= now, near = running || (today(l) && l.start.timeIntervalSince(now) <= 3600)
         // Ten quiet minutes: it ended as planned, and no number runs
         let calm = running && l.end <= now && !past
-        let head = !running ? "השיעור הבא" : calm ? "הזמן המתוכנן הסתיים" : past ? "ממשיכים?" : l.ask == true ? "התחלתם?" : (l.plan.map { l.end > $0 } ?? false) ? "הוארך עד \(Day.time(l.end))" : "מתקיים עכשיו"
+        let head = !running ? "השיעור הבא" : calm ? (wide ? "הזמן המתוכנן הסתיים" : "השיעור") : past ? "ממשיכים?" : l.ask == true ? "התחלתם?" : (l.plan.map { l.end > $0 } ?? false) ? "הוארך עד \(Day.time(l.end))" : "מתקיים עכשיו"
         if wide {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 1) {
