@@ -70,7 +70,7 @@ struct WeekFace: View {
     var body: some View {
         let week = g.week(now), all = week.flatMap(\.items), run = g.current(now), next = run ?? g.next(now)
         VStack(spacing: 6) {
-            HStack(spacing: 8) {
+            HStack(spacing: 7) {
                 He("השבוע שלי").font(.he(17, .black)).layoutPriority(1)
                 if let next { He(hour(next, run != nil)).font(.he(15, .bold)).foregroundStyle(Ink.green) }
                 Spacer(minLength: 0)
@@ -90,7 +90,7 @@ struct WeekFace: View {
     private func total(_ a: [Glance.Item]) -> String {
         if a.isEmpty { return "אין שיעורים" }
         let m = a.reduce(0) { $0 + Int($1.end.timeIntervalSince($1.start) / 60) }
-        let h = m == 60 ? "שעה" : m == 120 ? "שעתיים" : "\(Money.plain((Double(m) / 6).rounded() / 10)) שעות"
+        let h = m == 60 ? "שעה" : m == 120 ? "שעתיים" : "\(Money.plain((Double(m) / 6).rounded() / 10)) שע׳"
         return "\(a.count == 1 ? "שיעור אחד" : "\(a.count) שיעורים") · \(h)"
     }
     private func letter(_ day: String) -> String { String(Day.names[Day.weekday(day)].prefix(1)) + "׳" }
