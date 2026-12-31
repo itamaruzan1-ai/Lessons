@@ -84,9 +84,9 @@ struct LiveCard<Buttons: View>: View {
                 VStack(alignment: .trailing, spacing: -2) {
                     if phase == .ask {
                         // A question, and no clock that already runs
-                        He("התחלתם?").font(.he(25, .black)).lineLimit(1).minimumScaleFactor(0.7)
+                        He("התחלתם?").font(.he(23, .black)).lineLimit(1).minimumScaleFactor(0.7)
                     } else {
-                        He(LiveTimer.label(phase)).font(.he(13, .medium)).foregroundStyle(.white.opacity(0.88)).lineLimit(1).minimumScaleFactor(0.8)
+                        He(LiveTimer.label(phase)).font(.he(phase == .overtime ? 12 : 13, .medium)).foregroundStyle(.white.opacity(0.88)).lineLimit(1).minimumScaleFactor(0.8)
                         LiveTimer(start: start, end: end, phase: phase).font(.he(phase == .running ? 36 : 29, .black)).foregroundStyle(LiveTimer.tone(phase))
                             .multilineTextAlignment(.trailing).lineLimit(1).minimumScaleFactor(0.5)
                     }

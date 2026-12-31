@@ -161,7 +161,7 @@ struct NextFace: View {
     @ViewBuilder private func clock(_ l: Glance.Item, _ running: Bool) -> some View {
         let left = l.start.timeIntervalSince(now)
         if running {
-            LiveStopwatch(start: l.start, end: l.end, phase: l.end <= now ? .overtime : l.ask == true ? .ask : .running, size: 140, time: true, digits: 0.2).padding(.vertical, -7)
+            LiveStopwatch(start: l.start, end: l.end, phase: l.end <= now ? .overtime : l.ask == true ? .ask : .running, size: 140, time: true, digits: 0.187).padding(.vertical, -7)
         } else if left <= 3600 {
             ZStack {
                 Circle().fill(Color(rgb: 0x07063A).opacity(0.62))
