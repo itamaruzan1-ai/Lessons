@@ -122,11 +122,10 @@ struct NextFace: View {
                 if wide { Spacer(minLength: 0) } else { split }
                 HStack(spacing: 4) {
                     if let l { He("הבא: \(l.name)").font(.he(wide ? 16 : 14, .bold)).lineLimit(1).minimumScaleFactor(0.7) }
-                    if !wide { Spacer(minLength: 0); if g.unpaid > 0 { waiting } }
                 }
                 HStack(alignment: .bottom, spacing: 5) {
                     if let l { He(whenText(l, now)).font(.he(wide ? 16 : 14, .bold)).lineLimit(1).minimumScaleFactor(0.7); if wide { PlaceArt(zoom: l.zoom, size: 20) } }
-                    if !wide { Spacer(minLength: 0); Image("DoneS").resizable().scaledToFit().frame(width: 46) }
+                    if !wide { Spacer(minLength: 0); Image("DoneS").resizable().scaledToFit().frame(width: 50) }
                 }
             }
             if wide { Spacer(minLength: 0); Image("DoneS").resizable().scaledToFit().frame(width: 128) }
