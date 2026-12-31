@@ -3,7 +3,7 @@ on:
   push:
     branches: [check]
 permissions:
-  contents: read
+  contents: write
 jobs:
   check:
     # GitHub may be short of one kind of Mac: ask for all of them, any one is enough
@@ -46,5 +46,11 @@ jobs:
           LESSONS_SHOTS="$PWD/shots" "$BIN" > run.log 2>&1 & P=$!
           for i in $(seq 240); do [ -f shots/done.txt ] && break; kill -0 $P 2>/dev/null || break; sleep 1; done
           kill $P 2>/dev/null || true; tail -5 run.log; ls shots; zip -qr shots.zip shots
-      - uses: actions/upload-artifact@v4
-        with: { name: "shots-${{ matrix.mac }}", path: shots.zip }
+      # Only the pictures, for review. No app here.
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: check-${{ github.run_number }}
+          name: תמונות לבדיקה ${{ github.run_number }}
+          prerelease: true
+          target_commitish: ${{ github.sha }}
+          files: shots.zip
