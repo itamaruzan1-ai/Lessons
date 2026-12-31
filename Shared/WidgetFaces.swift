@@ -127,10 +127,10 @@ struct NextFace: View {
     private func free(_ l: Glance.Item) -> some View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: wide ? 1 : 0) {
-                He("אין שיעורים\nהיום").font(.he(wide ? 25 : 19, .black)).lineSpacing(-5).lineLimit(2).minimumScaleFactor(0.6)
+                He("אין שיעורים\nהיום").font(.he(wide ? 22 : 19, .black)).lineSpacing(-5).lineLimit(2).minimumScaleFactor(0.6)
                 if wide { Spacer(minLength: 0) }
                 VStack(alignment: .leading, spacing: 0) { He("הבא: \(l.name)"); He(whenText(l, now)) }.font(.he(wide ? 16 : 13, .bold)).lineLimit(1).minimumScaleFactor(0.7).padding(.top, wide ? 0 : 3)
-                if !wide { Spacer(minLength: 0); Image("DoneS").resizable().scaledToFit().frame(width: 58) }
+                if !wide { Spacer(minLength: 0); Image("DoneS").resizable().scaledToFit().frame(width: 50) }
             }
             if wide { Spacer(minLength: 0); Image("DoneS").resizable().scaledToFit().frame(width: 128) }
         }
