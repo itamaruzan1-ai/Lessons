@@ -208,7 +208,8 @@ check(try Doc.read(both.json()) == both.sorted() && both.lessons[0].isZoom, "and
 
 phoneDoc.lessons[0].ml = "off"; phoneDoc.lessons[0].u = 9
 let taken = Doc.merge(phoneDoc, both)
-check(taken == Doc.merge(both, phoneDoc) && taken.lessons[0].link.isEmpty && (try Doc.read(taken.json())).lessons[0].ml == "off", "a meeting that was taken back stays away")
+let reread = try Doc.read(taken.json())
+check(taken == Doc.merge(both, phoneDoc) && taken.lessons[0].link.isEmpty && reread.lessons[0].ml == "off", "a meeting that was taken back stays away")
 var atHome = both.lessons[0]; atHome.mode = "home"; check(atHome.link.isEmpty, "no meeting for a lesson at home")
 
 // Teaching hours

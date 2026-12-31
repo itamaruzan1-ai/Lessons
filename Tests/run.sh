@@ -6,8 +6,9 @@ export TZ=Asia/Jerusalem
 B=build/check; mkdir -p $B/was
 xcrun swiftc -swift-version 5 Shared/Model.swift Shared/Day.swift Tests/main.swift -o $B/tests
 $B/tests
-git fetch -q --depth 1 origin tag v1.42
-for f in Model Day; do git show v1.42:Shared/$f.swift > $B/was/$f.swift; done
+WAS=71ca5208454c67265d63b569ae86b4be33c5cd72
+git cat-file -e $WAS 2>/dev/null || git fetch -q --depth 1 origin $WAS
+for f in Model Day; do git show $WAS:Shared/$f.swift > $B/was/$f.swift; done
 xcrun swiftc -swift-version 5 $B/was/Model.swift $B/was/Day.swift Tests/Facts/main.swift -o $B/old
 xcrun swiftc -swift-version 5 -D NOW Shared/Model.swift Shared/Day.swift Tests/Facts/main.swift -o $B/new
 # 1.42 writes its file, both versions say what is in it, and they have to agree on every line
