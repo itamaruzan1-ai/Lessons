@@ -75,8 +75,9 @@ struct NextFace: View {
                     words(l, head)
                     Spacer(minLength: 0)
                     HStack(spacing: 9) {
-                        if g.unpaid > 0 { waiting }
-                        if running, let then { He("אחריו \(then.name) ב־\(Day.time(then.start))").font(.he(13, .bold)).lineLimit(1).minimumScaleFactor(0.7) }
+                        // What comes right after matters more than the wallet
+                        if g.unpaid > 0 && !(running && then != nil) { waiting }
+                        if running, let then { He("אחריו \(then.name) ב־\(Day.time(then.start))").font(.he(14, .bold)).lineLimit(1).minimumScaleFactor(0.7) }
                     }
                 }
                 Spacer(minLength: 0)
@@ -84,7 +85,7 @@ struct NextFace: View {
             }
         } else {
             VStack(alignment: .leading, spacing: 0) {
-                words(l, running && close ? "עכשיו, אחריו \(then?.name ?? "")" : head)
+                words(l, head)
                 split
                 HStack(alignment: .bottom, spacing: 4) {
                     VStack(alignment: .leading, spacing: -2) {
@@ -94,7 +95,9 @@ struct NextFace: View {
                         } else { He(whenText(l, now)).font(.he(18, .black)).lineLimit(1).minimumScaleFactor(0.6) }
                     }
                     Spacer(minLength: 0)
-                    if g.unpaid > 0 { waiting }
+                    if running && close, let then {
+                        VStack(alignment: .trailing, spacing: -2) { He("אחריו").font(.he(11, .medium)).foregroundStyle(.white.opacity(0.92)); He(then.name).font(.he(13, .black)) }.lineLimit(1).minimumScaleFactor(0.6)
+                    } else if g.unpaid > 0 { waiting }
                 }
             }
         }
@@ -136,13 +139,15 @@ struct NextFace: View {
     @ViewBuilder private func done(_ n: Int, _ l: Glance.Item?) -> some View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 1) {
-                He("סיימת להיום").font(.he(wide ? 26 : 20, .black)).lineLimit(1).minimumScaleFactor(0.6)
-                He(n == 1 ? "שיעור אחד" : "\(n) שיעורים").font(.he(14, .medium)).foregroundStyle(.white.opacity(0.92))
+                // In two lines in the small one, so that the sun or the moon stays in view
+                He(wide ? "סיימת להיום" : "סיימת\nלהיום").font(.he(wide ? 25 : 20, .black)).lineSpacing(-5).lineLimit(wide ? 1 : 2).minimumScaleFactor(0.6)
+                HStack(spacing: 9) { He(n == 1 ? "שיעור אחד" : "\(n) שיעורים").font(.he(14, .medium)).foregroundStyle(.white.opacity(0.92)); if wide && g.unpaid > 0 { waiting } }
                 if wide { Spacer(minLength: 0) } else { split }
-                if let l {
-                    He("הבא: \(l.name)").font(.he(wide ? 16 : 14, .bold)).lineLimit(1).minimumScaleFactor(0.7)
-                    HStack(spacing: 5) { He(whenText(l, now)).font(.he(wide ? 16 : 14, .bold)).lineLimit(1).minimumScaleFactor(0.7); PlaceArt(zoom: l.zoom, size: 20); if !wide { Spacer(minLength: 0) }; if g.unpaid > 0 { waiting } }
-                } else if g.unpaid > 0 { waiting }
+                HStack(spacing: 4) {
+                    if let l { He("הבא: \(l.name)").font(.he(wide ? 16 : 14, .bold)).lineLimit(1).minimumScaleFactor(0.7) }
+                    if !wide { Spacer(minLength: 0); if g.unpaid > 0 { waiting } }
+                }
+                if let l { HStack(spacing: 5) { He(whenText(l, now)).font(.he(wide ? 16 : 14, .bold)).lineLimit(1).minimumScaleFactor(0.7); PlaceArt(zoom: l.zoom, size: 20) } }
             }
             if wide { Spacer(minLength: 0); LiveStopwatch(start: now, end: now, phase: .over, size: 122, time: true) }
         }
@@ -157,7 +162,7 @@ struct NextFace: View {
     @ViewBuilder private func clock(_ l: Glance.Item, _ running: Bool) -> some View {
         let left = l.start.timeIntervalSince(now)
         if running {
-            LiveStopwatch(start: l.start, end: l.end, phase: .running, size: 140, time: true, digits: 0.195).padding(.vertical, -7)
+            LiveStopwatch(start: l.start, end: l.end, phase: .running, size: 140, time: true, digits: 0.175).padding(.vertical, -7)
         } else {
             let tone = left <= 600 ? Ink.gold : Color(rgb: 0x26DCCD)
             ZStack {
