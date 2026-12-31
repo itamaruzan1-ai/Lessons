@@ -17,7 +17,7 @@ actor Reminders {
         UNUserNotificationCenter.current().setNotificationCategories([
             UNNotificationCategory(identifier: "before", actions: [msg], intentIdentifiers: []),
             UNNotificationCategory(identifier: "beforeZoom", actions: [open, msg], intentIdentifiers: []),
-            UNNotificationCategory(identifier: "exam", actions: [UNNotificationAction(identifier: "luck", title: "לאחל בהצלחה 🏆", options: [.foreground])], intentIdentifiers: []),
+            UNNotificationCategory(identifier: "exam", actions: [UNNotificationAction(identifier: "luck", title: "לאחל בהצלחה 🍀", options: [.foreground])], intentIdentifiers: []),
             UNNotificationCategory(identifier: "after", actions: [pay("pay.bit"), pay("pay.cash"), pay("pay.box"), more], intentIdentifiers: [])
         ])
     }
@@ -51,7 +51,7 @@ actor Reminders {
         for e in doc.exams where !e.wished && UserDefaults.standard.object(forKey: "askLuck") as? Bool ?? true {
             guard let s = doc.student(e.sid) else { continue }
             let at = min(Day.date(e.date, "07:30"), e.closes.addingTimeInterval(-2700))
-            out.append(Plan(id: "ls-x-" + e.id, at: at, title: "🏆 ל\(s.name) יש היום \(e.title)", body: "לאחל בהצלחה?", category: "exam", lesson: e.id))
+            out.append(Plan(id: "ls-x-" + e.id, at: at, title: "🍀 ל\(s.name) יש היום \(e.title)", body: "לאחל בהצלחה?", category: "exam", lesson: e.id))
         }
         if !doc.morning.isEmpty {
             for (day, a) in Dictionary(grouping: lessons, by: \.date) {
