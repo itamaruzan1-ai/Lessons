@@ -69,7 +69,7 @@ private struct NextView: View {
                 } else { He("אין שיעורים קרובים").font(.he(15, .bold)) }
             }.frame(maxWidth: .infinity, alignment: .leading).containerBackground(.clear, for: .widget)
         default:
-            NextFace(g: e.g, now: e.date, wide: family == .systemMedium).environment(\.colorScheme, .dark).containerBackground(Ink.night, for: .widget)
+            NextFace(g: e.g, now: e.date, wide: family == .systemMedium).environment(\.colorScheme, .dark).containerBackground(for: .widget) { WidgetNight() }
         }
     }
 }
@@ -84,13 +84,13 @@ struct DayWidget: Widget {
 private struct DayView: View {
     @Environment(\.widgetFamily) private var family
     let e: Entry
-    var body: some View { DayFace(g: e.g, now: e.date, rows: family == .systemLarge ? 6 : 2).environment(\.colorScheme, .dark).containerBackground(Ink.night, for: .widget) }
+    var body: some View { DayFace(g: e.g, now: e.date, rows: family == .systemLarge ? 6 : 2).environment(\.colorScheme, .dark).containerBackground(for: .widget) { WidgetNight() } }
 }
 
 struct WeekWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "week", provider: Provider(sample: .sampleWeek)) { e in
-            WeekFace(g: e.g, now: e.date).environment(\.colorScheme, .dark).containerBackground(Ink.night, for: .widget).modifier(Hebrew())
+            WeekFace(g: e.g, now: e.date).environment(\.colorScheme, .dark).containerBackground(for: .widget) { WidgetNight() }.modifier(Hebrew())
         }
         .configurationDisplayName("השבוע שלי").description("שבעה ימים במבט אחד: איזה יום עמוס ואיזה פנוי")
         .supportedFamilies([.systemMedium])

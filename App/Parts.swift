@@ -108,18 +108,6 @@ struct Avatar: View {
         Clay(letter: String((s?.name ?? "?").prefix(1)), tone: Int(s?.tone ?? "") ?? 0, size: size)
     }
 }
-struct Clay: View {
-    let letter: String, tone: Int, size: CGFloat
-    var body: some View {
-        let c = Color(rgb: Ink.tones[abs(tone) % Ink.tones.count])
-        He(letter).font(.he(size * 0.46 / Face.scale, .black)).foregroundStyle(.white).shadow(color: .black.opacity(0.25), radius: 1, y: 1)
-            .frame(width: size, height: size)
-            .background {
-                Circle().fill(c.gradient.shadow(.inner(color: .black.opacity(0.32), radius: size * 0.09, y: -size * 0.06)).shadow(.inner(color: .white.opacity(0.55), radius: size * 0.05, y: size * 0.045)))
-                    .shadow(color: c.opacity(0.35), radius: size * 0.1, y: size * 0.06)
-            }.accessibilityHidden(true)
-    }
-}
 
 /// The deep coloured card that opens a screen: a number, a line, and one illustration
 struct Banner: View {
