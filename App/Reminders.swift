@@ -114,8 +114,15 @@ actor Reminders {
         let waiting = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix("ls-") && !ids.contains($0) }
         guard mine == turn else { return }
         center.removePendingNotificationRequests(withIdentifiers: waiting)
-        let settled = doc.lessons.filter { $0.cx || !$0.te.isEmpty || !$0.ex.isEmpty }.flatMap { ["ls-a-" + $0.id, "ls-y-" + $0.id] } + doc.lessons.filter { $0.cx || !$0.ts.isEmpty || $0.wt }.map { "ls-s-" + $0.id }
-            + doc.lessons.filter { $0.cx || !$0.bm.isEmpty }.map { "ls-c-" + $0.id } + doc.lessons.filter { $0.cx || $0.link.isEmpty }.map { "ls-l-" + $0.id } + doc.del.keys.map { "ls-a-" + $0 } + doc.exams.filter(\.wished).map { "ls-x-" + $0.id }
+        var settled = [String]()
+        for l in doc.lessons {
+            if l.cx || !l.te.isEmpty || !l.ex.isEmpty { settled += ["ls-a-" + l.id, "ls-y-" + l.id] }
+            if l.cx || !l.ts.isEmpty || l.wt { settled.append("ls-s-" + l.id) }
+            if l.cx || !l.bm.isEmpty { settled.append("ls-c-" + l.id) }
+            if l.cx || l.link.isEmpty { settled.append("ls-l-" + l.id) }
+        }
+        for id in doc.del.keys { settled.append("ls-a-" + id) }
+        for e in doc.exams where e.wished { settled.append("ls-x-" + e.id) }
         center.removeDeliveredNotifications(withIdentifiers: settled)
         for p in plan {
             guard mine == turn else { return }
