@@ -125,11 +125,12 @@ var three = live.lessons[0]; three.ex = ""; three.bm = ""; three.te = "18:05"; c
 
 var gone = Doc(); gone.students = live.students
 gone.lessons = [Lesson(id: "g1", sid: "p", date: "2026-12-29", time: "17:00", end: "18:00"), Lesson(id: "g2", sid: "p", date: "2026-12-29", time: "18:00", end: "19:00")]
-check(gone.pending(on("18:20"), from: "2026-12-29", Book()).map(\.id) == ["g1"] && gone.focus(on("18:20"))!.id == "g2", "the next one begins, and the one before waits for approval")
-check(gone.pending(on("18:20"), from: "2026-12-30", Book()).isEmpty, "older lessons are left alone")
+check(gone.pending(on("18:20"), from: "2026-12-29").map(\.id) == ["g1"] && gone.focus(on("18:20"))!.id == "g2", "the next one begins, and the one before waits for approval")
+check(gone.pending(on("18:20"), from: "2026-12-30").isEmpty, "older lessons are left alone")
+gone.lessons[0].paid = true; check(gone.pending(on("18:20"), from: "2026-12-29").map(\.id) == ["g1"], "paid ahead, and still its hours wait for approval"); gone.lessons[0].paid = false
 gone.lessons.removeLast(); gone.lessons[0].ex = "90"
 check(gone.lessons[0].finish.timeIntervalSince(on("18:12")) == 18 * 60, "an hour and a half, chosen after twelve minutes, leaves eighteen")
-gone.lessons[0].bm = "60"; check(gone.pending(on("19:30"), from: "2026-12-29", Book()).isEmpty, "approved once, asked no more")
+gone.lessons[0].bm = "60"; check(gone.pending(on("19:30"), from: "2026-12-29").isEmpty, "approved once, asked no more")
 
 // A meeting link
 check(Lesson.isMeet("https://meet.google.com/abc-defg-hij") && !Lesson.isMeet("https://meet.google.com.evil.io/abc-defg") && !Lesson.isMeet("http://meet.google.com/abc-defg-hij") && !Lesson.isMeet(""), "only a real Meet link")

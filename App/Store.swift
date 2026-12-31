@@ -280,7 +280,7 @@ final class Store: ObservableObject {
         d.set(Day.today(), forKey: "flowFrom")
         return Day.today()
     }
-    var pending: [Lesson] { doc.pending(now, from: Store.since, book) }
+    var pending: [Lesson] { doc.pending(now, from: Store.since) }
 
     /// The charge is final only from here. It is one of the few fixed lengths, and never by the minute.
     func approve(_ x: Lesson, _ minutes: Int) {

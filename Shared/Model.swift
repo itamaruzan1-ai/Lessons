@@ -489,12 +489,12 @@ struct Doc: Codable, Equatable {
         return now < l.finish.addingTimeInterval(Doc.grace) ? .grace : .overtime
     }
     /// It is over, but what really happened was never approved. The next lesson does not wipe it away.
+    /// Also one that was paid ahead: the money says nothing about the hours.
     /// `from` is the day this way of working began, so that older lessons are left alone.
-    func pending(_ now: Date, from: String, _ b: Book) -> [Lesson] {
+    func pending(_ now: Date, from: String) -> [Lesson] {
         let since = max(from, Day.add(Day.key(now), -14))
         return lessons.filter { l in
             !l.cx && l.date >= since && l.bm.isEmpty && l.start <= now && stage(l, now) == .ended && student(l.sid) != nil
-                && (!covered(l, b) || !l.te.isEmpty && l.proposed != l.length)
         }.sorted { ($0.start, $0.id) > ($1.start, $1.id) }
     }
     /// The one lesson that matters now: what is going on, and otherwise the nearest ahead
