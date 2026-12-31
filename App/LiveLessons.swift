@@ -41,9 +41,18 @@ enum LiveLessons {
         func state(_ l: Lesson) -> LessonAttributes.ContentState {
             let p: LivePhase
             switch doc.stage(l, now) { case .before: p = .soon; case .ask: p = .ask; case .waiting: p = .waiting; case .running: p = .running; case .overtime: p = .overtime; case .ended: p = .over }
+            func who(_ x: Lesson) -> String { "\(doc.student(x.sid)?.name ?? "תלמיד") ב־\(Day.time(x.start))" }
             let n = doc.after(l)
-            return .init(stage: p.rawValue, start: l.start, end: l.finish, length: l.target, next: n.map { "\(doc.student($0.sid)?.name ?? "תלמיד") ב־\(Day.time($0.start))" },
-                         close: n.map { $0.start.timeIntervalSince(l.finish) <= 900 } ?? false, warn: doc.warning(l), early: l.start.timeIntervalSince(now) <= 900)
+            var c = LessonAttributes.ContentState(stage: p.rawValue, start: l.start, end: l.finish, length: l.target)
+            c.sky = UserDefaults.standard.string(forKey: "liveSky") ?? "time"
+            c.early = p == .soon && l.start.timeIntervalSince(now) <= 900
+            guard let n else { return c }
+            c.next = who(n)
+            c.close = n.start.timeIntervalSince(l.finish) <= 900
+            c.blocked = l.longer.filter { doc.blocks(l, $0) != nil }
+            if !c.blocked.isEmpty { c.who = who(n) }
+            if p == .overtime { c.sure = Reminders.pending(l.id) }
+            return c
         }
         /// When the system itself moves to the next stage
         func stale(_ l: Lesson) -> Date? {
@@ -67,7 +76,7 @@ enum LiveLessons {
                 continue
             }
             let old = a.content.state, new = state(l)
-            if new.stage == LivePhase.soon.rawValue, old.start != new.start || old.end != new.end {
+            if new.stage == LivePhase.soon.rawValue, old.start != new.start || old.end != new.end || old.sky != new.sky {
                 await a.end(nil, dismissalPolicy: .immediate)      // moved before it began: scheduled again below
                 continue
             }

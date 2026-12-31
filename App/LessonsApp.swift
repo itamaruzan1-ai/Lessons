@@ -59,9 +59,29 @@ final class Delegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterD
         UNUserNotificationCenter.current().delegate = self
         Reminders.register()
         #if canImport(ActivityKit) && !targetEnvironment(macCatalyst)
-        LiveTimeIntent.run = { id, act in if let m = Reminders.moves[act] { await Delegate.time(id, m) } }
+        LiveTimeIntent.run = { id, act in await Delegate.answer(id, act, notice: false) }
         #endif
         return true
+    }
+
+    /// An answer from outside the app. One that makes two lessons overlap is asked again before anything changes.
+    @MainActor static func answer(_ id: String, _ act: String, notice: Bool) async {
+        let store = Store.shared
+        if act == "yes" {
+            let n = Reminders.pending(id)
+            Reminders.wait(id, nil)
+            if let n { await time(id, .extend(n)) }
+            return
+        }
+        Reminders.wait(id, nil)
+        guard act != "no", let m = Reminders.moves[act] else { await store.settle(); return }
+        if case .extend(let n) = m, let l = store.doc.lesson(id), store.doc.blocks(l, n) != nil {
+            Reminders.wait(id, n)
+            await store.settle()
+            if notice { await Reminders.shared.sure(l, n, store.doc) }
+            return
+        }
+        await time(id, m)
     }
 
     @MainActor static func time(_ id: String, _ m: Store.Move) async {
@@ -85,7 +105,7 @@ final class Delegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterD
 
     @MainActor private func handle(_ id: String, _ action: String) async {
         let store = Store.shared
-        if let m = Reminders.moves[action] { await Delegate.time(id, m); return }
+        if Reminders.moves[action] != nil || action == "yes" || action == "no" { await Delegate.answer(id, action, notice: true); return }
         if let e = store.doc.exams.first(where: { $0.id == id }) {
             guard action == "luck", let s = store.doc.student(e.sid) else { return }
             var x = e; x.wished = true

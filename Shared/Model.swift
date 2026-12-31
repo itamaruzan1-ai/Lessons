@@ -490,11 +490,10 @@ struct Doc: Codable, Equatable {
         let to = l.start.addingTimeInterval(Double(minutes) * 60)
         return after(l).flatMap { $0.start < to ? $0 : nil }
     }
-    /// Said before he chooses: "לשעתיים יחפוף למאיה ב־18:30"
-    func warning(_ l: Lesson) -> String? {
-        guard let n = l.longer.first(where: { blocks(l, $0) != nil }), let x = blocks(l, n) else { return nil }
-        let who = "ל\(student(x.sid)?.name ?? "תלמיד") ב־\(Day.time(x.start))"
-        return n == l.longer.first ? "הארכה תחפוף \(who)" : "\(n == 90 ? "לשעה וחצי" : "לשעתיים") יחפוף \(who)"
+    /// "לשעתיים יחפוף למאיה ב־18:30", about that choice alone
+    func clashText(_ l: Lesson, _ n: Int) -> String? {
+        guard let x = blocks(l, n) else { return nil }
+        return "\(n == 90 ? "לשעה וחצי" : "לשעתיים") יחפוף ל\(student(x.sid)?.name ?? "תלמיד") ב־\(Day.time(x.start))"
     }
     /// The later lessons of the same fixed hour: same student, weekday and times
     func followers(_ l: Lesson, now: Date) -> [Lesson] {

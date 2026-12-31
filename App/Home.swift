@@ -221,12 +221,12 @@ struct Hero: View {
             case .overtime:
                 // For ten minutes only the count, and then the question
                 if store.now.timeIntervalSince(l.finish) >= 600 {
-                    ForEach(l.longer, id: \.self) { n in act(n == 90 ? "לשעה וחצי" : "לשעתיים") { if store.doc.blocks(l, n) != nil { ask = n } else { store.change(l.id, .extend(n)) } } }
+                    ForEach(l.longer.filter { l.start.addingTimeInterval(Double($0) * 60) > store.now }, id: \.self) { n in act((n == 90 ? "לשעה וחצי" : "לשעתיים") + " · עד \(Day.time(l.start.addingTimeInterval(Double(n) * 60)))", store.doc.blocks(l, n) != nil) { if store.doc.blocks(l, n) != nil { ask = n } else { store.change(l.id, .extend(n)) } } }
                 } else { act("סיים שיעור") { store.change(l.id, .ended); ui.sheet = .wrap(l.id) } }
                 act("סיימנו בזמן") { store.change(l.id, .asPlanned); ui.sheet = .wrap(l.id) }
             case .ended: EmptyView()
             }
-        }.confirmationDialog(store.doc.warning(l) ?? "", isPresented: Binding(get: { ask != nil }, set: { if !$0 { ask = nil } }), titleVisibility: .visible) {
+        }.confirmationDialog(ask.flatMap { store.doc.clashText(l, $0) } ?? "", isPresented: Binding(get: { ask != nil }, set: { if !$0 { ask = nil } }), titleVisibility: .visible) {
             Button("להאריך בכל זאת") { if let n = ask { store.change(l.id, .extend(n)) }; ask = nil }
         } }
         if running, let n = store.doc.after(l) { LiveNext(text: "\(store.name(n)) ב־\(Day.time(n.start))", close: n.start.timeIntervalSince(l.finish) <= 900) }
@@ -237,10 +237,10 @@ struct Hero: View {
         }
     }
     private func head(_ s: Stage, _ l: Lesson) -> String {
-        switch s { case .before: "השיעור הבא"; case .ask: "התחלתם?"; case .waiting: "עוד לא התחיל"; case .running: "מתקיים עכשיו"; case .overtime, .ended: store.now.timeIntervalSince(l.finish) >= 600 ? "ממשיכים?" : "השיעור הסתיים" }
+        switch s { case .before: "השיעור הבא"; case .ask: "התחלתם?"; case .waiting: "עוד לא התחיל"; case .running: "מתקיים עכשיו"; case .overtime, .ended: store.now.timeIntervalSince(l.finish) >= 600 ? "ממשיכים?" : "מעבר לזמן המתוכנן" }
     }
-    private func act(_ t: String, _ go: @escaping () -> Void) -> some View {
-        Button { withAnimation(.snappy) { go() } } label: { He(t).font(.he(15, .bold)).lineLimit(1).minimumScaleFactor(0.65).padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 44).background(Color(rgb: 0x1FDCC4).opacity(0.3), in: Capsule()).overlay(Capsule().strokeBorder(Color(rgb: 0x1FDCC4).opacity(0.8))) }.buttonStyle(PressStyle(quiet: true))
+    private func act(_ t: String, _ hit: Bool = false, _ go: @escaping () -> Void) -> some View {
+        Button { withAnimation(.snappy) { go() } } label: { He(hit ? "⚠️ " + t : t).font(.he(15, .bold)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.65).padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 44).background(Color(rgb: 0x1FDCC4).opacity(0.3), in: Capsule()).overlay(Capsule().strokeBorder(Color(rgb: 0x1FDCC4).opacity(0.8))) }.buttonStyle(PressStyle(quiet: true))
     }
     private func pill(_ t: String, _ icon: String, _ u: URL) -> some View {
         Link(destination: u) { HStack(spacing: 7) { Glyph(name: icon, size: 14); He(t) }.font(.he(15, .bold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 44).background(.white.opacity(0.15), in: Capsule()).overlay(Capsule().strokeBorder(.white.opacity(0.18))) }.buttonStyle(PressStyle())
@@ -264,9 +264,9 @@ struct HeroClock: View {
             if stage == .ask || stage == .waiting {
                 // A question first, and no clock that already runs
                 Stopwatch(size: 116) { EmptyView() } label: {
-                    if stage == .ask { He("?").font(.he(38 / Face.scale, .black)).foregroundStyle(watchPurple) } else {
+                    if stage == .ask { He("?").font(.he(29 / Face.scale, .black)).foregroundStyle(watchPurple) } else {
                         VStack(spacing: -4) {
-                            He("איחור").font(.he(10 / Face.scale, .bold))
+                            He("ממתינים").font(.he(10 / Face.scale, .bold))
                             He(short(Int(now.timeIntervalSince(l.start) / 60))).font(.he(24 / Face.scale, .black)).contentTransition(.numericText())
                             He("דק׳").font(.he(10 / Face.scale, .bold))
                         }.foregroundStyle(Color(rgb: 0xB87800))
@@ -279,7 +279,7 @@ struct HeroClock: View {
                     Circle().trim(from: 0, to: min(1, part)).stroke(soon ? watchGold : watchTeal, style: StrokeStyle(lineWidth: 6, lineCap: .round)).rotationEffect(.degrees(-90)).animation(.linear(duration: 1), value: part)
                 } label: {
                     VStack(spacing: -4) {
-                        He(over ? "עברו" : "נותרו").font(.he(9 / Face.scale, .bold))
+                        He(over ? "חריגה" : "נותרו").font(.he(9 / Face.scale, .bold))
                         He((over ? "\u{200E}+" : "") + short(m)).font(.he(24 / Face.scale, .black)).contentTransition(.numericText())
                         if m < 60 { He("דק׳").font(.he(9 / Face.scale, .bold)) }
                     }.foregroundStyle(watchPurple).lineLimit(1).minimumScaleFactor(0.6)
@@ -302,7 +302,7 @@ struct HeroClock: View {
                 }.frame(width: 100, height: 100).environment(\.layoutDirection, .leftToRight).animation(.easeInOut(duration: 1.2), value: soon)
                     .transition(.scale(scale: 0.6).combined(with: .opacity))
             }
-        }.animation(.spring(duration: 0.8, bounce: 0.25), value: near).animation(.easeInOut(duration: 0.5), value: running).accessibilityElement(children: .ignore).accessibilityLabel(over ? "עברו \(m) דקות מסיום השיעור" : running ? "נותרו לסיום \(Day.span(m))" : "בעוד \(Day.span(m))")
+        }.animation(.spring(duration: 0.8, bounce: 0.25), value: near).animation(.easeInOut(duration: 0.5), value: running).accessibilityElement(children: .ignore).accessibilityLabel(over ? "\(m) דקות מעבר לזמן המתוכנן" : running ? "נותרו לסיום \(Day.span(m))" : "בעוד \(Day.span(m))")
     }
     private func short(_ m: Int) -> String {
         if m < 60 { return "\(m)" }

@@ -28,9 +28,9 @@ enum Moment {
         if let l = next, Day.key(l.start) != today { self = .free(l); return }
         self = next.map { .next($0) } ?? .empty
     }
-    /// No clock on the card: a day off, or more than an hour ahead
-    func isClear(_ now: Date) -> Bool {
-        switch self { case .free, .empty: true; case .next(let l): l.start.timeIntervalSince(now) > 3600; default: false }
+    /// No clock on the card: more than an hour ahead, and in the small one a day off as well
+    func isClear(_ now: Date, _ wide: Bool) -> Bool {
+        switch self { case .free, .empty: !wide; case .next(let l): l.start.timeIntervalSince(now) > 3600; default: false }
     }
     /// The lesson that a tap opens
     var lesson: Glance.Item? {
@@ -74,7 +74,7 @@ struct NextFace: View {
         let then = g.items.first { $0.start >= l.end && Day.key($0.start) == Day.key(l.start) }
         let close = then.map { $0.start.timeIntervalSince(l.end) <= 900 } ?? false
         let past = running && l.end <= now, near = running || (today(l) && l.start.timeIntervalSince(now) <= 3600)
-        let head = !running ? "השיעור הבא" : past ? "עברו מסיום השיעור" : l.ask == true ? "התחלתם?" : (l.plan.map { l.end > $0 } ?? false) ? "הוארך עד \(Day.time(l.end))" : "מתקיים עכשיו"
+        let head = !running ? "השיעור הבא" : past ? "מעבר לזמן המתוכנן" : l.ask == true ? "התחלתם?" : (l.plan.map { l.end > $0 } ?? false) ? "הוארך עד \(Day.time(l.end))" : "מתקיים עכשיו"
         if wide {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 1) {
@@ -123,13 +123,16 @@ struct NextFace: View {
             PlaceArt(zoom: l.zoom, size: wide ? 26 : 20).accessibilityHidden(false).accessibilityLabel(l.zoom ? "זום" : "בבית")
         }
     }
-    /// The words stay above in the small one, where the sun has the lower corner
+    /// A day off has the book and the cup too. In the small one the words stay above, and the sun has the lower corner.
     private func free(_ l: Glance.Item) -> some View {
-        VStack(alignment: .leading, spacing: wide ? 1 : 0) {
-            He("אין שיעורים\nהיום").font(.he(wide ? 25 : 19, .black)).lineSpacing(-5).lineLimit(2).minimumScaleFactor(0.6)
-            if wide { Spacer(minLength: 0) }
-            VStack(alignment: .leading, spacing: 0) { He("הבא: \(l.name)"); He(whenText(l, now)) }.font(.he(wide ? 16 : 13, .bold)).lineLimit(1).minimumScaleFactor(0.7).padding(.top, wide ? 0 : 3)
-            if !wide { Spacer(minLength: 0) }
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: wide ? 1 : 0) {
+                He("אין שיעורים\nהיום").font(.he(wide ? 25 : 19, .black)).lineSpacing(-5).lineLimit(2).minimumScaleFactor(0.6)
+                if wide { Spacer(minLength: 0) }
+                VStack(alignment: .leading, spacing: 0) { He("הבא: \(l.name)"); He(whenText(l, now)) }.font(.he(wide ? 16 : 13, .bold)).lineLimit(1).minimumScaleFactor(0.7).padding(.top, wide ? 0 : 3)
+                if !wide { Spacer(minLength: 0); Image("DoneS").resizable().scaledToFit().frame(width: 58) }
+            }
+            if wide { Spacer(minLength: 0); Image("DoneS").resizable().scaledToFit().frame(width: 128) }
         }
     }
     @ViewBuilder private func done(_ n: Int, _ l: Glance.Item?) -> some View {

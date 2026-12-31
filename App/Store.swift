@@ -347,6 +347,6 @@ final class Store: ObservableObject {
         let t = Date(), b = doc.book(t), from = Day.today(t), to = Day.add(from, 21)
         let a = ordered.filter { !$0.cx && $0.date >= from && $0.date <= to }.prefix(60)
         return Glance(items: a.map { .init(id: $0.id, name: name($0), start: $0.start, end: $0.finish, zoom: $0.isZoom, color: rgb($0), tint: Ink.tones[abs(Int(doc.student($0.sid)?.tone ?? "") ?? 0) % Ink.tones.count], plan: $0.start.addingTimeInterval(Double($0.length) * 60), done: !$0.te.isEmpty || !$0.bm.isEmpty, ask: $0.ts.isEmpty && $0.te.isEmpty) },
-                      unpaid: doc.lessons.filter { doc.status($0, now: t, b) == .unpaid }.count)
+                      unpaid: UserDefaults.standard.bool(forKey: "walletOff") ? 0 : doc.lessons.filter { doc.status($0, now: t, b) == .unpaid }.count)
     }
 }

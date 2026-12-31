@@ -13,6 +13,8 @@ struct SettingsView: View {
     @AppStorage("halfHour") private var halfHour = true
     @AppStorage("askLuck") private var askLuck = true
     @AppStorage("liveOn") private var liveOn = true
+    @AppStorage("liveSky") private var liveSky = "time"
+    @AppStorage("walletOff") private var walletOff = false
     @AppStorage("liveLead") private var liveLead = 120
     @AppStorage("backupName") private var backupName = ""
     @AppStorage("backupFailed") private var backupFailed = false
@@ -164,6 +166,7 @@ struct SettingsView: View {
             }
             note("עד אז מסך הנעילה נשאר נקי. היא נעלמת כשהשיעור מסתיים.")
             if liveOn {
+                row("רקע") { Picker("רקע", selection: $liveSky.ticking()) { ForEach([("time", "לפי שעת השיעור"), ("dark", "כהה קבוע"), ("kind", "לפי סוג השיעור")], id: \.0) { He($0.1).tag($0.0) } }.onChange(of: liveSky) { Task { await LiveLessons.update(store.doc) } } }
                 if !LiveLessons.allowed { note("הפעילויות החיות כבויות לאפליקציה הזו בהגדרות האייפון.") }
                 if #available(iOS 26.0, *) { note("מתוזמנת מראש לשיעורים הקרובים. פתח את האפליקציה פעם בכמה ימים כדי שגם הבאים יתוזמנו.") }
                 else { note("בגרסת iOS הזו היא מתחילה רק כשפותחים את האפליקציה סמוך לשיעור. מ-iOS 26 היא עולה לבד. ההתראות הרגילות עובדות בכל מקרה.") }
@@ -171,6 +174,7 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var colors: some View {
+            Toggle(isOn: Binding(get: { !walletOff }, set: { walletOff = !$0; Task { await store.settle() } })) { He("להציג בווידג׳טים כמה שיעורים ממתינים לתשלום").font(.he(17)) }.tint(Ink.green)
             swatches("ch", "שיעור בבית"); swatches("cz", "שיעור בזום"); swatches("cc", "שיעור שבוטל")
     }
     private func swatches(_ k: String, _ t: String) -> some View {

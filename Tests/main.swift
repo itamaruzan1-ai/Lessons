@@ -115,7 +115,7 @@ check(stage("16:55") == .running && live.lessons[0].finish == on("17:50"), "an e
 check(live.focus(on("17:55"))!.id == "l1" && live.focus(on("18:40"))!.id == "l2" && live.after(live.lessons[0])!.id == "l2", "one lesson at a time")
 check(live.lessons[0].longer == [90, 120], "an hour may become an hour and a half or two")
 live.lessons[0].ts = "17:00"
-check(live.blocks(live.lessons[0], 90) == nil && live.blocks(live.lessons[0], 120)?.id == "l2" && live.warning(live.lessons[0]) == "לשעתיים יחפוף לנועה ב־18:30", "says what a longer lesson would run into")
+check(live.blocks(live.lessons[0], 90) == nil && live.blocks(live.lessons[0], 120)?.id == "l2" && live.clashText(live.lessons[0], 90) == nil && live.clashText(live.lessons[0], 120) == "לשעתיים יחפוף לנועה ב־18:30", "says what a longer lesson would run into")
 live.lessons[0].ts = "16:50"
 live.lessons[0].ex = "90"; check(live.lessons[0].finish == on("18:20") && live.lessons[0].longer == [120] && live.lessons[0].billed == 60, "longer, and charged as planned until approved")
 live.lessons[0].te = "18:12"; check(live.lessons[0].taught == 82 && live.lessons[0].proposed == 90, "82 minutes suggest an hour and a half")

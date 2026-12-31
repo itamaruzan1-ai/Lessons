@@ -15,8 +15,13 @@ struct LessonAttributes: ActivityAttributes {
         var next: String?
         /// The next one begins right away
         var close = false
-        /// What a longer lesson would run into
-        var warn: String?
+        /// The longer lengths that would run into the next lesson, and who that is
+        var blocked: [Int] = []
+        var who: String?
+        /// He chose one of those, and is asked once more
+        var sure: Int?
+        /// The background, as chosen in the settings
+        var sky = "time"
         /// Already in the last quarter of an hour, when it may begin early
         var early = false
     }
@@ -55,26 +60,32 @@ struct LiveTimeIntent: LiveActivityIntent {
 
 enum LivePhase: String { case soon, ask, waiting, running, overtime, over }
 
-/// The colours of the sky at the hour of the lesson, deep enough for white words
+/// Behind the countdown: the sky at the hour of the lesson, always dark, or by the kind of lesson. Dark enough for white words.
 struct LiveSky: View {
-    let at: Date
+    let at: Date, kind: String, color: UInt32
     var body: some View {
-        let h = Double(Day.minutes(Day.time(at))) / 60
-        let c: [UInt32] = h < 5 || h >= 19.5 ? [0x2A1C7A, 0x0C0A3C] : h < 8 ? [0x7A4A8C, 0x1A2C78] : h < 17 ? [0x0E5FA8, 0x14207A] : [0x8A2F6E, 0x24146A]
-        LinearGradient(colors: c.map { Color(rgb: $0) }, startPoint: .topLeading, endPoint: .bottomTrailing)
+        if kind == "dark" { LinearGradient(colors: [Color(rgb: 0x15183A), Color(rgb: 0x070816)], startPoint: .topLeading, endPoint: .bottomTrailing) }
+        else if kind == "kind" { Tint.deep(color).overlay(LinearGradient(colors: [.white.opacity(0.06), .black.opacity(0.42)], startPoint: .topLeading, endPoint: .bottomTrailing)) }
+        else {
+            let h = Double(Day.minutes(Day.time(at))) / 60
+            let c: [UInt32] = h < 5 || h >= 19.5 ? [0x1F1560, 0x08072C] : h < 8 ? [0x5A3569, 0x121F58] : h < 17 ? [0x0A467E, 0x0E175A] : [0x662152, 0x190D4E]
+            LinearGradient(colors: c.map { Color(rgb: $0) }, startPoint: .topLeading, endPoint: .bottomTrailing)
+        }
     }
 }
 
 /// The countdown card, as shown on the lock screen
 struct LiveCard<Buttons: View>: View {
     let name: String, start: Date, end: Date, zoom: Bool, phase: LivePhase
-    var next: String?, close = false, warn: String?
+    var next: String?, close = false, sky = "time", color: UInt32 = 0x8E24AA
+    /// "לשעתיים יחפוף למאיה ב־18:30. להאריך בכל זאת?"
+    var sure: String?
     @ViewBuilder var buttons: Buttons
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 7) {
             HStack(spacing: 11) {
-                LiveMark(start: start, end: end, zoom: zoom, phase: phase, size: 62)
+                LiveMark(start: start, end: end, zoom: zoom, phase: phase, size: 54)
                 VStack(alignment: .leading, spacing: 1) {
                     He(name).font(.he(21, .black)).lineLimit(1).minimumScaleFactor(0.7)
                     He(Day.range(start, end)).font(.he(19, .bold)).monospacedDigit().foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
@@ -92,11 +103,12 @@ struct LiveCard<Buttons: View>: View {
                     }
                 }.frame(maxWidth: 126, alignment: .trailing)
             }
-            if let next, phase != .soon { LiveNext(text: next, close: close) }
-            if phase == .overtime, let warn { He("⚠️ " + warn).font(.he(14, .medium)).foregroundStyle(Ink.gold).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, alignment: .leading) }
+            // The system gives the card 160 points at most, so it is one line here and never two
+            if let sure { He(sure).font(.he(15, .bold)).foregroundStyle(Ink.gold).lineLimit(1).minimumScaleFactor(0.65).frame(maxWidth: .infinity, alignment: .leading) }
+            else if let next, phase == .running { LiveNext(text: next, close: close) }
             buttons
         }
-        .foregroundStyle(.white).padding(.horizontal, 16).padding(.vertical, 12).background { LiveSky(at: start) }
+        .foregroundStyle(.white).padding(.horizontal, 16).padding(.vertical, 10).background { LiveSky(at: start, kind: sky, color: color) }
     }
 }
 
@@ -140,7 +152,10 @@ struct LiveStopwatch: View {
             }
         } label: {
             Group {
-                if phase == .ask { He("?").font(.he(size * 0.27, .black)) }
+                if phase == .ask { He("?").font(.he(size * (size < 40 ? 0.34 : 0.2), .black)) }
+                else if time && phase == .overtime {
+                    VStack(spacing: -3) { He("חריגה").font(.he(size * 0.085, .bold)); LiveTimer(start: start, end: end, phase: phase).multilineTextAlignment(.center).font(.he(size * digits, .black)).lineLimit(1).minimumScaleFactor(0.5) }
+                }
                 else if time && phase != .over { LiveTimer(start: start, end: end, phase: phase).multilineTextAlignment(.center).font(.he(size * digits, .black)).lineLimit(1).minimumScaleFactor(0.5) }
                 else if phase == .overtime { Image(systemName: "plus").font(.system(size: size * 0.2, weight: .black)) }
                 else if phase == .waiting { Image(systemName: "hourglass").font(.system(size: size * 0.2, weight: .black)) }
@@ -166,7 +181,7 @@ struct LiveTimer: View {
         }
     }
     static func label(_ p: LivePhase) -> String {
-        switch p { case .soon: "מתחיל בעוד"; case .ask: "התחלתם?"; case .waiting: "באיחור של"; case .running: "נותרו לסיום"; case .overtime: "עברו מסיום השיעור"; case .over: "השיעור" }
+        switch p { case .soon: "מתחיל בעוד"; case .ask: "התחלתם?"; case .waiting: "ממתינים כבר"; case .running: "נותרו לסיום"; case .overtime: "מעבר לזמן המתוכנן"; case .over: "השיעור" }
     }
     static func tone(_ p: LivePhase) -> Color { p == .overtime || p == .waiting ? Ink.gold : p == .ask ? .white : Ink.teal }
 }
