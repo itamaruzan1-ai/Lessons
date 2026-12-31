@@ -91,6 +91,7 @@ struct SettingsView: View {
     private func note(_ t: String) -> some View { He(t).font(.he(14)).foregroundStyle(Ink.mute).fixedSize(horizontal: false, vertical: true) }
 
     @ViewBuilder private var looks: some View {
+            if UIDevice.current.userInterfaceIdiom == .pad { Button { UserDefaults.standard.set(true, forKey: Companion.key); dismiss(); Task { await store.settle() } } label: { He("חזרה למסך השקט, בלי שעונים").font(.he(17, .bold)).foregroundStyle(Ink.accent).frame(minHeight: 44) }.buttonStyle(PressStyle()) }
             Choice(value: $theme, options: [("dark", "כהה"), ("light", "בהיר"), ("auto", "אוטומטי")])
             VStack(spacing: 6) { Label2("גודל טקסט"); Choice(value: $fs, options: [(0.9, "קטן"), (1.0, "רגיל"), (1.15, "גדול"), (1.3, "ענק")]) }
             Field(title: "השם בברכה", text: $owner)

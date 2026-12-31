@@ -6,6 +6,7 @@ import BackgroundTasks
 struct LessonsApp: App {
     @UIApplicationDelegateAdaptor(Delegate.self) private var delegate
     @Environment(\.scenePhase) private var phase
+    @AppStorage(Companion.key) private var companion = true
     static let refresh = "com.gabriel.lessons.refresh"
 
     var body: some Scene {
@@ -14,7 +15,7 @@ struct LessonsApp: App {
                 #if targetEnvironment(macCatalyst)
                 ShotsView()
                 #else
-                RootView()
+                if companion && Companion.on { CompanionView() } else { RootView() }
                 #endif
             }
             .environmentObject(Store.shared).environmentObject(PeerSync.shared)

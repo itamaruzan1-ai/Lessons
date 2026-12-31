@@ -106,8 +106,8 @@ actor Reminders {
         turn += 1
         let mine = turn
         let now = Date()
-        let alone = await LiveLessons.alone
-        let plan = plans(doc, now, askEnd: UserDefaults.standard.object(forKey: "askPaid") as? Bool ?? true, alone: alone)
+        let alone = await LiveLessons.alone, quiet = await MainActor.run { Companion.on }
+        let plan = quiet ? [] : plans(doc, now, askEnd: UserDefaults.standard.object(forKey: "askPaid") as? Bool ?? true, alone: alone)
         let ids = Set(plan.map(\.id))
         let waiting = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix("ls-") && !ids.contains($0) }
         guard mine == turn else { return }

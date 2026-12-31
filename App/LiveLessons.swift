@@ -10,6 +10,7 @@ enum LiveLessons {
 
     /// Minutes before a lesson, 0 when it is off. Two hours unless he chose otherwise.
     static var lead: Int {
+        if Companion.on { return 0 }        // nothing counts on a screen that the student sees
         let d = UserDefaults.standard
         return d.object(forKey: "liveOn") as? Bool ?? true ? d.object(forKey: "liveLead") as? Int ?? 120 : 0
     }

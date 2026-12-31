@@ -15,6 +15,7 @@ struct ShotsView: View {
         store.demo(sample(day), now: now)
         let phone = CGSize(width: 393, height: 852), pad = CGSize(width: 1194, height: 834)
         for t in Tab.allCases { let ui = UI(); ui.tab = t; await shot("\(out)/phone-\(t.rawValue).png", phone, RootView(ui: ui)) }
+        await shot("\(out)/pad-quiet.png", pad, CompanionView().preferredColorScheme(.dark))
         for t in Tab.allCases { let ui = UI(); ui.tab = t; await shot("\(out)/pad-\(t.rawValue).png", pad, RootView(ui: ui)) }
         func sheet(_ n: String, _ s: Sheet, _ h: CGFloat = 1000) async {
             await shot("\(out)/sheet-\(n).png", CGSize(width: 393, height: h), SheetHost(sheet: s).environmentObject(UI()).environment(\.layoutDirection, .rightToLeft).environment(\.locale, Locale(identifier: "he_IL")).preferredColorScheme(.dark))
