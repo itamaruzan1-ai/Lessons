@@ -15,7 +15,7 @@ final class Buzz {
             switch self {
             case .tick: "כפתור או בחירה"
             case .placed: "הוספה ושמירה"
-            case .soon: "חצי שעה לפני שיעור"
+            case .soon: "עשר דקות לפני שיעור"
             case .notch: "שינוי אורך"
             case .removed: "מחיקה וביטול"
             case .paid: "תשלום התקבל"
@@ -58,7 +58,7 @@ final class Buzz {
         var about: String {
             switch self {
             case .touch: "כפתורים, בחירת תאריך ושעה, הוספה ושמירה"
-            case .lessons: "חצי שעה לפני שיעור, שינוי אורך ומחיקה"
+            case .lessons: "עשר דקות לפני שיעור, שינוי אורך ומחיקה"
             case .money: "כשנרשם תשלום"
             case .trouble: "כשמשהו חסר או נכשל"
             }

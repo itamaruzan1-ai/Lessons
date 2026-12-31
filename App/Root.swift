@@ -97,9 +97,9 @@ struct RootView: View {
         }
     }
 
-    /// The next moment today in which a lesson begins or ends
+    /// The next moment today in which a lesson begins or ends, or is ten minutes away
     private var edge: Date? {
-        store.doc.lessons.filter { $0.date == store.today && !$0.cx }.flatMap { [$0.start, $0.finish] }.filter { $0 > store.now }.min()
+        store.doc.lessons.filter { $0.date == store.today && !$0.cx }.flatMap { [$0.start.addingTimeInterval(-600), $0.start, $0.finish] }.filter { $0 > store.now }.min()
     }
     /// Turns the page over exactly on time
     private func wait(for e: Date?) async {
@@ -107,7 +107,10 @@ struct RootView: View {
         try? await Task.sleep(nanoseconds: UInt64(max(0, e.timeIntervalSinceNow) * 1_000_000_000))
         // After a sleep in the background it is no longer the moment
         guard !Task.isCancelled, abs(e.timeIntervalSinceNow) < 2 else { return }
+        let soon = store.doc.lessons.contains { $0.date == store.today && !$0.cx && abs($0.start.timeIntervalSince(e) - 600) < 1 }
         withAnimation(.snappy) { store.now = max(Date(), e) }
+        // Together with the ring that turns orange
+        if soon { Buzz.shared.play(.soon) }
     }
 
     private func page(_ wide: Bool) -> some View {
