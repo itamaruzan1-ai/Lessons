@@ -40,7 +40,7 @@ enum LiveLessons {
         /// The whole truth about one lesson, as the island needs it
         func state(_ l: Lesson) -> LessonAttributes.ContentState {
             let p: LivePhase
-            switch doc.stage(l, now) { case .before: p = .soon; case .ask: p = .ask; case .waiting: p = .waiting; case .running: p = .running; case .overtime: p = .overtime; case .ended: p = .over }
+            switch doc.stage(l, now) { case .before: p = .soon; case .ask: p = .ask; case .waiting: p = .waiting; case .running: p = .running; case .grace: p = Reminders.goes(l.id) ? .overtime : .grace; case .overtime: p = .overtime; case .ended: p = .over }
             func who(_ x: Lesson) -> String { "\(doc.student(x.sid)?.name ?? "תלמיד") ב־\(Day.time(x.start))" }
             let n = doc.after(l)
             var c = LessonAttributes.ContentState(stage: p.rawValue, start: l.start, end: l.finish, length: l.target)
@@ -57,7 +57,7 @@ enum LiveLessons {
         }
         /// When the system itself moves to the next stage
         func stale(_ l: Lesson) -> Date? {
-            switch doc.stage(l, now) { case .before: l.start; case .ask, .running: l.finish.addingTimeInterval(Doc.grace); default: nil }
+            switch doc.stage(l, now) { case .before: l.start; case .ask, .running: l.finish; default: nil }
         }
         // Gone as soon as the lesson ended, was canceled or moved away
         let wanted = lead > 0 ? doc.lessons.filter { !$0.cx && $0.finish.addingTimeInterval(3600) > now && doc.stage($0, now) != .ended && $0.start < now.addingTimeInterval(8 * 86400) }

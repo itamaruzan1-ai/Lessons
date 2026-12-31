@@ -33,6 +33,7 @@ struct ShotsView: View {
             if let i = d.lessons.firstIndex(where: { $0.id == "a1" }) { d.lessons[i].ml = "https://meet.google.com/abc-defg-hij" }
             store.demo(d, now: Day.date(day, "17:10")); await shot("\(out)/online-link.png", CGSize(width: 393, height: 560), RootView(ui: UI())); await sheet("online", .lesson("a1"), 1100) }
         for (t, n) in [("14:40", "ring80"), ("15:20", "ring40"), ("15:52", "ring8")] { store.demo(sample(day), now: Day.date(day, t)); await shot("\(out)/\(n).png", CGSize(width: 393, height: 420), RootView(ui: UI())) }
+        UserDefaults.standard.set(day, forKey: "flowFrom"); store.demo(sample(day), now: Day.date(day, "17:40")); await shot("\(out)/pending.png", phone, RootView(ui: UI())); store.demo(sample(day), now: Day.date(day, "17:04")); await shot("\(out)/grace.png", phone, RootView(ui: UI()))
         do { var d = sample(day); if let i = d.lessons.firstIndex(where: { $0.id == "a0" }) { d.lessons[i].ln = ""; d.lessons[i].te = "17:20" }; store.demo(d, now: Day.date(day, "17:22")); await shot("\(out)/after.png", CGSize(width: 393, height: 1250), RootView(ui: UI())) }
         await shot("\(out)/week.png", CGSize(width: 393, height: 900), VStack { WeekCard(open: 0); WeekCard(open: 2, shown: true) }.environmentObject(UI()).padding(16).frame(maxHeight: .infinity, alignment: .top).background(Ink.bg).foregroundStyle(Ink.text).environment(\.layoutDirection, .rightToLeft).environment(\.locale, Locale(identifier: "he_IL")))
         do { var d = sample(day); d.exams.append(Exam(id: "x2", sid: "s1", date: day, time: "18:00", subject: "מתמטיקה")); d.exams.append(Exam(id: "x3", sid: "s0", date: Day.add(day, -1), subject: "פיזיקה")); store.demo(d, now: Day.date(day, "14:40")); await shot("\(out)/luck.png", CGSize(width: 393, height: 760), RootView(ui: UI())); await sheet("exam", .exam("s0")); store.say("נמחק", Store.Act(title: "ביטול") {}); await shot("\(out)/undo.png", CGSize(width: 393, height: 500), RootView(ui: UI())) }
@@ -47,7 +48,7 @@ struct ShotsView: View {
         }
         let faces = VStack(spacing: 16) {
             card(.soon, 1500, false) { EmptyView() }; card(.ask, -5, false) { He("התחל עכשיו · עוד לא · התחיל בזמן") }
-            card(.running, -1300, true) { He("סיים שיעור") }; card(.overtime, -4200, true) { He("לשעה וחצי · לשעתיים · סיימנו בזמן") }
+            card(.running, -1300, true) { He("סיים שיעור") }; card(.grace, -3700, false) { He("סיים עכשיו · ממשיכים?") }; card(.overtime, -4200, true) { He("לשעה וחצי · לשעתיים · סיימנו בזמן") }
             HStack { ForEach([25.0, 27, 58], id: \.self) { LiveStopwatch(start: t0.addingTimeInterval(-1300), end: t0.addingTimeInterval(2300), phase: .running, size: $0, time: false) } }.padding(8).background(.black, in: Capsule())
         }.padding(16).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(rgb: 0x3A4A66)).environment(\.layoutDirection, .rightToLeft).environment(\.locale, Locale(identifier: "he_IL")).preferredColorScheme(.dark)
         func at(_ h: String) -> Date { Day.date(Day.today(), h) }

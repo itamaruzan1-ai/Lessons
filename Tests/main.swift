@@ -108,7 +108,7 @@ var live = Doc(); live.students = [Student(id: "p", name: "נועה")]
 live.lessons = [Lesson(id: "l1", sid: "p", date: "2026-12-29", time: "17:00", end: "18:00"), Lesson(id: "l2", sid: "p", date: "2026-12-29", time: "18:30", end: "19:30")]
 func on(_ h: String) -> Date { Day.date("2026-12-29", h) }
 func stage(_ h: String) -> Stage { live.stage(live.lessons[0], on(h)) }
-check(stage("16:59") == .before && stage("17:00") == .ask && stage("18:09") == .running && stage("18:10") == .overtime && stage("18:30") == .ended, "asks at the hour, counts past the end, and gives way to the next one")
+check(stage("16:59") == .before && stage("17:00") == .ask && stage("18:09") == .grace && stage("18:10") == .overtime && stage("18:30") == .ended, "asks at the hour, counts past the end, and gives way to the next one")
 live.lessons[0].wt = true; check(stage("17:10") == .waiting && stage("18:05") == .ended, "not begun yet")
 live.lessons[0].wt = false; live.lessons[0].ts = "16:50"
 check(stage("16:55") == .running && live.lessons[0].finish == on("17:50"), "an early start is counted from the start itself")
@@ -122,6 +122,14 @@ live.lessons[0].te = "18:12"; check(live.lessons[0].taught == 82 && live.lessons
 live.lessons[0].bm = "90"; check(live.lessons[0].billed == 90 && stage("18:13") == .ended, "and that is final once approved")
 check(try Doc.read(live.json()) == live.sorted(), "it is all written and read")
 var three = live.lessons[0]; three.ex = ""; three.bm = ""; three.te = "18:05"; check(three.proposed == 60, "exactly between two, the plan wins")
+
+var gone = Doc(); gone.students = live.students
+gone.lessons = [Lesson(id: "g1", sid: "p", date: "2026-12-29", time: "17:00", end: "18:00"), Lesson(id: "g2", sid: "p", date: "2026-12-29", time: "18:00", end: "19:00")]
+check(gone.pending(on("18:20"), from: "2026-12-29", Book()).map(\.id) == ["g1"] && gone.focus(on("18:20"))!.id == "g2", "the next one begins, and the one before waits for approval")
+check(gone.pending(on("18:20"), from: "2026-12-30", Book()).isEmpty, "older lessons are left alone")
+gone.lessons.removeLast(); gone.lessons[0].ex = "90"
+check(gone.lessons[0].finish.timeIntervalSince(on("18:12")) == 18 * 60, "an hour and a half, chosen after twelve minutes, leaves eighteen")
+gone.lessons[0].bm = "60"; check(gone.pending(on("19:30"), from: "2026-12-29", Book()).isEmpty, "approved once, asked no more")
 
 // A meeting link
 check(Lesson.isMeet("https://meet.google.com/abc-defg-hij") && !Lesson.isMeet("https://meet.google.com.evil.io/abc-defg") && !Lesson.isMeet("http://meet.google.com/abc-defg-hij") && !Lesson.isMeet(""), "only a real Meet link")

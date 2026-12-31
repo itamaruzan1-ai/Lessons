@@ -87,7 +87,7 @@ struct LessonLive: Widget {
         } dynamicIsland: { c in
             let a = c.attributes, s = c.state, p = a.phase(s, stale: c.isStale), zoom = a.online, tone = LiveTimer.tone(p)
             return DynamicIsland {
-                DynamicIslandExpandedRegion(.leading) { LiveMark(start: s.start, end: s.end, zoom: zoom, phase: p, size: 52, meet: s.meet).padding(.leading, 4) }
+                DynamicIslandExpandedRegion(.leading) { LiveMark(start: s.start, end: s.end, zoom: zoom, phase: p, size: p == .overtime ? 42 : 52, meet: s.meet).padding(.leading, 4) }
                 DynamicIslandExpandedRegion(.trailing) {
                     VStack(spacing: -1) {
                         if p != .ask { He(LiveTimer.label(p)).font(.he(12, .medium)).foregroundStyle(.white.opacity(0.88)).lineLimit(1).minimumScaleFactor(0.7) }
@@ -136,10 +136,13 @@ struct LessonLive: Widget {
             case .waiting: act(a, "start", "התחל עכשיו", true); if s.meet { door(a, s) }
             case .running:
                 Button(intent: LiveTimeIntent(a.lesson, "end")) { face("סיים שיעור").overlay(Capsule().strokeBorder(Ink.teal, lineWidth: 1.3)) }.buttonStyle(.plain)
+            case .grace: act(a, "end", "סיים עכשיו", true); act(a, "go", "ממשיכים?")
             case .overtime:
                 if s.sure != nil { act(a, "yes", "להאריך", true); act(a, "no", "חזרה") } else {
-                    ForEach([90, 120].filter { $0 > s.length }, id: \.self) { n in longer(a, s, n) }
-                    act(a, "planned", "סיימנו בזמן", true)
+                    VStack(spacing: 6) {
+                        if s.length < 120 { HStack(spacing: 7) { ForEach([90, 120].filter { $0 > s.length }, id: \.self) { n in longer(a, s, n) } } }
+                        HStack(spacing: 7) { act(a, "end", "סיים עכשיו", true, low: true); act(a, "planned", "סיימנו בזמן", low: true) }
+                    }
                 }
             case .over: EmptyView()
             }
@@ -157,19 +160,19 @@ struct LessonLive: Widget {
             VStack(spacing: -2) {
                 He(n == 90 ? "לשעה וחצי" : "לשעתיים").font(.he(15, .bold))
                 He((hit ? "⚠️ " : "") + "עד \(Day.time(s.start.addingTimeInterval(Double(n) * 60)))").font(.he(12, .medium)).foregroundStyle(hit ? Ink.gold : .white.opacity(0.88))
-            }.foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 5).frame(maxWidth: .infinity, minHeight: 40)
+            }.foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 5).frame(maxWidth: .infinity, minHeight: 38)
                 .background(.white.opacity(0.16), in: Capsule()).overlay { if hit { Capsule().strokeBorder(Ink.gold.opacity(0.8), lineWidth: 1) } }
         }.buttonStyle(.plain).accessibilityLabel(hit ? "חופף ל\(s.who ?? "שיעור הבא")" : "")
     }
-    private func act(_ a: LessonAttributes, _ id: String, _ t: String, _ main: Bool = false) -> some View {
-        Button(intent: LiveTimeIntent(a.lesson, id)) { face(t, main) }.buttonStyle(.plain)
+    private func act(_ a: LessonAttributes, _ id: String, _ t: String, _ main: Bool = false, low: Bool = false) -> some View {
+        Button(intent: LiveTimeIntent(a.lesson, id)) { face(t, main, low: low) }.buttonStyle(.plain)
     }
-    private func face(_ t: String, _ main: Bool = false, art: String = "") -> some View {
+    private func face(_ t: String, _ main: Bool = false, art: String = "", low: Bool = false) -> some View {
         HStack(spacing: 7) {
             if art == "whatsapp" { Image(art).renderingMode(.template).resizable().scaledToFit().frame(width: 19, height: 19) }
             else if !art.isEmpty { Image(art).resizable().scaledToFit().frame(width: 20, height: 20).padding(4).background(.white, in: Circle()) }
-            He(t).font(.he(17, .bold))
-        }.foregroundStyle(main ? Color(rgb: 0x0B1220) : .white).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 40)
+            He(t).font(.he(low ? 15 : 17, .bold))
+        }.foregroundStyle(main ? Color(rgb: 0x0B1220) : .white).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: low ? 34 : 40)
             .background(main ? Color(rgb: 0x1FDCC4) : .white.opacity(0.16), in: Capsule())
     }
 }

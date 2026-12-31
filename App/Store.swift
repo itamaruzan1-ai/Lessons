@@ -251,7 +251,7 @@ final class Store: ObservableObject {
             guard l.te.isEmpty, now < l.planEnd, now > l.planStart.addingTimeInterval(-4 * 3600) else { return }
             l.ts = Day.time(now); l.wt = false
             // Whoever was here before has finished
-            others = doc.lessons.filter { let g = doc.stage($0, now); return $0.id != id && $0.date == today && (g == .running || g == .overtime || g == .ask) && $0.start < now }
+            others = doc.lessons.filter { let g = doc.stage($0, now); return $0.id != id && $0.date == today && (g == .running || g == .grace || g == .overtime || g == .ask) && $0.start < now }
                 .map { var x = $0; x.te = Day.time(max(now, x.start.addingTimeInterval(60))); return x }
         case .onTime:
             guard l.te.isEmpty, l.start <= now else { return }
@@ -273,11 +273,21 @@ final class Store: ObservableObject {
         record([], lessons: [l] + others)
         if case .extend = m { Buzz.shared.play(.notch) }
     }
+    /// The first day on which lessons wait for an approval
+    static var since: String {
+        let d = UserDefaults.standard
+        if let s = d.string(forKey: "flowFrom") { return s }
+        d.set(Day.today(), forKey: "flowFrom")
+        return Day.today()
+    }
+    var pending: [Lesson] { doc.pending(now, from: Store.since, book) }
+
     /// The charge is final only from here. It is one of the few fixed lengths, and never by the minute.
     func approve(_ x: Lesson, _ minutes: Int) {
         guard let old = doc.lesson(x.id) else { return }
         var l = x, pays = [Pay]()
         if l.te.isEmpty { l.te = Day.time(l.finish) }
+        if l.ts.isEmpty { l.ts = l.time }
         l.bm = String(minutes); l.ba = false
         // A lesson that got dearer after it was marked as paid
         if l.paid, doc.cost(l) > doc.cost(old) + 0.005 { let (y, p) = opened(l); if let p { l = y; pays = [p] } }

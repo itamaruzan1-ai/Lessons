@@ -14,21 +14,23 @@ actor Reminders {
         let p = (UserDefaults.standard.string(forKey: "sure") ?? "").split(separator: "|").map(String.init)
         return p.count == 2 && p[0] == id ? Int(p[1]) : nil
     }
+    /// He tapped "ממשיכים?" before the ten minutes passed, and wants to see the choices now
+    static func goes(_ id: String) -> Bool { UserDefaults.standard.string(forKey: "goOn") == id }
     static func wait(_ id: String, _ n: Int?) { UserDefaults.standard.set(n.map { "\(id)|\($0)" } ?? "", forKey: "sure") }
 
     static func register() {
         let join = UNNotificationAction(identifier: "join", title: "הצטרף לשיעור", options: [.foreground])
         func act(_ id: String, _ t: String) -> UNNotificationAction { UNNotificationAction(identifier: id, title: t) }
-        let done = act("planned", "סיימנו בזמן")
+        let done = act("planned", "סיימנו בזמן"), stop = act("end", "סיים עכשיו")
         let msg = UNNotificationAction(identifier: "whatsapp", title: "וואטסאפ לתלמיד", options: [.foreground])
         UNUserNotificationCenter.current().setNotificationCategories([
             UNNotificationCategory(identifier: "before", actions: [msg], intentIdentifiers: []),
             UNNotificationCategory(identifier: "beforeZoom", actions: [join, msg], intentIdentifiers: []),
             UNNotificationCategory(identifier: "exam", actions: [UNNotificationAction(identifier: "luck", title: "לאחל בהצלחה 🍀", options: [.foreground])], intentIdentifiers: []),
             UNNotificationCategory(identifier: "start", actions: [act("start", "התחל עכשיו"), act("ontime", "התחלנו בזמן"), act("notyet", "עוד לא")], intentIdentifiers: []),
-            UNNotificationCategory(identifier: "go60", actions: [act("m90", "ממשיכים לשעה וחצי"), act("m120", "ממשיכים לשעתיים"), done], intentIdentifiers: []),
-            UNNotificationCategory(identifier: "go90", actions: [act("m120", "ממשיכים לשעתיים"), done], intentIdentifiers: []),
-            UNNotificationCategory(identifier: "go120", actions: [done], intentIdentifiers: []),
+            UNNotificationCategory(identifier: "go60", actions: [act("m90", "ממשיכים לשעה וחצי"), act("m120", "ממשיכים לשעתיים"), stop, done], intentIdentifiers: []),
+            UNNotificationCategory(identifier: "go90", actions: [act("m120", "ממשיכים לשעתיים"), stop, done], intentIdentifiers: []),
+            UNNotificationCategory(identifier: "go120", actions: [stop, done], intentIdentifiers: []),
             UNNotificationCategory(identifier: "sure", actions: [act("yes", "להאריך בכל זאת"), act("no", "חזרה")], intentIdentifiers: [])
         ])
     }

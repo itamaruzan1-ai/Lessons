@@ -233,6 +233,9 @@ struct WrapSheet: View {
                 Card { VStack(spacing: 12) {
                     row("התחיל", Binding(get: { l.start }, set: { let e = l.finish, old = l.taught; l.ts = Day.time($0); l.te = Day.time(e); fit(); Buzz.shared.length(old, l.taught) }), Day.date(l.date, "00:00")...Day.date(l.date, "23:58"))
                     row("הסתיים", Binding(get: { l.finish }, set: { let old = l.taught; l.te = Day.time($0); fit(); Buzz.shared.length(old, l.taught) }), l.start.addingTimeInterval(60)...Day.date(l.date, "23:59"))
+                    if l.start != l.planStart || l.finish != l.planEnd {
+                        Button { withAnimation(.snappy) { l.ts = l.time; l.te = Day.time(l.planEnd); fit() } } label: { He("התחיל והסתיים בזמן המתוכנן").font(.he(15, .bold)).foregroundStyle(Ink.accent).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle()) }.buttonStyle(PressStyle())
+                    }
                     HStack { He("משך בפועל").font(.he(17, .medium)); Spacer(); He(Day.span(l.taught)).font(.he(20, .black)) }
                     if extra != 0 { He(extra > 0 ? "\(extra) דק׳ יותר מהמתוכנן" : "\(-extra) דק׳ פחות מהמתוכנן").font(.he(14, .medium)).foregroundStyle(extra > 0 ? Ink.orange : Ink.mute).frame(maxWidth: .infinity, alignment: .leading) }
                 } }

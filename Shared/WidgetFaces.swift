@@ -15,13 +15,13 @@ struct WidgetSky: View {
 
 /// What there is to say right now
 enum Moment {
-    case running(Glance.Item), overtime(Glance.Item), next(Glance.Item), done(Int, Glance.Item?), free(Glance.Item), empty
+    case running(Glance.Item), grace(Glance.Item), overtime(Glance.Item), next(Glance.Item), done(Int, Glance.Item?), free(Glance.Item), empty
 
     init(_ g: Glance, _ now: Date) {
         let next = g.next(now), today = Day.key(now)
         if let l = g.current(now) { self = .running(l); return }
         // It may still be going on, until he says that it ended
-        if let l = g.items.last(where: { $0.end <= now }), l.done != true, now.timeIntervalSince(l.end) < 3600 { self = now < l.end.addingTimeInterval(Doc.grace) ? .running(l) : .overtime(l); return }
+        if let l = g.items.last(where: { $0.end <= now }), l.done != true, now.timeIntervalSince(l.end) < 3600 { self = now < l.end.addingTimeInterval(Doc.grace) ? .grace(l) : .overtime(l); return }
         let count = g.items.filter { Day.key($0.start) == today }.count
         if count > 0, next.map({ Day.key($0.start) != today }) ?? true { self = .done(count, next); return }
         // A day off, and not only the end of a day
@@ -34,7 +34,7 @@ enum Moment {
     }
     /// The lesson that a tap opens
     var lesson: Glance.Item? {
-        switch self { case .running(let l), .overtime(let l), .next(let l), .free(let l): l; case .done(_, let l): l; case .empty: nil }
+        switch self { case .running(let l), .grace(let l), .overtime(let l), .next(let l), .free(let l): l; case .done(_, let l): l; case .empty: nil }
     }
 }
 
@@ -60,7 +60,7 @@ struct NextFace: View {
             switch Moment(g, now) {
             case .running(let l): lesson(l, true)
             case .next(let l): lesson(l, false)
-            case .overtime(let l): lesson(l, true)
+            case .grace(let l), .overtime(let l): lesson(l, true)
             case .done(let n, let l): done(n, l)
             case .free(let l): free(l)
             case .empty:
@@ -74,7 +74,9 @@ struct NextFace: View {
         let then = g.items.first { $0.start >= l.end && Day.key($0.start) == Day.key(l.start) }
         let close = then.map { $0.start.timeIntervalSince(l.end) <= 900 } ?? false
         let past = running && l.end.addingTimeInterval(Doc.grace) <= now, near = running || (today(l) && l.start.timeIntervalSince(now) <= 3600)
-        let head = !running ? "השיעור הבא" : past ? "מעבר לזמן המתוכנן" : l.ask == true ? "התחלתם?" : (l.plan.map { l.end > $0 } ?? false) ? "הוארך עד \(Day.time(l.end))" : "מתקיים עכשיו"
+        // Ten quiet minutes: it ended as planned, and no number runs
+        let calm = running && l.end <= now && !past
+        let head = !running ? "השיעור הבא" : calm ? "הזמן המתוכנן הסתיים" : past ? "ממשיכים?" : l.ask == true ? "התחלתם?" : (l.plan.map { l.end > $0 } ?? false) ? "הוארך עד \(Day.time(l.end))" : "מתקיים עכשיו"
         if wide {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 1) {
@@ -97,8 +99,8 @@ struct NextFace: View {
                 HStack(alignment: .bottom, spacing: 4) {
                     if near {
                         VStack(alignment: .leading, spacing: -2) {
-                            He(past ? "חריגה" : l.ask == true && running ? "נקבע ל־\(Day.time(l.start))" : running ? "נותרו לסיום" : "מתחיל בעוד").font(.he(12, .medium)).foregroundStyle(.white.opacity(0.92))
-                            Group { if running && !past && l.ask == true { He("התחלתם?").lineLimit(1).minimumScaleFactor(0.5) } else if past { LiveTimer(start: l.start, end: l.end, phase: .overtime).lineLimit(1).minimumScaleFactor(0.5) } else { WidgetTimer(l: l, now: now) } }.font(.he(27, .black)).multilineTextAlignment(.leading)
+                            He(calm ? "הזמן המתוכנן" : past ? "חריגה" : l.ask == true && running ? "נקבע ל־\(Day.time(l.start))" : running ? "נותרו לסיום" : "מתחיל בעוד").font(.he(12, .medium)).foregroundStyle(.white.opacity(0.92))
+                            Group { if calm { He("הסתיים").lineLimit(1).minimumScaleFactor(0.5) } else if running && !past && l.ask == true { He("התחלתם?").lineLimit(1).minimumScaleFactor(0.5) } else if past { LiveTimer(start: l.start, end: l.end, phase: .overtime).lineLimit(1).minimumScaleFactor(0.5) } else { WidgetTimer(l: l, now: now) } }.font(.he(27, .black)).multilineTextAlignment(.leading)
                         }
                     }
                     if !near && g.unpaid > 0 { waiting }
@@ -164,7 +166,7 @@ struct NextFace: View {
     @ViewBuilder private func clock(_ l: Glance.Item, _ running: Bool) -> some View {
         let left = l.start.timeIntervalSince(now)
         if running {
-            LiveStopwatch(start: l.start, end: l.end, phase: l.end.addingTimeInterval(Doc.grace) <= now ? .overtime : l.ask == true ? .ask : .running, size: 140, time: true, digits: 0.187).padding(.vertical, -7)
+            LiveStopwatch(start: l.start, end: l.end, phase: l.end.addingTimeInterval(Doc.grace) <= now ? .overtime : l.end <= now ? .grace : l.ask == true ? .ask : .running, size: 140, time: true, digits: 0.187).padding(.vertical, -7)
         } else if left <= 3600 {
             ZStack {
                 Circle().fill(Color(rgb: 0x07063A).opacity(0.62))

@@ -187,7 +187,7 @@ struct Lesson: Codable, Equatable, Identifiable, Hashable {
 }
 
 /// Where a lesson stands at one moment. If nothing is ever answered, it began and ended as planned.
-enum Stage { case before, ask, waiting, running, overtime, ended }
+enum Stage { case before, ask, waiting, running, grace, overtime, ended }
 
 /// Money that was received (new in the app). How it is divided between the lessons is computed, never stored,
 /// so two devices always agree about it.
@@ -486,7 +486,16 @@ struct Doc: Codable, Equatable {
         guard l.te.isEmpty, !(l.wt && l.ts.isEmpty), l.bm.isEmpty, now < l.finish.addingTimeInterval(3600),
               !lessons.contains(where: { $0.id != l.id && !$0.cx && $0.date == l.date && $0.start > l.start && $0.start <= now }) else { return .ended }
         // Going over by a few minutes is ordinary. Nothing says so until ten have passed.
-        return now < l.finish.addingTimeInterval(Doc.grace) ? .running : .overtime
+        return now < l.finish.addingTimeInterval(Doc.grace) ? .grace : .overtime
+    }
+    /// It is over, but what really happened was never approved. The next lesson does not wipe it away.
+    /// `from` is the day this way of working began, so that older lessons are left alone.
+    func pending(_ now: Date, from: String, _ b: Book) -> [Lesson] {
+        let since = max(from, Day.add(Day.key(now), -14))
+        return lessons.filter { l in
+            !l.cx && l.date >= since && l.bm.isEmpty && l.start <= now && stage(l, now) == .ended && student(l.sid) != nil
+                && (!covered(l, b) || !l.te.isEmpty && l.proposed != l.length)
+        }.sorted { ($0.start, $0.id) > ($1.start, $1.id) }
     }
     /// The one lesson that matters now: what is going on, and otherwise the nearest ahead
     func focus(_ now: Date) -> Lesson? {

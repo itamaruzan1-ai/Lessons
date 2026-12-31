@@ -66,25 +66,14 @@ struct HomeView: View {
         }
     }
 
-    /// The lesson that has just ended and waits for its charge or its payment, for three hours
-    private var ended: Lesson? {
-        let l = store.ordered.last { !$0.cx && $0.finish <= store.now && $0.finish > store.now.addingTimeInterval(-3 * 3600) }
-        guard let l, store.doc.stage(l, store.now) == .ended, l.id != next?.id, l.id != skip, store.status(l) == .unpaid || l.bm.isEmpty && l.proposed != l.length, store.doc.student(l.sid) != nil else { return nil }
-        return l
+    /// Lessons that are over and were never approved. They wait here, also after the next one began, until he answers or puts them aside.
+    private var ended: [Lesson] {
+        let out = Set(skip.split(separator: ",").map(String.init))
+        return store.pending.filter { !out.contains($0.id) && $0.id != next?.id }
     }
     @ViewBuilder private var wrap: some View {
-        if let l = ended {
-            VStack(spacing: 11) {
-                HStack(spacing: 12) {
-                    Avatar(id: l.sid, size: 44)
-                    VStack(alignment: .leading, spacing: 0) { He("השיעור עם \(store.name(l)) הסתיים").font(.he(17, .bold)).lineLimit(2); He("\(l.hours) · בפועל \(Day.span(l.taught))").font(.he(14)).foregroundStyle(Ink.mute) }
-                    Spacer(minLength: 0)
-                    Button { withAnimation(.snappy) { skip = l.id } } label: { Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Ink.mute).frame(width: 44, height: 44) }.buttonStyle(PressStyle()).accessibilityLabel("לא עכשיו")
-                }
-                // First the charge, and only then the payment
-                Button { ui.sheet = l.bm.isEmpty ? .wrap(l.id) : .pay(l.id) } label: { He(l.bm.isEmpty ? "אישור החיוב" : "רישום תשלום").font(.he(16, .bold)).frame(maxWidth: .infinity, minHeight: 44).modifier(TealPill(radius: 14)) }.buttonStyle(PressStyle())
-            }.padding(14).panel(Ink.accent, radius: 22).rise(1).transition(.opacity)
-        }
+        ForEach(ended.prefix(3)) { l in WrapCard(l: l) { withAnimation(.snappy) { skip = (skip.split(separator: ",").map(String.init) + [l.id]).suffix(40).joined(separator: ",") } }.transition(.opacity) }
+        if ended.count > 3 { He("ועוד \(ended.count - 3) ממתינים לאישור").font(.he(14, .medium)).foregroundStyle(Ink.mute) }
     }
 
     /// Students of the last two weeks who have nothing planned
@@ -129,7 +118,7 @@ struct HomeView: View {
 
     @ViewBuilder private var todayList: some View {
         // The next lesson is already in the big card. Finished and paid ones need nothing more.
-        let a = store.ordered.filter { $0.date == store.today && $0.id != next?.id && $0.id != ended?.id && !(store.status($0) == .paid && $0.finish <= store.now) }
+        let a = store.ordered.filter { $0.date == store.today && $0.id != next?.id && !ended.contains($0) && !(store.status($0) == .paid && $0.finish <= store.now) }
         if !a.isEmpty {
             VStack(alignment: .leading, spacing: 9) {
                 He("עוד היום").font(.he(18, .bold))
@@ -228,6 +217,43 @@ struct Hero: View {
     }
 }
 
+/// Even when the phone lay aside for the whole lesson, one tap says that it began and ended on time
+struct WrapCard: View {
+    @EnvironmentObject var store: Store
+    @EnvironmentObject var ui: UI
+    let l: Lesson
+    let aside: () -> Void
+    var body: some View {
+        // Nothing was marked, only the beginning was, or everything is known and only the charge waits
+        let blank = l.ts.isEmpty && l.te.isEmpty, open = !blank && l.te.isEmpty
+        VStack(spacing: 11) {
+            HStack(spacing: 12) {
+                Avatar(id: l.sid, size: 44)
+                VStack(alignment: .leading, spacing: 0) {
+                    He("השיעור עם \(store.name(l)) ממתין לאישור").font(.he(17, .bold)).lineLimit(2)
+                    He((l.date == store.today ? "" : Day.near(l.date, now: store.now) + " ") + l.hours + (blank ? " · התחיל והסתיים בזמן?" : open ? " · הסתיים בזמן?" : " · בפועל \(Day.span(l.taught))")).font(.he(14)).foregroundStyle(Ink.mute).lineLimit(2)
+                }
+                Spacer(minLength: 0)
+                Button(action: aside) { Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Ink.mute).frame(width: 44, height: 44) }.buttonStyle(PressStyle()).accessibilityLabel("לא עכשיו")
+            }
+            HStack(spacing: 9) {
+                if blank || open {
+                    Button { yes() } label: { He("כן, בזמן").font(.he(16, .bold)).frame(maxWidth: .infinity, minHeight: 44).modifier(TealPill(radius: 14)) }.buttonStyle(PressStyle(quiet: true))
+                    Button { ui.sheet = .wrap(l.id) } label: { He("לתקן שעות").font(.he(16, .bold)).foregroundStyle(Ink.text).frame(maxWidth: .infinity, minHeight: 44).background(Ink.card2, in: RoundedRectangle(cornerRadius: 14, style: .continuous)) }.buttonStyle(PressStyle())
+                } else {
+                    Button { ui.sheet = .wrap(l.id) } label: { He("אישור החיוב").font(.he(16, .bold)).frame(maxWidth: .infinity, minHeight: 44).modifier(TealPill(radius: 14)) }.buttonStyle(PressStyle())
+                }
+            }
+        }.padding(14).panel(Ink.accent, radius: 22).rise(1)
+    }
+    private func yes() {
+        let id = l.id
+        withAnimation(.snappy) { store.approve(l, l.ex.isEmpty ? l.length : l.proposed) }
+        Buzz.shared.play(.placed)
+        if let x = store.doc.lesson(id), store.due(x) > 0 { store.say("אושר", Store.Act(title: "רישום תשלום") { ui.sheet = .pay(id) }) } else { store.say("אושר") }
+    }
+}
+
 /// The same answers as on the lock screen: beginning, ending, and going on. In the big card at home, and in the page of the lesson.
 struct LessonActions: View {
     @EnvironmentObject var store: Store
@@ -239,16 +265,18 @@ struct LessonActions: View {
     var done: () -> Void = {}
     /// A longer lesson that would run into the next one, until he confirms it
     @State private var ask: Int?
+    /// He tapped "ממשיכים?" before the ten minutes passed
+    @State private var go = false
 
     static func head(_ s: Stage, _ l: Lesson, _ now: Date) -> String {
-        switch s { case .before: "השיעור הבא"; case .ask: "התחלתם?"; case .waiting: "עוד לא התחיל"; case .running: "מתקיים עכשיו"; case .overtime, .ended: "ממשיכים?" }
+        switch s { case .before: "השיעור הבא"; case .ask: "התחלתם?"; case .waiting: "עוד לא התחיל"; case .running: "מתקיים עכשיו"; case .grace: "הזמן המתוכנן הסתיים"; case .overtime, .ended: "ממשיכים?" }
     }
     static func shown(_ s: Stage, _ l: Lesson, _ now: Date, early: Double) -> Bool { s != .ended && (s != .before || l.date == Day.key(now) && l.start.timeIntervalSince(now) <= early) }
 
     var body: some View {
         let stage = store.doc.stage(l, store.now)
         if LessonActions.shown(stage, l, store.now, early: early) {
-            HStack(spacing: 8) { row(stage) }
+            VStack(spacing: 8) { if stage == .overtime || stage == .grace && go { choices } else { HStack(spacing: 8) { row(stage) } } }
                 .confirmationDialog(ask.flatMap { store.doc.clashText(l, $0) } ?? "", isPresented: Binding(get: { ask != nil }, set: { if !$0 { ask = nil } }), titleVisibility: .visible) {
                     Button("להאריך בכל זאת") { if let n = ask { change(.extend(n)) }; ask = nil }
                 }
@@ -262,10 +290,19 @@ struct LessonActions: View {
             act("התחלנו בזמן") { change(.onTime) }
             act("עוד לא") { change(.notYet) }
         case .running: act("סיים שיעור") { end(.ended) }
-        case .overtime:
-            ForEach(l.longer.filter { until($0) > store.now }, id: \.self) { n in longer(n) }
-            act("סיימנו בזמן") { end(.asPlanned) }
+        case .grace:
+            act("סיים עכשיו") { end(.ended) }
+            act("ממשיכים?") { go = true }
+        case .overtime: EmptyView()
         case .ended: EmptyView()
+        }
+    }
+    @ViewBuilder private var choices: some View {
+        let more = l.longer.filter { until($0) > store.now }
+        if !more.isEmpty { HStack(spacing: 8) { ForEach(more, id: \.self) { n in longer(n) } } }
+        HStack(spacing: 8) {
+            act("סיים עכשיו") { end(.ended) }
+            act("סיימנו בזמן") { end(.asPlanned) }
         }
     }
     private func until(_ n: Int) -> Date { l.start.addingTimeInterval(Double(n) * 60) }
@@ -311,11 +348,11 @@ struct HeroClock: View {
                     Circle().stroke(Color(rgb: 0xE9DCC9), lineWidth: 6)
                     Circle().trim(from: 0, to: min(1, part)).stroke(soon ? watchGold : watchTeal, style: StrokeStyle(lineWidth: 6, lineCap: .round)).rotationEffect(.degrees(-90)).animation(.linear(duration: 1), value: part)
                 } label: {
-                    VStack(spacing: -4) {
+                    if stage == .grace { Image(systemName: "checkmark").font(.system(size: 30, weight: .black)).foregroundStyle(watchPurple) } else { VStack(spacing: -4) {
                         He(over ? "חריגה" : "נותרו").font(.he(9 / Face.scale, .bold))
                         He((over ? "\u{200E}+" : "") + short(m)).font(.he(24 / Face.scale, .black)).contentTransition(.numericText())
                         if m < 60 { He("דק׳").font(.he(9 / Face.scale, .bold)) }
-                    }.foregroundStyle(watchPurple).lineLimit(1).minimumScaleFactor(0.6)
+                    }.foregroundStyle(watchPurple).lineLimit(1).minimumScaleFactor(0.6) }
                 }
             } else if near {
                 // It empties through the last hour, and turns orange for the last ten minutes
@@ -335,7 +372,7 @@ struct HeroClock: View {
                 }.frame(width: 100, height: 100).environment(\.layoutDirection, .leftToRight).animation(.easeInOut(duration: 1.2), value: soon)
                     .transition(.scale(scale: 0.6).combined(with: .opacity))
             }
-        }.animation(.spring(duration: 0.8, bounce: 0.25), value: near).animation(.easeInOut(duration: 0.5), value: running).accessibilityElement(children: .ignore).accessibilityLabel(over ? "\(m) דקות מעבר לזמן המתוכנן" : running ? "נותרו לסיום \(Day.span(m))" : "בעוד \(Day.span(m))")
+        }.animation(.spring(duration: 0.8, bounce: 0.25), value: near).animation(.easeInOut(duration: 0.5), value: running).accessibilityElement(children: .ignore).accessibilityLabel(stage == .grace ? "הזמן המתוכנן הסתיים" : over ? "\(m) דקות מעבר לזמן המתוכנן" : running ? "נותרו לסיום \(Day.span(m))" : "בעוד \(Day.span(m))")
     }
     private func short(_ m: Int) -> String {
         if m < 60 { return "\(m)" }

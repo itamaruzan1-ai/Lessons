@@ -72,6 +72,8 @@ final class Delegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterD
     /// An answer from outside the app. One that makes two lessons overlap is asked again before anything changes.
     @MainActor static func answer(_ id: String, _ act: String, notice: Bool) async {
         let store = Store.shared
+        UserDefaults.standard.set(act == "go" || act == "no" ? id : "", forKey: "goOn")
+        if act == "go" { await store.settle(); return }
         if act == "yes" {
             let n = Reminders.pending(id)
             Reminders.wait(id, nil)
