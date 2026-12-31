@@ -241,7 +241,7 @@ struct LessonActions: View {
     @State private var ask: Int?
 
     static func head(_ s: Stage, _ l: Lesson, _ now: Date) -> String {
-        switch s { case .before: "השיעור הבא"; case .ask: "התחלתם?"; case .waiting: "עוד לא התחיל"; case .running: "מתקיים עכשיו"; case .overtime, .ended: now.timeIntervalSince(l.finish) >= 600 ? "ממשיכים?" : "מעבר לזמן המתוכנן" }
+        switch s { case .before: "השיעור הבא"; case .ask: "התחלתם?"; case .waiting: "עוד לא התחיל"; case .running: "מתקיים עכשיו"; case .overtime, .ended: "ממשיכים?" }
     }
     static func shown(_ s: Stage, _ l: Lesson, _ now: Date, early: Double) -> Bool { s != .ended && (s != .before || l.date == Day.key(now) && l.start.timeIntervalSince(now) <= early) }
 
@@ -263,9 +263,7 @@ struct LessonActions: View {
             act("עוד לא") { change(.notYet) }
         case .running: act("סיים שיעור") { end(.ended) }
         case .overtime:
-            // For ten minutes only the count, and then the question
-            if store.now.timeIntervalSince(l.finish) >= 600 { ForEach(l.longer.filter { until($0) > store.now }, id: \.self) { n in longer(n) } }
-            else { act("סיים שיעור") { end(.ended) } }
+            ForEach(l.longer.filter { until($0) > store.now }, id: \.self) { n in longer(n) }
             act("סיימנו בזמן") { end(.asPlanned) }
         case .ended: EmptyView()
         }
@@ -292,7 +290,7 @@ struct HeroClock: View {
     }
 
     @ViewBuilder private func clock(_ now: Date) -> some View {
-        let running = l.start <= now, over = running && l.finish <= now
+        let running = l.start <= now, over = store.doc.stage(l, now) == .overtime
         let left = max(0, (running ? l.finish : l.start).timeIntervalSince(now)), m = over ? Int(now.timeIntervalSince(l.finish) / 60) : Int((left / 60).rounded(.up))
         let near = left <= 3600, soon = left <= 600, stage = store.doc.stage(l, now)
         Group {

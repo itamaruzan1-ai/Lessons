@@ -18,7 +18,7 @@ struct Provider: TimelineProvider {
         let now = Date(), g = Glance.load() ?? Glance()
         // Redraws exactly when something changes: a lesson starts or ends, or a new day begins
         var at: Set<Date> = [now]
-        for l in g.items { for d in [l.start, l.end, l.end.addingTimeInterval(3600), l.end.addingTimeInterval(-600), l.start.addingTimeInterval(-12 * 3600 + 1), l.start.addingTimeInterval(-3600), l.start.addingTimeInterval(-600)] where d > now { at.insert(d) } }
+        for l in g.items { for d in [l.start, l.end, l.end.addingTimeInterval(3600), l.end.addingTimeInterval(Doc.grace), l.end.addingTimeInterval(-600), l.start.addingTimeInterval(-12 * 3600 + 1), l.start.addingTimeInterval(-3600), l.start.addingTimeInterval(-600)] where d > now { at.insert(d) } }
         let midnight = Calendar.current.startOfDay(for: now)
         for i in 1...7 { at.insert(midnight.addingTimeInterval(Double(i) * 86400 + 5)) }
         // And the sky changes with the hour

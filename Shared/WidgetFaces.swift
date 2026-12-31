@@ -21,7 +21,7 @@ enum Moment {
         let next = g.next(now), today = Day.key(now)
         if let l = g.current(now) { self = .running(l); return }
         // It may still be going on, until he says that it ended
-        if let l = g.items.last(where: { $0.end <= now }), l.done != true, now.timeIntervalSince(l.end) < 3600 { self = .overtime(l); return }
+        if let l = g.items.last(where: { $0.end <= now }), l.done != true, now.timeIntervalSince(l.end) < 3600 { self = now < l.end.addingTimeInterval(Doc.grace) ? .running(l) : .overtime(l); return }
         let count = g.items.filter { Day.key($0.start) == today }.count
         if count > 0, next.map({ Day.key($0.start) != today }) ?? true { self = .done(count, next); return }
         // A day off, and not only the end of a day
@@ -73,7 +73,7 @@ struct NextFace: View {
         // Another one on the same day, right after or later
         let then = g.items.first { $0.start >= l.end && Day.key($0.start) == Day.key(l.start) }
         let close = then.map { $0.start.timeIntervalSince(l.end) <= 900 } ?? false
-        let past = running && l.end <= now, near = running || (today(l) && l.start.timeIntervalSince(now) <= 3600)
+        let past = running && l.end.addingTimeInterval(Doc.grace) <= now, near = running || (today(l) && l.start.timeIntervalSince(now) <= 3600)
         let head = !running ? "השיעור הבא" : past ? "מעבר לזמן המתוכנן" : l.ask == true ? "התחלתם?" : (l.plan.map { l.end > $0 } ?? false) ? "הוארך עד \(Day.time(l.end))" : "מתקיים עכשיו"
         if wide {
             HStack(spacing: 8) {
@@ -164,7 +164,7 @@ struct NextFace: View {
     @ViewBuilder private func clock(_ l: Glance.Item, _ running: Bool) -> some View {
         let left = l.start.timeIntervalSince(now)
         if running {
-            LiveStopwatch(start: l.start, end: l.end, phase: l.end <= now ? .overtime : l.ask == true ? .ask : .running, size: 140, time: true, digits: 0.187).padding(.vertical, -7)
+            LiveStopwatch(start: l.start, end: l.end, phase: l.end.addingTimeInterval(Doc.grace) <= now ? .overtime : l.ask == true ? .ask : .running, size: 140, time: true, digits: 0.187).padding(.vertical, -7)
         } else if left <= 3600 {
             ZStack {
                 Circle().fill(Color(rgb: 0x07063A).opacity(0.62))

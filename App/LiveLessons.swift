@@ -57,7 +57,7 @@ enum LiveLessons {
         }
         /// When the system itself moves to the next stage
         func stale(_ l: Lesson) -> Date? {
-            switch doc.stage(l, now) { case .before: l.start; case .ask, .running: l.finish; default: nil }
+            switch doc.stage(l, now) { case .before: l.start; case .ask, .running: l.finish.addingTimeInterval(Doc.grace); default: nil }
         }
         // Gone as soon as the lesson ended, was canceled or moved away
         let wanted = lead > 0 ? doc.lessons.filter { !$0.cx && $0.finish.addingTimeInterval(3600) > now && doc.stage($0, now) != .ended && $0.start < now.addingTimeInterval(8 * 86400) }

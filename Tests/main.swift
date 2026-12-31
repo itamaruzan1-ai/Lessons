@@ -108,7 +108,7 @@ var live = Doc(); live.students = [Student(id: "p", name: "נועה")]
 live.lessons = [Lesson(id: "l1", sid: "p", date: "2026-12-29", time: "17:00", end: "18:00"), Lesson(id: "l2", sid: "p", date: "2026-12-29", time: "18:30", end: "19:30")]
 func on(_ h: String) -> Date { Day.date("2026-12-29", h) }
 func stage(_ h: String) -> Stage { live.stage(live.lessons[0], on(h)) }
-check(stage("16:59") == .before && stage("17:00") == .ask && stage("18:10") == .overtime && stage("18:30") == .ended, "asks at the hour, counts past the end, and gives way to the next one")
+check(stage("16:59") == .before && stage("17:00") == .ask && stage("18:09") == .running && stage("18:10") == .overtime && stage("18:30") == .ended, "asks at the hour, counts past the end, and gives way to the next one")
 live.lessons[0].wt = true; check(stage("17:10") == .waiting && stage("18:05") == .ended, "not begun yet")
 live.lessons[0].wt = false; live.lessons[0].ts = "16:50"
 check(stage("16:55") == .running && live.lessons[0].finish == on("17:50"), "an early start is counted from the start itself")

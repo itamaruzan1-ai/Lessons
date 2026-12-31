@@ -477,6 +477,7 @@ struct Doc: Codable, Equatable {
         for l in lessons where !l.cx && l.date >= from && l.date <= today && here.contains(l.sid) { score[l.sid, default: 0] += 1 / (1 + Double(Day.gap(l.date, today)) / 7) }
         return score.sorted { ($0.value, $1.key) > ($1.value, $0.key) }.prefix(n).map(\.key)
     }
+    static let grace: Double = 600
     func stage(_ l: Lesson, _ now: Date) -> Stage {
         if l.cx { return .ended }
         if now < l.start { return .before }
@@ -484,7 +485,8 @@ struct Doc: Codable, Equatable {
         // For an hour after the time it may still be going on, unless he said otherwise or the next one has come
         guard l.te.isEmpty, !(l.wt && l.ts.isEmpty), l.bm.isEmpty, now < l.finish.addingTimeInterval(3600),
               !lessons.contains(where: { $0.id != l.id && !$0.cx && $0.date == l.date && $0.start > l.start && $0.start <= now }) else { return .ended }
-        return .overtime
+        // Going over by a few minutes is ordinary. Nothing says so until ten have passed.
+        return now < l.finish.addingTimeInterval(Doc.grace) ? .running : .overtime
     }
     /// The one lesson that matters now: what is going on, and otherwise the nearest ahead
     func focus(_ now: Date) -> Lesson? {
