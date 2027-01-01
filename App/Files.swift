@@ -20,10 +20,22 @@ final class FilePicker: NSObject, UIDocumentPickerDelegate {
     private static func show(_ p: UIDocumentPickerViewController, _ done: @escaping (URL) -> Void) {
         let me = FilePicker(done)
         live = me; p.delegate = me
+        top()?.present(p, animated: true)
+    }
+    static func top() -> UIViewController? {
         let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first { $0.activationState == .foregroundActive }
         var top = scene?.keyWindow?.rootViewController
         while let next = top?.presentedViewController, !next.isBeingDismissed { top = next }
-        top?.present(p, animated: true)
+        return top
+    }
+    /// The ordinary share window. `done` only when something was really chosen there.
+    static func share(_ items: [Any], _ done: @escaping () -> Void) {
+        let c = UIActivityViewController(activityItems: items, applicationActivities: nil)
+        c.completionWithItemsHandler = { _, ok, _, _ in if ok { Task { @MainActor in done() } } }
+        guard let t = top() else { return }
+        c.popoverPresentationController?.sourceView = t.view
+        c.popoverPresentationController?.sourceRect = CGRect(x: t.view.bounds.midX, y: t.view.bounds.maxY - 90, width: 1, height: 1)
+        t.present(c, animated: true)
     }
     func documentPicker(_ c: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
         FilePicker.live = nil

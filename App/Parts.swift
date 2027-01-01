@@ -1,10 +1,13 @@
 import SwiftUI
 
 struct PressStyle: ButtonStyle {
+    /// For a button whose action has a vibration of its own
+    var quiet = false
     @Environment(\.accessibilityReduceMotion) private var still
     func makeBody(configuration c: Configuration) -> some View {
         c.label.scaleEffect(c.isPressed && !still ? 0.96 : 1).opacity(c.isPressed ? 0.85 : 1)
             .animation(.spring(duration: 0.22), value: c.isPressed)
+            .onChange(of: c.isPressed) { if c.isPressed && !quiet { Buzz.shared.play(.tick) } }
     }
 }
 
@@ -33,11 +36,12 @@ struct Choice<T: Hashable>: View {
     @Binding var value: T
     let options: [(T, String)]
     var art: [T: String] = [:]
+    var quiet = false
     @Namespace private var space
     var body: some View {
         HStack(spacing: 0) {
             ForEach(options, id: \.0) { v, title in
-                Button { withAnimation(.snappy(duration: 0.28)) { value = v } } label: {
+                Button { if value != v && !quiet { Buzz.shared.play(.tick) }; withAnimation(.snappy(duration: 0.28)) { value = v } } label: {
                     HStack(spacing: 7) {
                         if let a = art[v] { Image(a).resizable().scaledToFit().frame(width: 26, height: 26) }
                         He(title).font(.he(16, value == v ? .bold : .regular)).lineLimit(1).minimumScaleFactor(0.75)
@@ -49,14 +53,13 @@ struct Choice<T: Hashable>: View {
             }
         }
         .padding(3).background(Ink.card2, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-        .sensoryFeedback(.selection, trigger: value)
     }
 }
 
 struct Big: View {
-    let title: String, icon: String?, tint: Color, on: Color, action: () -> Void
-    init(_ title: String, icon: String? = nil, tint: Color = Ink.accent, on: Color = Ink.onAccent, action: @escaping () -> Void) {
-        self.title = title; self.icon = icon; self.tint = tint; self.on = on; self.action = action
+    let title: String, icon: String?, tint: Color, on: Color, quiet: Bool, action: () -> Void
+    init(_ title: String, icon: String? = nil, tint: Color = Ink.accent, on: Color = Ink.onAccent, quiet: Bool = false, action: @escaping () -> Void) {
+        self.title = title; self.icon = icon; self.tint = tint; self.on = on; self.quiet = quiet; self.action = action
     }
     var body: some View {
         Button(action: action) {
@@ -65,7 +68,7 @@ struct Big: View {
                 .background(tint.gradient, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(LinearGradient(colors: [.white.opacity(0.28), .clear], startPoint: .top, endPoint: .bottom)))
                 .foregroundStyle(on)
-        }.buttonStyle(PressStyle())
+        }.buttonStyle(PressStyle(quiet: quiet))
     }
 }
 
@@ -103,18 +106,6 @@ struct Avatar: View {
     var body: some View {
         let s = store.doc.student(id)
         Clay(letter: String((s?.name ?? "?").prefix(1)), tone: Int(s?.tone ?? "") ?? 0, size: size)
-    }
-}
-struct Clay: View {
-    let letter: String, tone: Int, size: CGFloat
-    var body: some View {
-        let c = Color(rgb: Ink.tones[abs(tone) % Ink.tones.count])
-        He(letter).font(.he(size * 0.46 / Face.scale, .black)).foregroundStyle(.white).shadow(color: .black.opacity(0.25), radius: 1, y: 1)
-            .frame(width: size, height: size)
-            .background {
-                Circle().fill(c.gradient.shadow(.inner(color: .black.opacity(0.32), radius: size * 0.09, y: -size * 0.06)).shadow(.inner(color: .white.opacity(0.55), radius: size * 0.05, y: size * 0.045)))
-                    .shadow(color: c.opacity(0.35), radius: size * 0.1, y: size * 0.06)
-            }.accessibilityHidden(true)
     }
 }
 
@@ -155,7 +146,7 @@ struct LessonRow: View {
     private var detail: String {
         var p = [String]()
         if showDate { p.append(l.hours) }
-        p.append(l.isZoom ? "זום" : "בבית")
+        p.append(l.isZoom ? "אונליין" : "בבית")
         if l.fm && !l.cx { p.append("מפגש ראשון") }
         if l.cx { p.append("בוטל") } else if l.taught != 60 { p.append(Day.long(l.taught)) }
         if l.paid && !l.cx && !l.method.isEmpty { p.append(l.method) }
@@ -175,7 +166,7 @@ struct LessonRow: View {
                     VStack(alignment: .leading, spacing: 1) {
                         if named { He(store.name(l)).font(.he(18, .bold)).foregroundStyle(Ink.text).strikethrough(l.cx).lineLimit(1) }
                         HStack(spacing: 5) {
-                            PlaceArt(zoom: l.isZoom, size: 20)
+                            PlaceArt(zoom: l.isZoom, size: 20, meet: !l.link.isEmpty)
                             He(detail).font(.he(14)).lineLimit(1).minimumScaleFactor(0.8)
                         }.foregroundStyle(Ink.mute)
                     }
@@ -221,7 +212,7 @@ struct IconLink: View {
         Link(destination: url) {
             Glyph(name: icon, size: 16).foregroundStyle(.white).frame(width: 40, height: 40).background(tint.gradient, in: Circle())
                 .frame(minWidth: 44, minHeight: 44)
-        }.accessibilityLabel(label)
+        }.buttonStyle(PressStyle()).accessibilityLabel(label)
     }
 }
 
@@ -317,9 +308,9 @@ struct Celebration: View {
             }.foregroundStyle(.white).padding(30).background(Ink.night, in: RoundedRectangle(cornerRadius: 32, style: .continuous)).shadow(color: .black.opacity(0.35), radius: 30, y: 12)
         }
         .onAppear {
+            Buzz.shared.play(.paid)
             withAnimation(.spring(duration: 0.85, bounce: 0.28)) { ring = 1 }
         }
-        .sensoryFeedback(.success, trigger: ring)
     }
 }
 
@@ -361,6 +352,7 @@ struct HourSign: View {
 /// The illustrator's sky of the current hour, in layers: the empty sky, sun or moon, and clouds that sail each at its own pace
 struct Sky: View {
     let hour: Double
+    @Environment(\.asleep) private var asleep
     @Environment(\.accessibilityReduceMotion) private var still
 
     private struct Look { var sky: String, body: String, size: Double, tint: Color, glow: Color, night = false }
@@ -374,10 +366,12 @@ struct Sky: View {
     }
     /// Small and high, so that the sun stays in view and the ring stays clear.
     /// name, width, height on the card, seconds for one crossing, starting point, strength
-    private static let clouds: [(String, Double, Double, Double, Double, Double)] = [("cloud-3", 58, 62, 105, 0.72, 1), ("cloud-2", 92, 20, 140, 0.2, 1), ("cloud-1", 116, 40, 185, 0.5, 1), ("cloud-1", 200, 112, 260, 0.52, 0.2)]
+    private static let clouds: [(String, Double, Double, Double, Double, Double)] = [("cloud-3", 58, 46, 105, 0.72, 1), ("cloud-2", 92, 18, 140, 0.2, 1), ("cloud-1", 116, 27, 185, 0.5, 1), ("cloud-1", 170, 20, 260, 0.52, 0.2)]
+    /// Below this are the buttons, and nothing passes behind their words
+    private static let floor: Double = 135
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: still || Store.demo)) { tl in
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: still || Store.demo || asleep)) { tl in
             Canvas { g, s in draw(&g, s, still || Store.demo ? 0 : tl.date.timeIntervalSinceReferenceDate) }
         }.environment(\.layoutDirection, .leftToRight).accessibilityHidden(true)
     }
@@ -407,6 +401,7 @@ struct Sky: View {
             let part: Double = (t / time + begin).truncatingRemainder(dividingBy: 1)
             let x: Double = from + (to - from) * part
             var one = g
+            one.clip(to: Path(CGRect(x: 0, y: 0, width: s.width, height: Sky.floor)))
             one.opacity = strength * min(1, max(0, (1 - part) / 0.25))
             one.addFilter(.colorMultiply(k.tint))
             paint(&one, name, width: w, at: CGPoint(x: x, y: y + sin(t * 0.35 + begin * 9) * 2))

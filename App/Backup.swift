@@ -70,6 +70,20 @@ enum Backup {
         } catch { UserDefaults.standard.set(true, forKey: "backupFailed") }
     }
 
+    /// The file exactly as the older version left it, kept for good and never cleaned. True only when the copy was read back and is the same.
+    static func before(_ file: URL) -> Bool {
+        let to = inside.appendingPathComponent("before-1.43.json")
+        guard let data = try? Data(contentsOf: file) else { return false }
+        if (try? Data(contentsOf: to)) == nil { try? data.write(to: to, options: .atomic) }
+        guard let back = try? Data(contentsOf: to), (try? Doc.read(back)) != nil else { return false }
+        if let f = folder() {
+            let open = f.startAccessingSecurityScopedResource()
+            defer { if open { f.stopAccessingSecurityScopedResource() } }
+            try? back.write(to: f.appendingPathComponent("before-1.43.json"), options: .atomic)
+        }
+        return true
+    }
+
     static func save(_ doc: Doc, name: String) {
         guard !doc.students.isEmpty || !doc.lessons.isEmpty else { return }
         try? doc.json().write(to: inside.appendingPathComponent("\(name)-\(Int(Date().timeIntervalSince1970)).json"), options: .atomic)

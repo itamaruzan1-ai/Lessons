@@ -76,6 +76,13 @@ final class PeerSync: NSObject, ObservableObject {
     }
     func unpair() { stop(); code = ""; key = nil; UserDefaults.standard.removeObject(forKey: "pairCode"); state = .off }
 
+    /// Now, and with a moment for it to leave, before another app comes to the front
+    func flush() async {
+        guard let s = session, !s.connectedPeers.isEmpty else { return }
+        send()
+        try? await Task.sleep(nanoseconds: 700_000_000)
+    }
+
     /// Sends the whole state. It is small, and merging is safe to repeat.
     func send() {
         sending?.cancel()
@@ -95,10 +102,11 @@ final class PeerSync: NSObject, ObservableObject {
         // The other device says up to which change it has everything
         if raw.starts(with: Data("ack:".utf8)) {
             let mine = Store.shared.doc
-            if String(decoding: raw.dropFirst(4), as: UTF8.self) == PeerSync.digest(mine) { Backup.mark("peerMark", mine) }
+            if String(decoding: raw.dropFirst(4), as: UTF8.self) == PeerSync.digest(mine) { Backup.mark("peerMark", mine); LinkTrail.shared.arrived(mine) }
             return
         }
         guard let doc = try? Doc.read(raw) else { return }
+        LinkTrail.shared.arrived(doc)
         last = Date(); UserDefaults.standard.set(last, forKey: "pairAt")
         if Store.shared.absorb(doc) { send() }
         let have = Data(("ack:" + PeerSync.digest(Store.shared.doc)).utf8)

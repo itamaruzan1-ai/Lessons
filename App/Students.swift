@@ -17,7 +17,7 @@ struct StudentsView: View {
                 Head(title: "תלמידים", wide: wide)
                 if !all.isEmpty && q.isEmpty {
                     let from = Day.add(store.today, -30), active = Set(store.doc.lessons.filter { !$0.cx && $0.date >= from }.map(\.sid)).count
-                    Banner(title: "התלמידים שלי", value: all.count == 1 ? "תלמיד אחד" : "\(all.count) תלמידים", sub: "\(active) למדו או קבעו בחודש האחרון", art: "empty-students").rise(0)
+                    He("\(all.count == 1 ? "תלמיד אחד" : "\(all.count) תלמידים"), \(active) למדו או קבעו בחודש האחרון").font(.he(15)).foregroundStyle(Ink.mute)
                 }
                 if all.count > 6 { SearchBox(text: $name) }
                 if a.isEmpty && old.isEmpty && !q.isEmpty { Big("הוסף את \(q)", icon: "plus", tint: Ink.accent.opacity(0.16), on: Ink.accent) { ui.sheet = .newStudent(q); name = "" } }
@@ -38,16 +38,20 @@ struct StudentsView: View {
     private func row(_ s: Student) -> some View {
         let mine = store.doc.lessons.filter { $0.sid == s.id }
         let debt = mine.filter { store.status($0) == .unpaid }.reduce(0) { $0 + store.due($1) }, credit = store.credit(s.id)
-        let h = s.rate("home"), z = s.rate("zoom")
-        let price = h == 0 && z == 0 ? "ללא מחיר" : [h > 0 ? "\(Money.shekel(h)) בבית" : nil, z > 0 ? "\(Money.shekel(z)) זום" : nil].compactMap { $0 }.joined(separator: " · ")
+        let next = mine.filter { !$0.cx && $0.finish > store.now }.min { $0.startKey < $1.startKey }
+        let exam = store.doc.exams.filter { $0.sid == s.id && $0.date >= store.today && Day.gap(store.today, $0.date) <= 21 }.min { $0.date < $1.date }
+        let free = s.rate("home") == 0 && s.rate("zoom") == 0
+        let when = next.map { n in "\(Day.near(n.date, now: store.now))\(Day.gap(store.today, n.date) < 7 ? "" : " " + Day.short(n.date)) ב-\(n.time)" }
         return Card(pad: 0) {
             HStack(spacing: 6) {
                 Button { ui.sheet = .stats(s.id) } label: {
                     HStack(spacing: 12) {
                         Avatar(id: s.id, size: 50)
                         VStack(alignment: .leading, spacing: 1) {
-                            He(s.name).font(.he(18, .bold)).lineLimit(1)
-                            He(s.grade.isEmpty ? price : s.grade).font(.he(14)).foregroundStyle(Ink.mute).lineLimit(1)
+                            HStack(alignment: .firstTextBaseline, spacing: 6) { He(s.name).font(.he(18, .bold)); if !s.grade.isEmpty { He(s.grade).font(.he(13)).foregroundStyle(Ink.mute) } }.lineLimit(1)
+                            He(when ?? "אין שיעור קרוב").font(.he(14)).foregroundStyle(Ink.mute).lineLimit(1)
+                            if let exam { HStack(spacing: 4) { LuckArt(name: "exam-clover", spare: "🍀", size: 16); He("\(exam.title), \(Day.near(exam.date, now: store.now)) \(Day.short(exam.date))") }.font(.he(14, .medium)).foregroundStyle(Ink.green).lineLimit(1) }
+                            if free { He("לא הוגדר מחיר").font(.he(14, .medium)).foregroundStyle(Ink.orange) }
                         }
                         Spacer(minLength: 0)
                         if debt > 0 { He(Money.shekel(debt)).font(.he(17, .bold)).foregroundStyle(Ink.coral).accessibilityLabel("ממתין לתשלום \(Money.shekel(debt))") }
@@ -66,7 +70,7 @@ struct SearchBox: View {
         HStack(spacing: 9) {
             Image(systemName: "magnifyingglass").foregroundStyle(Ink.mute)
             Input(text: $text, hint: "חיפוש תלמיד").frame(height: 48)
-            if !text.isEmpty { Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Ink.mute).frame(width: 40, height: 44) }.accessibilityLabel("ניקוי") }
+            if !text.isEmpty { Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Ink.mute).frame(width: 40, height: 44) }.buttonStyle(PressStyle()).accessibilityLabel("ניקוי") }
         }.padding(.horizontal, 14).background(Ink.card2, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
     }
 }
@@ -93,7 +97,7 @@ struct StudentPage: View {
                 if let next {
                     Button { ui.sheet = .lesson(next.id) } label: {
                         HStack(spacing: 12) {
-                            PlaceArt(zoom: next.isZoom, size: 40)
+                            PlaceArt(zoom: next.isZoom, size: 40, meet: !next.link.isEmpty)
                             VStack(alignment: .leading, spacing: 0) { He(next.start <= store.now ? "מתקיים עכשיו" : "השיעור הבא").font(.he(14)).foregroundStyle(Ink.mute); He("\(Day.near(next.date, now: store.now)) \(Day.short(next.date)), \(next.hours)").font(.he(17, .bold)).foregroundStyle(Ink.text) }
                             Spacer(minLength: 0); Image(systemName: "chevron.forward").font(.system(size: 13, weight: .bold)).foregroundStyle(Ink.mute)
                         }.padding(14).panel(radius: 20).contentShape(Rectangle())
@@ -108,6 +112,12 @@ struct StudentPage: View {
                     Spacer()
                     Button { ui.sheet = .settle(s.id) } label: { He("רישום תשלום").font(.he(15, .bold)).padding(.horizontal, 15).frame(minHeight: 44).modifier(TealPill(radius: 22)) }.buttonStyle(PressStyle())
                 } }
+                ExamList(s: s)
+                if !store.bills(s.id).isEmpty {
+                    Button { ui.sheet = .bills(s.id) } label: {
+                        HStack(spacing: 12) { Image("WalletS").resizable().scaledToFit().frame(width: 36, height: 36); He("סיכומים ששלחתי").font(.he(17, .bold)).foregroundStyle(Ink.text); Spacer(); He("\(store.bills(s.id).count)").font(.he(16, .bold)).foregroundStyle(Ink.mute); Image(systemName: "chevron.forward").font(.system(size: 13, weight: .bold)).foregroundStyle(Ink.mute) }.padding(14).panel(radius: 20).contentShape(Rectangle())
+                    }.buttonStyle(PressStyle())
+                }
                 contacts
                 if !s.notes.isEmpty { Card { VStack(alignment: .leading, spacing: 5) { Label2("רקע, מה לומדים, קשיים"); He(s.notes).font(.he(16)).textSelection(.enabled) } } }
                 Card { HStack { He("תעריף לשעה").font(.he(15)).foregroundStyle(Ink.mute); Spacer(); He(rates).font(.he(16, .bold)) } }
@@ -120,7 +130,7 @@ struct StudentPage: View {
         }.presentationDragIndicator(.visible)
     }
     private var rates: String {
-        [s.rate("home") > 0 ? "\(Money.shekel(s.rate("home"))) בבית" : nil, s.rate("zoom") > 0 ? "\(Money.shekel(s.rate("zoom"))) זום" : nil].compactMap { $0 }.joined(separator: " · ").ifEmpty("לא הוגדר")
+        [s.rate("home") > 0 ? "\(Money.shekel(s.rate("home"))) בבית" : nil, s.rate("zoom") > 0 ? "\(Money.shekel(s.rate("zoom"))) אונליין" : nil].compactMap { $0 }.joined(separator: " · ").ifEmpty("לא הוגדר")
     }
     private func total(_ mine: [Lesson]) -> Double {
         let marked = mine.filter { $0.paid && !$0.cx }.reduce(0) { $0 + (Money.value($1.amount) ?? 0) }
@@ -161,6 +171,10 @@ struct StudentEditor: View {
     @State private var ask = false
     @State private var colors = false
     @State private var box = false
+    @State private var when = false
+    /// The parent of another student: whose
+    @State private var joined = false
+    @State private var kin = ""
     private let first: Student, isNew: Bool, saved: (Student) -> Void
     init(_ s: Student, isNew: Bool = false, saved: @escaping (Student) -> Void = { _ in }) {
         self.isNew = isNew; self.saved = saved
@@ -169,6 +183,8 @@ struct StudentEditor: View {
         if x.ph.isEmpty { x.ph = x.price }; if x.pz.isEmpty { x.pz = x.price }
         if isNew && x.tone.isEmpty { var d = Store.shared.doc; d.students.append(x); x.tone = d.colored().student(x.id)?.tone ?? "0" }
         first = x; _s = State(initialValue: x)
+        let k = Store.shared.doc.siblings(x).first?.id ?? ""
+        _joined = State(initialValue: !k.isEmpty); _kin = State(initialValue: k)
     }
     var body: some View {
         ScrollView {
@@ -191,15 +207,28 @@ struct StudentEditor: View {
                 } }
                 Card { VStack(spacing: 12) {
                     head("תעריף לשעה")
-                    HStack(spacing: 10) { Field(title: "בבית", text: $s.ph, keys: .decimalPad); Field(title: "זום", text: $s.pz, keys: .decimalPad) }
-                    if (s.ph.isEmpty && s.pz.isEmpty), let u = usual { Button { withAnimation(.snappy) { s.ph = u.0; s.pz = u.1 } } label: { He("כמו אצל רוב התלמידים: ₪\(u.0) בבית, ₪\(u.1) זום").font(.he(15, .bold)).foregroundStyle(Ink.accent).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading) }.buttonStyle(PressStyle()) }
-                    Label2("מיקום רגיל"); Choice(value: $s.dm, options: [("home", "בבית"), ("zoom", "זום")], art: ["home": "HomeS", "zoom": "ZoomS"])
-                    if s.dm == "zoom" || !s.zl.isEmpty { Field(title: "קישור זום קבוע (לא חובה)", text: $s.zl, keys: .URL, ltr: true) }
+                    HStack(spacing: 10) { Field(title: "בבית", text: $s.ph, keys: .decimalPad); Field(title: "אונליין", text: $s.pz, keys: .decimalPad) }
+                    if (s.ph.isEmpty && s.pz.isEmpty), let u = usual { Button { withAnimation(.snappy) { s.ph = u.0; s.pz = u.1 } } label: { He("כמו אצל רוב התלמידים: ₪\(u.0) בבית, ₪\(u.1) אונליין").font(.he(15, .bold)).foregroundStyle(Ink.accent).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading) }.buttonStyle(PressStyle()) }
+                    Label2("מיקום רגיל"); Choice(value: $s.dm, options: [("home", "בבית"), ("zoom", "אונליין")], art: ["home": "HomeS", "zoom": "ZoomS"])
+                    if !s.zl.isEmpty { Field(title: "קישור זום קיים", text: $s.zl, keys: .URL, ltr: true) }
                 } }
                 Card { VStack(spacing: 12) {
                     head("פרטי קשר")
                     Field(title: "טלפון התלמיד", text: $s.phone, keys: .phonePad, ltr: true)
+                    if !others.isEmpty {
+                        Toggle(isOn: Binding(get: { joined }, set: { v in withAnimation(.snappy) { joined = v; if !v { kin = "" } } })) {
+                            VStack(alignment: .leading, spacing: 0) { He("הורה קיים").font(.he(16, .bold)); He("אח או אחות של תלמיד אחר").font(.he(14)).foregroundStyle(Ink.mute) }
+                        }.tint(Ink.green)
+                        if joined {
+                            Menu { ForEach(others) { o in Button(o.name) { join(o) } } } label: {
+                                HStack { He(store.doc.student(kin).map { "אותו הורה כמו \($0.name)" } ?? "של מי ההורה?").font(.he(16, .bold)); Spacer(); Image(systemName: "chevron.up.chevron.down").font(.system(size: 13, weight: .bold)) }
+                                    .foregroundStyle(kin.isEmpty ? Ink.accent : Ink.text).padding(.horizontal, 14).frame(minHeight: 48).background(Ink.card2, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                            }
+                            He("בסיכום להורה תופיע אפשרות לצרף את שניהם לתמונה אחת.").font(.he(14)).foregroundStyle(Ink.mute).frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
                     HStack(spacing: 10) { Field(title: "שם ההורה", text: $s.parent); Field(title: "טלפון ההורה", text: $s.pph, keys: .phonePad, ltr: true) }
+                    if !s.pph.isEmpty || !s.parent.isEmpty { Choice(value: Binding(get: { s.parentIs }, set: { s.pg = $0 }), options: [("f", "אמא"), ("m", "אבא")]) }
                 } }
                 Card { VStack(spacing: 8) {
                     head("רקע, מה לומדים, קשיים")
@@ -208,16 +237,32 @@ struct StudentEditor: View {
                 if !isNew {
                     Button { box = true } label: { HStack(spacing: 8) { Image(systemName: first.ar ? "tray.and.arrow.up.fill" : "archivebox.fill"); He(first.ar ? "החזרה מהארכיון" : "העברה לארכיון") }.font(.he(16, .bold)).foregroundStyle(Ink.text).frame(maxWidth: .infinity, minHeight: 50).background(Ink.card2, in: RoundedRectangle(cornerRadius: 15, style: .continuous)) }.buttonStyle(PressStyle()).padding(.top, 8)
                 }
-                if !isNew { Button("מחיקת התלמיד", role: .destructive) { ask = true }.font(.he(16, .medium)).foregroundStyle(Ink.red).frame(minHeight: 44).padding(.top, 18) }
+                if !isNew { Button("מחיקת התלמיד", role: .destructive) { ask = true }.font(.he(16, .medium)).foregroundStyle(Ink.red).frame(minHeight: 44).buttonStyle(PressStyle()).padding(.top, 18) }
             }.padding(.horizontal, 20).padding(.bottom, 20)
         }
-        .modifier(Pinned(title: isNew ? "תלמיד חדש" : "עריכת תלמיד", sub: s.name, close: { dismiss() }) { Big(isNew ? "הוסף תלמיד" : "שמור שינויים", icon: "checkmark") { save() } })
-        .scrollDismissesKeyboard(.interactively).interactiveDismissDisabled(s != first)
+        .modifier(Pinned(title: isNew ? "תלמיד חדש" : "עריכת תלמיד", sub: s.name, close: { dismiss() }) { Big(isNew ? "הוסף תלמיד" : "שמור שינויים", icon: "checkmark", quiet: true) { save() } })
+        .scrollDismissesKeyboard(.interactively).interactiveDismissDisabled(s != first || joined && kin.isEmpty)
+        .sheet(isPresented: $when) {
+            RateSheet(old: first, new: s) { day in
+                when = false
+                withAnimation(.snappy) { store.reprice(s, from: day); tell() }; saved(s); dismiss(); store.say("המחיר עודכן"); Buzz.shared.play(.placed)
+            }.environmentObject(store)
+        }
         .confirmationDialog(first.ar ? "להחזיר את \(first.name) לרשימה?" : ahead > 0 ? "להעביר את \(first.name) לארכיון? \(ahead == 1 ? "שיעור אחד שכבר נקבע יישאר" : "\(ahead) שיעורים שכבר נקבעו יישארו") בלוח" : "להעביר את \(first.name) לארכיון? השיעורים והתשלומים נשמרים", isPresented: $box, titleVisibility: .visible) {
             Button(first.ar ? "החזר" : "העבר לארכיון") { archive() }
         }
         .confirmationDialog(count == 0 ? "למחוק את \(first.name)?" : count == 1 ? "למחוק את \(first.name) ואת השיעור שלו?" : "למחוק את \(first.name) ואת \(count) השיעורים שלו?", isPresented: $ask, titleVisibility: .visible) {
-            Button("מחק", role: .destructive) { dismiss(); store.removeStudent(first.id); store.say("נמחק") }
+            Button("מחק", role: .destructive) { let old = store.doc; dismiss(); store.removeStudent(first.id); store.say("נמחק", Store.Act(title: "ביטול") { store.undo(old) }); Buzz.shared.play(.removed) }
+        }
+    }
+    private var others: [Student] { store.active.filter { $0.id != first.id } }
+    /// The others get the same parent, only once this one is really saved
+    private func tell() { for k in store.doc.family(s, with: kin).dropFirst() { store.put(k) } }
+    private func join(_ o: Student) {
+        withAnimation(.snappy) {
+            kin = o.id
+            // Whatever is already known about that parent, from either side
+            if !o.parent.isEmpty { s.parent = o.parent }; if !o.pph.isEmpty { s.pph = o.pph }; if !o.pg.isEmpty { s.pg = o.pg }
         }
     }
     private var ahead: Int { store.doc.lessons.filter { $0.sid == first.id && !$0.cx && $0.start > store.now }.count }
@@ -247,13 +292,17 @@ struct StudentEditor: View {
     private var count: Int { store.doc.lessons.filter { $0.sid == first.id }.count }
     private func save() {
         s.name = s.name.trimmingCharacters(in: .whitespaces)
-        guard !s.name.isEmpty else { store.say("חסר שם"); return }
-        if isNew && store.doc.students.contains(where: { $0.name == s.name }) { store.say("כבר יש תלמיד בשם הזה"); return }
-        for p in [s.ph, s.pz] where !p.isEmpty && Money.value(p) == nil { store.say("המחיר לא תקין"); return }
+        guard !s.name.isEmpty else { store.fail("חסר שם"); return }
+        if isNew && store.doc.students.contains(where: { $0.name == s.name }) { store.fail("כבר יש תלמיד בשם הזה"); return }
+        for p in [s.ph, s.pz] where !p.isEmpty && Money.value(p) == nil { store.fail("המחיר לא תקין"); return }
         s.zl = s.zl.trimmingCharacters(in: .whitespacesAndNewlines)
         if !s.zl.isEmpty && !s.zl.contains("://") { s.zl = "https://" + s.zl }
         s.price = ""
-        withAnimation(.snappy) { store.put(s) }; saved(s); dismiss(); store.say(isNew ? "\(s.name) נוסף" : "נשמר")
+        if joined && kin.isEmpty { store.fail("בחר של מי ההורה"); return }
+        let all = store.doc.family(s, with: kin); s = all[0]
+        // A price that was there and is another one now: from when?
+        if !isNew, ["home", "zoom"].contains(where: { first.rate($0) > 0 && first.rate($0) != s.rate($0) }), store.doc.lessons.contains(where: { $0.sid == s.id }) { when = true; return }
+        withAnimation(.snappy) { store.put(s); tell() }; saved(s); dismiss(); store.say(isNew ? "\(s.name) נוסף" : "נשמר"); Buzz.shared.play(.placed)
     }
 }
 

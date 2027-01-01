@@ -15,6 +15,8 @@ struct PaymentSheet: View {
     @State private var agreed = false
     @State private var q = ""
     @State private var ask = false
+    /// A second tap while the sheet is closing is not a second payment
+    @State private var saved = false
     private let edit: Pay?
     /// A lesson that was marked as paid the old way, being turned into a payment
     private let old: Lesson?
@@ -66,7 +68,7 @@ struct PaymentSheet: View {
                 if chosen.count == 1 && v > 0 { l.cp = Money.plain(v) } else { l.paid = true; l.method = method }
                 changed.append(l)
             } else if chosen.count == 1 && agreed && v > 0 {
-                l.cp = Money.plain(Doc.cents(v + (b.got[l.id] ?? 0))); changed.append(l)
+                l.cp = Money.plain(Doc.cents(v + (b.got[l.id] ?? 0) + l.discount)); changed.append(l)
             }
         }
         for l in changed { if let i = d.lessons.firstIndex(where: { $0.id == l.id }) { d.lessons[i] = l } }
@@ -128,24 +130,25 @@ struct PaymentSheet: View {
                     split(p, v)
                 } }
                 Card { VStack(spacing: 13) {
-                    HStack { He("התקבל בתאריך").font(.he(16, .medium)); Spacer(); DatePicker("התקבל בתאריך", selection: $day, in: ...max(store.now, day), displayedComponents: .date).labelsHidden() }
+                    HStack { He("התקבל בתאריך").font(.he(16, .medium)); Spacer(); DatePicker("התקבל בתאריך", selection: $day.ticking(), in: ...max(store.now, day), displayedComponents: .date).labelsHidden() }
                     MethodChips(method: $method)
                     Field(title: "הערה", text: $note)
                 } }
-                if edit != nil { Button("ביטול התשלום הזה", role: .destructive) { ask = true }.font(.he(16, .medium)).foregroundStyle(Ink.red).frame(minHeight: 44).padding(.top, 10) }
+                if edit != nil { Button("ביטול התשלום הזה", role: .destructive) { ask = true }.font(.he(16, .medium)).foregroundStyle(Ink.red).frame(minHeight: 44).buttonStyle(PressStyle()).padding(.top, 10) }
             }.padding(.horizontal, 20).padding(.bottom, 20)
         }
         .scrollDismissesKeyboard(.interactively)
         .modifier(Pinned(title: edit == nil ? "רישום תשלום" : "תיקון תשלום", sub: s.name, close: { dismiss() }) {
-            Big(edit == nil ? "רשום תשלום" : "שמור שינויים", icon: "checkmark") { save(s, p) }
+            Big(edit == nil ? "רשום תשלום" : "שמור שינויים", icon: "checkmark", quiet: true) { save(s, p) }
         })
         .confirmationDialog("לבטל את התשלום? השיעורים שהוא כיסה יחזרו לרשימת הממתינים", isPresented: $ask, titleVisibility: .visible) {
             Button("בטל את התשלום", role: .destructive) {
+                let before = store.doc
                 dismiss()
                 withAnimation(.snappy) {
                     if let old, let l = store.doc.lesson(old.id) { store.record([], lessons: [store.opened(l).0]) } else if let edit { store.removePay(edit.id) }
                 }
-                store.say("התשלום בוטל")
+                store.say("התשלום בוטל", Store.Act(title: "ביטול") { store.undo(before) }); Buzz.shared.play(.removed)
             }
         }
     }
@@ -154,7 +157,7 @@ struct PaymentSheet: View {
         Card(pad: 0) { VStack(spacing: 0) {
             HStack {
                 He(p.open.count == 1 ? "עבור השיעור" : "עבור אילו שיעורים?").font(.he(17, .bold)); Spacer()
-                if p.open.count > 1 { Button(picked.count == p.open.count ? "נקה" : "בחר הכל") { picked = picked.count == p.open.count ? [] : Set(p.open.map(\.id)); agreed = false }.font(.he(15, .bold)).foregroundStyle(Ink.accent).frame(minHeight: 44) }
+                if p.open.count > 1 { Button(picked.count == p.open.count ? "נקה" : "בחר הכל") { picked = picked.count == p.open.count ? [] : Set(p.open.map(\.id)); agreed = false }.font(.he(15, .bold)).foregroundStyle(Ink.accent).frame(minHeight: 44).buttonStyle(PressStyle()) }
             }.padding(.horizontal, 16).padding(.top, 8)
             ForEach(p.open) { l in
                 let on = picked.contains(l.id), due = p.due[l.id] ?? 0, cost = base.cost(l)
@@ -192,9 +195,11 @@ struct PaymentSheet: View {
     }
 
     private func save(_ s: Student, _ p: Plan) {
-        if typed && !amount.isEmpty { guard let x = Money.value(amount), x >= 0 else { store.say("הסכום לא תקין"); return } }
+        if typed && !amount.isEmpty { guard let x = Money.value(amount), x >= 0 else { store.fail("הסכום לא תקין"); return } }
         let v = Doc.cents(value(p.sum))
-        guard v > 0 || p.blank > 0 else { store.say("כמה התקבל?"); return }
+        guard v > 0 || p.blank > 0 else { store.fail("כמה התקבל?"); return }
+        guard !saved else { return }
+        saved = true
         var (_, changed) = apply(to: base, sum: p.sum, value: v)
         // The old mark on the lesson gives way to the payment
         if let old, !changed.contains(where: { $0.id == old.id }), let l = base.lesson(old.id) { changed.append(l) }
@@ -209,7 +214,7 @@ struct PaymentSheet: View {
         dismiss()
         withAnimation(.snappy) { store.record(pays, lessons: changed) }
         if v == 0, let edit, old == nil { store.removePay(edit.id) }
-        if edit == nil { store.cheer(s.name, v) } else { store.say("נשמר") }
+        if edit == nil { store.cheer(s.name, v) } else { store.say("נשמר"); Buzz.shared.play(.placed) }
     }
 }
 
@@ -219,48 +224,58 @@ struct WrapSheet: View {
     @EnvironmentObject var ui: UI
     @Environment(\.dismiss) private var dismiss
     @State private var l: Lesson
+    /// The length to charge for. It follows the real times until he picks one himself.
+    @State private var charge: Int
+    @State private var picked: Bool
     private let first: Lesson
-    init(_ l: Lesson) { first = l; _l = State(initialValue: l) }
+    init(_ l: Lesson) { first = l; _l = State(initialValue: l); _charge = State(initialValue: Int(l.bm) ?? l.proposed); _picked = State(initialValue: !l.bm.isEmpty) }
 
     var body: some View {
         let extra = l.taught - l.length
         ScrollView {
             VStack(spacing: 14) {
                 Card { VStack(spacing: 12) {
-                    row("התחיל", Binding(get: { l.start }, set: { let e = l.finish; l.ts = Day.time($0); l.te = Day.time(e); fit() }), Day.date(l.date, "00:00")...Day.date(l.date, "23:58"))
-                    row("הסתיים", Binding(get: { l.finish }, set: { l.te = Day.time($0); fit() }), l.start.addingTimeInterval(60)...Day.date(l.date, "23:59"))
-                    HStack { He("משך השיעור").font(.he(15)).foregroundStyle(Ink.mute); Spacer(); He(Day.long(l.taught)).font(.he(17, .bold)) }
-                    if extra != 0 {
-                        He(extra > 0 ? "\(extra) דק׳ יותר מהמתוכנן" : "\(-extra) דק׳ פחות מהמתוכנן").font(.he(14, .medium)).foregroundStyle(extra > 0 ? Ink.orange : Ink.mute).frame(maxWidth: .infinity, alignment: .leading)
-                        if Money.value(l.cp) == nil && store.doc.cost(l) > 0 {
-                            Choice(value: $l.ba, options: [(false, "לפי התכנון \(price(false))"), (true, "לפי הזמן \(price(true))")])
-                        }
+                    row("התחיל", Binding(get: { l.start }, set: { let e = l.finish, old = l.taught; l.ts = Day.time($0); l.te = Day.time(e); fit(); Buzz.shared.length(old, l.taught) }), Day.date(l.date, "00:00")...Day.date(l.date, "23:58"))
+                    row("הסתיים", Binding(get: { l.finish }, set: { let old = l.taught; l.te = Day.time($0); fit(); Buzz.shared.length(old, l.taught) }), l.start.addingTimeInterval(60)...Day.date(l.date, "23:59"))
+                    if l.start != l.planStart || l.finish != l.planEnd {
+                        Button { withAnimation(.snappy) { l.ts = l.time; l.te = Day.time(l.planEnd); fit() } } label: { He("התחיל והסתיים בזמן המתוכנן").font(.he(15, .bold)).foregroundStyle(Ink.accent).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle()) }.buttonStyle(PressStyle())
                     }
+                    HStack { He("משך בפועל").font(.he(17, .medium)); Spacer(); He(Day.span(l.taught)).font(.he(20, .black)) }
+                    if extra != 0 { He(extra > 0 ? "\(extra) דק׳ יותר מהמתוכנן" : "\(-extra) דק׳ פחות מהמתוכנן").font(.he(14, .medium)).foregroundStyle(extra > 0 ? Ink.orange : Ink.mute).frame(maxWidth: .infinity, alignment: .leading) }
+                } }
+                Card { VStack(alignment: .leading, spacing: 10) {
+                    He("לכמה זמן לחייב?").font(.he(17, .bold))
+                    HStack(spacing: 8) { ForEach(l.charges, id: \.self) { n in option(n) } }
+                    if Money.value(l.cp) != nil { He("לשיעור הזה נקבע מחיר קבוע, והוא לא משתנה לפי המשך.").font(.he(14)).foregroundStyle(Ink.mute) }
                 } }
                 NoteCard(l: $l)
             }.padding(.horizontal, 20).padding(.bottom, 20)
         }
         .scrollDismissesKeyboard(.interactively)
         .modifier(Pinned(title: "סיכום השיעור", sub: "\(store.name(l)) · \(Day.near(l.date, now: store.now))", close: { dismiss() }) {
-            HStack(spacing: 10) {
-                Big("שמור", icon: "checkmark", tint: store.covered(first) ? Ink.accent : Ink.card2, on: store.covered(first) ? Ink.onAccent : Ink.text) { save(); dismiss() }
-                if !store.covered(first) { Big("רישום תשלום", icon: "shekelsign") { save(); ui.sheet = .pay(l.id) } }
-            }
+            Big("אישור החיוב\(sum(charge) > 0 ? " · \(Money.shekel(sum(charge)))" : "")", icon: "checkmark", quiet: true) { save() }
         })
     }
-    private func price(_ actual: Bool) -> String { var x = l; x.ba = actual; return Money.shekel(store.doc.cost(x)) }
-    /// Back to the plan when the real times are the planned ones
-    private func fit() { if l.taught == l.length { l.ba = false } }
+    private func option(_ n: Int) -> some View {
+        let on = charge == n
+        return Button { picked = true; Buzz.shared.play(.tick); withAnimation(.snappy) { charge = n } } label: {
+            VStack(spacing: 1) {
+                He(Day.long(n)).font(.he(16, .bold)); if sum(n) > 0 { He(Money.shekel(sum(n))).font(.he(14, .medium)).opacity(0.85) }
+                if n == l.proposed { He("מתאים").font(.he(11, .bold)).foregroundStyle(on ? Ink.onAccent : Ink.green) }
+            }.foregroundStyle(on ? Ink.onAccent : Ink.text).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 66)
+                .background(on ? Ink.accent : Ink.card2, in: RoundedRectangle(cornerRadius: 15, style: .continuous)).contentShape(Rectangle())
+        }.buttonStyle(PressStyle(quiet: true)).accessibilityAddTraits(on ? .isSelected : [])
+    }
+    private func sum(_ n: Int) -> Double { var x = l; x.bm = String(n); x.ba = false; return store.doc.cost(x) }
+    private func fit() { if !picked { withAnimation(.snappy) { charge = l.proposed } } }
     private func row(_ t: String, _ v: Binding<Date>, _ range: ClosedRange<Date>) -> some View {
         HStack { He(t).font(.he(17, .medium)); Spacer(); DatePicker(t, selection: v, in: range, displayedComponents: .hourAndMinute).labelsHidden() }
     }
+    /// After the charge, straight to the payment, if one is still missing
     private func save() {
-        guard l != first else { return }
-        var x = l, pays = [Pay]()
-        // A lesson that got dearer after it was marked as paid
-        if x.paid, store.doc.cost(x) > store.doc.cost(first) + 0.005 { let (y, p) = store.opened(x); if let p { x = y; pays = [p] } }
-        withAnimation(.snappy) { store.record(pays, lessons: [x]) }
-        store.say("נשמר")
+        withAnimation(.snappy) { store.approve(l, charge) }
+        Buzz.shared.play(.placed); store.say("החיוב אושר")
+        if let x = store.doc.lesson(l.id), !store.covered(x), store.due(x) > 0 { ui.sheet = .pay(l.id) } else { dismiss() }
     }
 }
 

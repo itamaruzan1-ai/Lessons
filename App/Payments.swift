@@ -152,9 +152,12 @@ struct DebtCard: View {
                     }.contentShape(Rectangle())
                 }.buttonStyle(PressStyle())
                 if open { VStack(spacing: 0) { ForEach(d.lessons) { l in Rectangle().fill(Ink.line).frame(height: 1); LessonRow(l: l, showDate: true, named: false) } } }
-                HStack(spacing: 9) {
-                    Button { ui.sheet = .settle(d.id) } label: { label("רישום תשלום", "checkmark").modifier(TealPill(radius: 14)) }.buttonStyle(PressStyle())
-                    if let s { remind(s) }
+                Button { ui.sheet = .settle(d.id) } label: { label("רישום תשלום", "checkmark").modifier(TealPill(radius: 14)) }.buttonStyle(PressStyle())
+                if let s {
+                    HStack(spacing: 9) {
+                        remind(s)
+                        Button { ui.sheet = .slip(d.id) } label: { label("סיכום להורה", "photo").foregroundStyle(Ink.text).background(Ink.card2, in: RoundedRectangle(cornerRadius: 14, style: .continuous)) }.buttonStyle(PressStyle())
+                    }
                 }
             }
         }
@@ -195,6 +198,6 @@ struct MethodChips: View {
                         .background(method == m ? Ink.accent : Ink.card2, in: RoundedRectangle(cornerRadius: 14, style: .continuous)).foregroundStyle(method == m ? Ink.onAccent : Ink.text)
                 }.buttonStyle(PressStyle()).accessibilityAddTraits(method == m ? .isSelected : [])
             }
-        }.sensoryFeedback(.selection, trigger: method)
+        }
     }
 }

@@ -22,6 +22,10 @@ enum Ink {
     /// Only deletion and faults
     static let red = pair(0xFF5F6B, 0xC8283A)
     static let orange = pair(0xFFC04D, 0x9A6200)
+    /// Counting down, everywhere
+    static let teal = Color(rgb: 0x26DCCD)
+    /// The last ten minutes of a countdown, and time that has passed
+    static let gold = Color(rgb: 0xFFB547)
     static let night = LinearGradient(colors: [Color(rgb: 0x2C20B8), Color(rgb: 0x120B66)], startPoint: .topLeading, endPoint: .bottomTrailing)
     static let sunset = LinearGradient(colors: [Color(rgb: 0xC2451C), Color(rgb: 0x6A1F5C)], startPoint: .topLeading, endPoint: .bottomTrailing)
     static let plus = LinearGradient(colors: [Color(rgb: 0x12CDB6), Color(rgb: 0x3B4DF0)], startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -96,7 +100,20 @@ enum Art { static func place(_ zoom: Bool) -> String { zoom ? "ZoomS" : "HomeS" 
 
 struct PlaceArt: View {
     let zoom: Bool, size: CGFloat
-    var body: some View { Image(Art.place(zoom)).resizable().scaledToFit().frame(width: size, height: size).accessibilityHidden(true) }
+    /// Only for a lesson that he made a meeting for
+    var meet = false
+    var body: some View { Image(meet ? "GoogleMeet" : Art.place(zoom)).resizable().scaledToFit().frame(width: size, height: size).accessibilityHidden(true) }
+}
+
+/// "פתח", and the logo completes the words. In the colour of the text around it, and read aloud in full.
+struct ZoomLabel: View {
+    let size: CGFloat
+    var body: some View {
+        HStack(alignment: .center, spacing: size * 0.36) {
+            He("פתח").font(.he(size, .bold))
+            Image("ZoomWord").renderingMode(.template).resizable().scaledToFit().frame(height: size * 0.8)
+        }.lineLimit(1).accessibilityElement(children: .ignore).accessibilityLabel("פתח זום")
+    }
 }
 
 /// The illustrated stopwatch. The dial is empty in the picture, its centre is at 0.4985, 0.585.
@@ -106,7 +123,7 @@ struct Stopwatch<Ring: View, Label: View>: View {
     @ViewBuilder var label: Label
     var body: some View {
         Image("StopwatchS").resizable().frame(width: size, height: size)
-            .overlay { ZStack { ring.frame(width: size * 0.53, height: size * 0.53); label.frame(width: size * 0.43) }.offset(x: -0.0015 * size, y: 0.085 * size) }
+            .overlay { ZStack { ring.frame(width: size * 0.53, height: size * 0.53); label.frame(width: size * 0.46) }.offset(x: -0.0015 * size, y: 0.085 * size) }
             .environment(\.layoutDirection, .leftToRight)
     }
 }
@@ -129,4 +146,6 @@ extension View {
     func panel(_ tint: Color? = nil, radius: CGFloat = 20) -> some View { modifier(Panel(tint: tint, radius: radius)) }
 }
 
+/// On the cream dial of the stopwatch
+let watchTeal = Color(rgb: 0x12B8A6), watchGold = Color(rgb: 0xF2A21E)
 let watchOrange = Color(rgb: 0xFF5A2B), watchPurple = Color(rgb: 0x2E10A8)
