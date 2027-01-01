@@ -207,11 +207,11 @@ pr.lessons[1].fm = true
 let before = pr.lessons.map(pr.cost); pr = pr.stamped()
 check(pr.lessons.map(pr.cost) == before && pr.lessons[1].rt == "130|110|100|90", "writing the prices into the lessons changes no sum")
 check(pr.stamped() == pr, "and it is done once")
-let noon = on("21:00")
+let nine = on("21:00")
 func apply(_ d: Doc, _ s: Student, _ from: String?) -> Doc {
     var d = d, s = s; let old = d.student(s.id)!
     s.rf = from ?? "2026-12-29"; s.rp = "\(Money.plain(old.rate("home")))|\(Money.plain(old.rate("zoom")))"
-    let a = from.map { d.repriced(s, from: $0, now: noon) } ?? []
+    let a = from.map { d.repriced(s, from: $0, now: nine) } ?? []
     d.students[d.students.firstIndex { $0.id == s.id }!] = s
     for l in a { d.lessons[d.lessons.firstIndex { $0.id == l.id }!] = l }
     return d.stamped()
@@ -225,7 +225,7 @@ var n4 = n2; n4.lessons += [Lesson(id: "k7", sid: "p", date: "2026-12-31", time:
 n4 = n4.stamped(); check(n4.cost(n4.lesson("k7")!) == 130 && n4.cost(n4.lesson("k8")!) == 150, "a lesson added before the date gets the old price")
 var later = n1; later.set["fh"] = "50"; check(later.stamped().cost(later.lesson("k2")!) == 100, "nor does a new introductory price reach back")
 var paidAhead = pr; paidAhead.lessons[4].paid = true; paidAhead.lessons[4].amount = "130"
-check(!paidAhead.repriced(dear, from: "2026-12-29", now: noon).contains { $0.id == "k5" }, "a lesson paid ahead stays as it was paid")
+check(!paidAhead.repriced(dear, from: "2026-12-29", now: nine).contains { $0.id == "k5" }, "a lesson paid ahead stays as it was paid")
 var free = pr; free.students[1].ph = ""; free.lessons[5].rt = ""; free = free.stamped(); check(free.lessons[5].rt.isEmpty && free.cost(free.lessons[5]) == 0, "no price yet is not zero for good")
 
 // Discounts
@@ -234,24 +234,24 @@ let p1 = ds.price(ds.lessons[5]), p2 = ds.price(ds.lessons[1]), p3 = ds.price(ds
 check(p1.full == 130 && p1.sum == 110 && p1.off == [.init(why: "הנחת אחים", sum: 20)] && ds.cost(ds.lessons[5]) == 110, "a discount with its own reason")
 check(p2.full == 130 && p2.sum == 100 && p2.off == [.init(why: "הנחת שיעור ראשון", sum: 30)], "the first lesson")
 check(p3.off.isEmpty && p3.full == 165 && !p3.fixed, "none when none was given")
-var both = ds.lessons[1]; both.dc = "15"; check(ds.price(both).off.map(\.sum) == [30, 15] && ds.cost(both) == 85, "two on one lesson")
-var gift = ds; gift.lessons[5].dc = "130"; check(gift.status(gift.lessons[5], now: noon) == .paid, "given for free is not a debt")
+var pair = ds.lessons[1]; pair.dc = "15"; check(ds.price(pair).off.map(\.sum) == [30, 15] && ds.cost(pair) == 85, "two on one lesson")
+var gift = ds; gift.lessons[5].dc = "130"; check(gift.status(gift.lessons[5], now: nine) == .paid, "given for free is not a debt")
 var hand = ds.lessons[2]; hand.cp = "150"; check(ds.price(hand).fixed && ds.price(hand).sum == 150 && ds.price(hand).off.isEmpty, "a price set by hand is not called a discount")
-var hour = ds; hour.lessons[2].bm = "120"; let hs = hour.slip([hour.lessons[2]], now: noon, hour.book(noon)).rows[0]
+var hour = ds; hour.lessons[2].bm = "120"; let hs = hour.slip([hour.lessons[2]], now: nine, hour.book(nine)).rows[0]
 check(hs.minutes == 120 && hs.to == "20:00" && hs.sum == 220, "the summary follows the charge that was approved")
 
 // The summary
 ds.pays = [Pay(id: "w", sid: "p", date: "2026-12-20", amount: 300)]
-let db = ds.book(noon), owes = ds.billable("p", now: noon, from: "2026-12-29", db)
+let db = ds.book(nine), owes = ds.billable("p", now: nine, from: "2026-12-29", db)
 check(owes.map(\.id) == ["k2", "k3"], "only what took place and is not covered")
-let sl = ds.slip(owes + ds.billable("q", now: noon, from: "2026-12-29", db), now: noon, db)
+let sl = ds.slip(owes + ds.billable("q", now: nine, from: "2026-12-29", db), now: nine, db)
 check(sl.total == 375 && sl.paid == 40 && sl.left == 335, "total, paid and left")
 check(sl.title == "נועה ואיתי כהן" && sl.kids.map(\.sum) == [265, 110], "two children in one")
-check(Doc.cents(sl.left) == Doc.cents(ds.lessons.reduce(0) { $0 + (ds.status($1, now: noon, db) == .unpaid ? ds.due($1, db) : 0) }), "the same as the debt in the app")
+check(Doc.cents(sl.left) == Doc.cents(ds.lessons.reduce(0) { $0 + (ds.status($1, now: nine, db) == .unpaid ? ds.due($1, db) : 0) }), "the same as the debt in the app")
 check(ds.siblings(ds.students[0]).map(\.id) == ["q"], "found by the parent's phone, however it is written")
 var wt = ds; wt.pays = []; wt.lessons.append(Lesson(id: "k9", sid: "p", date: "2026-12-29", time: "10:00", end: "11:00"))
-check(!wt.billable("p", now: noon, from: "2026-12-29", wt.book(noon)).contains { $0.id == "k9" }, "one that waits for approval is not asked for")
-wt.lessons[6].bm = "60"; check(wt.billable("p", now: noon, from: "2026-12-29", wt.book(noon)).contains { $0.id == "k9" }, "and once approved it is")
+check(!wt.billable("p", now: nine, from: "2026-12-29", wt.book(nine)).contains { $0.id == "k9" }, "one that waits for approval is not asked for")
+wt.lessons[6].bm = "60"; check(wt.billable("p", now: nine, from: "2026-12-29", wt.book(nine)).contains { $0.id == "k9" }, "and once approved it is")
 var two = sl; two.kids[0].rows[0].date = "2025-12-30"; check(two.span.contains("30.12.2025") && sl.span.contains("6.12–16.12.2026"), "the year")
 
 // Saved, restored and merged with all of it
