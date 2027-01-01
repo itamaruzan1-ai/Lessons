@@ -35,6 +35,8 @@ struct RootView: View {
     @AppStorage("fs") private var fs = 1.0
     @AppStorage("welcomed") private var welcomed = false
     @State private var found: Doc?
+    /// The pages that were already built
+    @State private var made: Set<Tab> = []
     @State private var hourNow = Calendar.current.component(.hour, from: Date())
     private let beat = Timer.publish(every: 15, on: .main, in: .common).autoconnect()
 
@@ -123,17 +125,54 @@ struct RootView: View {
         if soon { Buzz.shared.play(.soon) }
     }
 
+    /// The pages stay alive once they were opened. A page that is taken away and built again leaves a few empty frames in between,
+    /// and now one simply fades over the other, and is found again where it was scrolled to.
     private func page(_ wide: Bool) -> some View {
         ZStack {
-            switch ui.tab {
-            case .home: HomeView(wide: wide)
-            case .cal: CalendarView(wide: wide)
-            case .pay: PaymentsView(wide: wide)
-            case .stu: StudentsView(wide: wide)
+            ForEach(Tab.allCases, id: \.self) { t in
+                let on = t == ui.tab
+                if on || made.contains(t) {
+                    screen(t, wide).environment(\.asleep, !on)
+                        .opacity(on ? 1 : 0).offset(x: on ? 0 : t.rawValue > ui.tab.rawValue ? -26 : 26)
+                        .allowsHitTesting(on).accessibilityHidden(!on).zIndex(on ? 1 : 0)
+                }
             }
         }
-        .id(ui.tab).transition(.asymmetric(insertion: .opacity.combined(with: .offset(x: ui.forward ? -34 : 34)), removal: .opacity))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onChange(of: ui.tab, initial: true) { old, new in made.formUnion([old, new]) }
+        .task {
+            // The others are prepared quietly, one at a time, so that the first tap does not wait for them either
+            guard !Store.demo else { return }
+            for t in Tab.allCases where !made.contains(t) {
+                try? await Task.sleep(nanoseconds: 700_000_000)
+                guard !Task.isCancelled else { return }
+                made.insert(t)
+            }
+        }
+    }
+    @ViewBuilder private func screen(_ t: Tab, _ wide: Bool) -> some View {
+        switch t {
+        case .home: HomeView(wide: wide)
+        case .cal: CalendarView(wide: wide)
+        case .pay: PaymentsView(wide: wide)
+        case .stu: StudentsView(wide: wide)
+        }
+    }
+}
+
+private struct Asleep: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    /// A page that is not on the screen now: nothing in it has to move
+    var asleep: Bool { get { self[Asleep.self] } set { self[Asleep.self] = newValue } }
+}
+
+/// The picture of a tab jumps only when that tab is opened, and not when it is left
+struct TabIcon: View {
+    let t: Tab, size: CGFloat, on: Bool
+    @State private var hops = 0
+    var body: some View {
+        Image(systemName: t.icon).font(.system(size: size, weight: .medium)).symbolEffect(.bounce, value: hops)
+            .onChange(of: on) { _, now in if now { hops += 1 } }
     }
 }
 
@@ -159,7 +198,7 @@ struct TabBar: View {
                     ForEach(0..<5, id: \.self) { i in
                         if let t = order[i] {
                             VStack(spacing: 3) {
-                                Image(systemName: t.icon).font(.system(size: 20, weight: .medium)).symbolEffect(.bounce, value: ui.tab == t).frame(height: 24)
+                                TabIcon(t: t, size: 20, on: ui.tab == t).frame(height: 24)
                                     .overlay(alignment: .topTrailing) { if t == .pay { Badge(n: store.unpaid.count).offset(x: 14, y: -6) } }
                                 He(t.title).font(.he(12, ui.tab == t ? .bold : .regular)).lineLimit(1).minimumScaleFactor(0.7)
                             }.foregroundStyle(ui.tab == t ? Ink.accent : Ink.mute).frame(width: w, height: 62).contentShape(Rectangle())
@@ -248,7 +287,7 @@ struct Rail: View {
             ForEach(Tab.allCases, id: \.self) { t in
                 Button { withAnimation(.spring(duration: 0.34, bounce: 0.18)) { ui.tab = t } } label: {
                     HStack(spacing: 12) {
-                        Image(systemName: t.icon).font(.system(size: 19, weight: .medium)).frame(width: 28).symbolEffect(.bounce, value: ui.tab == t)
+                        TabIcon(t: t, size: 19, on: ui.tab == t).frame(width: 28)
                         He(t.title).font(.he(18, ui.tab == t ? .bold : .medium))
                         Spacer(); if t == .pay { Badge(n: store.unpaid.count) }
                     }.foregroundStyle(ui.tab == t ? Ink.accent : Ink.text).padding(.horizontal, 14).frame(height: 52).contentShape(Rectangle())

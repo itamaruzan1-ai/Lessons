@@ -352,6 +352,7 @@ struct HourSign: View {
 /// The illustrator's sky of the current hour, in layers: the empty sky, sun or moon, and clouds that sail each at its own pace
 struct Sky: View {
     let hour: Double
+    @Environment(\.asleep) private var asleep
     @Environment(\.accessibilityReduceMotion) private var still
 
     private struct Look { var sky: String, body: String, size: Double, tint: Color, glow: Color, night = false }
@@ -370,7 +371,7 @@ struct Sky: View {
     private static let floor: Double = 135
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: still || Store.demo)) { tl in
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: still || Store.demo || asleep)) { tl in
             Canvas { g, s in draw(&g, s, still || Store.demo ? 0 : tl.date.timeIntervalSinceReferenceDate) }
         }.environment(\.layoutDirection, .leftToRight).accessibilityHidden(true)
     }
