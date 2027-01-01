@@ -37,7 +37,7 @@ jobs:
           set -o pipefail
           xcodebuild -project Lessons.xcodeproj -scheme Lessons -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            MARKETING_VERSION=1.${{ github.run_number }} CURRENT_PROJECT_VERSION=${{ github.run_number }} build > build.log 2>&1 || true
+            MARKETING_VERSION=1.$((${{ github.run_number }} - 1)) CURRENT_PROJECT_VERSION=${{ github.run_number }} build > build.log 2>&1 || true
           grep -E "error:|BUILD" build.log | sort -u | head -250
           grep -q 'BUILD SUCCEEDED' build.log
       - name: Package IPA
@@ -49,7 +49,7 @@ jobs:
           mkdir Payload && cp -R "$APP" Payload/ && zip -qry Lessons.ipa Payload && ls -la Lessons.ipa
       # Pictures of the screens, for review. Drawn on the Mac itself, no simulator.
       - name: Draw screens
-        if: github.ref == 'refs/heads/draft'
+        if: github.ref == 'refs/heads/draft' && contains(github.event.head_commit.message, '[shots]')
         continue-on-error: true
         run: |
           xcodebuild -project Lessons.xcodeproj -scheme LessonsShots -configuration Debug -destination 'platform=macOS,variant=Mac Catalyst' \
