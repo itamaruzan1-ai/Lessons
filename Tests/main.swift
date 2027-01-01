@@ -248,7 +248,11 @@ let sl = ds.slip(owes + ds.billable("q", now: nine, from: "2026-12-29", db), now
 check(sl.total == 375 && sl.paid == 40 && sl.left == 335, "total, paid and left")
 check(sl.title == "נועה ואיתי כהן" && sl.kids.map(\.sum) == [265, 110], "two children in one")
 check(Doc.cents(sl.left) == Doc.cents(ds.lessons.reduce(0) { $0 + (ds.status($1, now: nine, db) == .unpaid ? ds.due($1, db) : 0) }), "the same as the debt in the app")
-check(ds.siblings(ds.students[0]).map(\.id) == ["q"], "found by the parent's phone, however it is written")
+check(ds.siblings(ds.students[0]).isEmpty, "the same phone alone does not make them brothers")
+var fa = ds; for x in fa.family(fa.students[1], with: "p") { fa.students[fa.students.firstIndex { $0.id == x.id }!] = x }
+check(fa.siblings(fa.students[0]).map(\.id) == ["q"] && fa.siblings(fa.students[1]).map(\.id) == ["p"], "joined once, known from both sides")
+var mom = fa.student("q")!; mom.pph = "0521111111"; check(fa.family(mom, with: "p").map(\.pph) == ["0521111111", "0521111111"], "a new phone of the parent reaches both")
+for x in fa.family(fa.students[1], with: "") { fa.students[1] = x }; check(fa.siblings(fa.students[0]).isEmpty, "and it can be taken back")
 var wt = ds; wt.pays = []; wt.lessons.append(Lesson(id: "k9", sid: "p", date: "2026-12-29", time: "10:00", end: "11:00"))
 check(!wt.billable("p", now: nine, from: "2026-12-29", wt.book(nine)).contains { $0.id == "k9" }, "one that waits for approval is not asked for")
 wt.lessons[6].bm = "60"; check(wt.billable("p", now: nine, from: "2026-12-29", wt.book(nine)).contains { $0.id == "k9" }, "and once approved it is")

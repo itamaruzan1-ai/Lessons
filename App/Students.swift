@@ -172,6 +172,9 @@ struct StudentEditor: View {
     @State private var colors = false
     @State private var box = false
     @State private var when = false
+    /// The parent of another student: whose
+    @State private var joined = false
+    @State private var kin = ""
     private let first: Student, isNew: Bool, saved: (Student) -> Void
     init(_ s: Student, isNew: Bool = false, saved: @escaping (Student) -> Void = { _ in }) {
         self.isNew = isNew; self.saved = saved
@@ -180,6 +183,8 @@ struct StudentEditor: View {
         if x.ph.isEmpty { x.ph = x.price }; if x.pz.isEmpty { x.pz = x.price }
         if isNew && x.tone.isEmpty { var d = Store.shared.doc; d.students.append(x); x.tone = d.colored().student(x.id)?.tone ?? "0" }
         first = x; _s = State(initialValue: x)
+        let k = Store.shared.doc.siblings(x).first?.id ?? ""
+        _joined = State(initialValue: !k.isEmpty); _kin = State(initialValue: k)
     }
     var body: some View {
         ScrollView {
@@ -210,6 +215,18 @@ struct StudentEditor: View {
                 Card { VStack(spacing: 12) {
                     head("פרטי קשר")
                     Field(title: "טלפון התלמיד", text: $s.phone, keys: .phonePad, ltr: true)
+                    if !others.isEmpty {
+                        Toggle(isOn: Binding(get: { joined }, set: { v in withAnimation(.snappy) { joined = v; if !v { kin = "" } } })) {
+                            VStack(alignment: .leading, spacing: 0) { He("הורה קיים").font(.he(16, .bold)); He("אח או אחות של תלמיד אחר").font(.he(14)).foregroundStyle(Ink.mute) }
+                        }.tint(Ink.green)
+                        if joined {
+                            Menu { ForEach(others) { o in Button(o.name) { join(o) } } } label: {
+                                HStack { He(store.doc.student(kin).map { "אותו הורה כמו \($0.name)" } ?? "של מי ההורה?").font(.he(16, .bold)); Spacer(); Image(systemName: "chevron.up.chevron.down").font(.system(size: 13, weight: .bold)) }
+                                    .foregroundStyle(kin.isEmpty ? Ink.accent : Ink.text).padding(.horizontal, 14).frame(minHeight: 48).background(Ink.card2, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                            }
+                            He("בסיכום להורה תופיע אפשרות לצרף את שניהם לתמונה אחת.").font(.he(14)).foregroundStyle(Ink.mute).frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
                     HStack(spacing: 10) { Field(title: "שם ההורה", text: $s.parent); Field(title: "טלפון ההורה", text: $s.pph, keys: .phonePad, ltr: true) }
                     if !s.pph.isEmpty || !s.parent.isEmpty { Choice(value: Binding(get: { s.parentIs }, set: { s.pg = $0 }), options: [("f", "אמא"), ("m", "אבא")]) }
                 } }
@@ -224,11 +241,11 @@ struct StudentEditor: View {
             }.padding(.horizontal, 20).padding(.bottom, 20)
         }
         .modifier(Pinned(title: isNew ? "תלמיד חדש" : "עריכת תלמיד", sub: s.name, close: { dismiss() }) { Big(isNew ? "הוסף תלמיד" : "שמור שינויים", icon: "checkmark", quiet: true) { save() } })
-        .scrollDismissesKeyboard(.interactively).interactiveDismissDisabled(s != first)
+        .scrollDismissesKeyboard(.interactively).interactiveDismissDisabled(s != first || joined && kin.isEmpty)
         .sheet(isPresented: $when) {
             RateSheet(old: first, new: s) { day in
                 when = false
-                withAnimation(.snappy) { store.reprice(s, from: day) }; saved(s); dismiss(); store.say("המחיר עודכן"); Buzz.shared.play(.placed)
+                withAnimation(.snappy) { store.reprice(s, from: day); tell() }; saved(s); dismiss(); store.say("המחיר עודכן"); Buzz.shared.play(.placed)
             }.environmentObject(store)
         }
         .confirmationDialog(first.ar ? "להחזיר את \(first.name) לרשימה?" : ahead > 0 ? "להעביר את \(first.name) לארכיון? \(ahead == 1 ? "שיעור אחד שכבר נקבע יישאר" : "\(ahead) שיעורים שכבר נקבעו יישארו") בלוח" : "להעביר את \(first.name) לארכיון? השיעורים והתשלומים נשמרים", isPresented: $box, titleVisibility: .visible) {
@@ -236,6 +253,16 @@ struct StudentEditor: View {
         }
         .confirmationDialog(count == 0 ? "למחוק את \(first.name)?" : count == 1 ? "למחוק את \(first.name) ואת השיעור שלו?" : "למחוק את \(first.name) ואת \(count) השיעורים שלו?", isPresented: $ask, titleVisibility: .visible) {
             Button("מחק", role: .destructive) { let old = store.doc; dismiss(); store.removeStudent(first.id); store.say("נמחק", Store.Act(title: "ביטול") { store.undo(old) }); Buzz.shared.play(.removed) }
+        }
+    }
+    private var others: [Student] { store.active.filter { $0.id != first.id } }
+    /// The others get the same parent, only once this one is really saved
+    private func tell() { for k in store.doc.family(s, with: kin).dropFirst() { store.put(k) } }
+    private func join(_ o: Student) {
+        withAnimation(.snappy) {
+            kin = o.id
+            // Whatever is already known about that parent, from either side
+            if !o.parent.isEmpty { s.parent = o.parent }; if !o.pph.isEmpty { s.pph = o.pph }; if !o.pg.isEmpty { s.pg = o.pg }
         }
     }
     private var ahead: Int { store.doc.lessons.filter { $0.sid == first.id && !$0.cx && $0.start > store.now }.count }
@@ -271,9 +298,11 @@ struct StudentEditor: View {
         s.zl = s.zl.trimmingCharacters(in: .whitespacesAndNewlines)
         if !s.zl.isEmpty && !s.zl.contains("://") { s.zl = "https://" + s.zl }
         s.price = ""
+        if joined && kin.isEmpty { store.fail("בחר של מי ההורה"); return }
+        let all = store.doc.family(s, with: kin); s = all[0]
         // A price that was there and is another one now: from when?
         if !isNew, ["home", "zoom"].contains(where: { first.rate($0) > 0 && first.rate($0) != s.rate($0) }), store.doc.lessons.contains(where: { $0.sid == s.id }) { when = true; return }
-        withAnimation(.snappy) { store.put(s) }; saved(s); dismiss(); store.say(isNew ? "\(s.name) נוסף" : "נשמר"); Buzz.shared.play(.placed)
+        withAnimation(.snappy) { store.put(s); tell() }; saved(s); dismiss(); store.say(isNew ? "\(s.name) נוסף" : "נשמר"); Buzz.shared.play(.placed)
     }
 }
 

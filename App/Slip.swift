@@ -60,24 +60,24 @@ struct SlipFace: View {
         }.padding(.horizontal, 14).foregroundStyle(dark).background(.white, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
     private func row(_ r: Slip.Row) -> some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 0) {
             Image(r.zoom ? "ZoomS" : "HomeS").resizable().scaledToFit().frame(width: 36, height: 36).frame(width: 50, height: 50)
-                .background(Color(rgb: r.zoom ? 0xE4E0FF : 0xFFE9D6), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .background(Color(rgb: r.zoom ? 0xE4E0FF : 0xFFE9D6), in: RoundedRectangle(cornerRadius: 16, style: .continuous)).padding(.trailing, 12)
             VStack(alignment: .leading, spacing: 1) {
                 He(Day.full(r.date)).font(f(17, .bold))
                 HStack(spacing: 7) { He(Day.range(r.from, r.to)); Circle().frame(width: 4, height: 4).opacity(0.5); He(r.zoom ? "אונליין" : "בבית") }.font(f(15))
                 He(r.fixed ? "\(Day.long(r.minutes)) · מחיר קבוע" : "\(Day.long(r.minutes)) × \(Money.shekel(r.rate)) לשעה").font(f(15.5)).foregroundStyle(soft)
                 ForEach(Array(r.off.enumerated()), id: \.offset) { _, o in
-                    HStack(spacing: 5) { Image("LessonDiscount").resizable().scaledToFit().frame(width: 22, height: 22); He("\(o.why) · \(Money.shekel(o.sum))").font(f(14, .bold)).lineLimit(2).fixedSize(horizontal: o.why.count < 22, vertical: true) }
-                        .foregroundStyle(Color(rgb: 0x075E55)).padding(.leading, 9).padding(.trailing, 10).padding(.vertical, 2)
+                    HStack(spacing: 5) { Image("LessonDiscount").resizable().scaledToFit().frame(width: 22, height: 22); He("\(o.why) · \(Money.shekel(o.sum))").font(f(14, .bold)).lineLimit(2).fixedSize(horizontal: false, vertical: true) }
+                        .foregroundStyle(Color(rgb: 0x075E55)).padding(.leading, 7).padding(.trailing, 9).padding(.vertical, 2)
                         .background(Color(rgb: 0xD5F8F0), in: RoundedRectangle(cornerRadius: 10, style: .continuous)).padding(.top, 3)
                 }
             }.lineLimit(1).layoutPriority(1)
-            Spacer(minLength: 4)
+            Spacer(minLength: 6)
             VStack(alignment: .trailing, spacing: 0) {
                 if !r.off.isEmpty { He(Money.shekel(r.full)).font(f(15)).strikethrough().foregroundStyle(Color(rgb: 0x686B8E)) }
                 He(Money.shekel(r.sum)).font(f(21, .black))
-            }.fixedSize()
+            }.fixedSize().layoutPriority(2)
         }.padding(.vertical, width > 400 ? 8 : 12)
     }
     private var sum: some View {
@@ -134,7 +134,14 @@ struct SlipFace: View {
                 out[p].kids[out[p].kids.count - 1].rows.append(r); y += h
             }
         }
-        if y + end > room { turn() }
+        if y + end > room {
+            turn()
+            // The total never stands alone on a page: the last two lessons come along
+            let p = out.count - 2
+            if var k = out[p].kids.last, k.rows.count > 3 {
+                out[p].kids[out[p].kids.count - 1].rows.removeLast(2); k.rows = Array(k.rows.suffix(2)); out[p + 1].kids = [k]
+            }
+        }
         out[out.count - 1].last = true
         return out
     }
@@ -215,12 +222,11 @@ struct SlipSheet: View {
             }.padding(.horizontal, 14).padding(.vertical, 8).frame(minHeight: 48).panel(radius: 16).contentShape(Rectangle())
         }.buttonStyle(PressStyle())
     }
-    /// Brothers and sisters are found by the parent's phone. Anyone else who owes can be added by hand.
+    /// Nothing at all unless he marked them as brothers and sisters
     @ViewBuilder private var family: some View {
-        let kin = store.doc.siblings(s), ids = Set(kin.map(\.id))
-        ForEach(store.doc.students.filter { (ids.contains($0.id) || with.contains($0.id)) && !open($0.id).isEmpty }) { k in
+        ForEach(store.doc.siblings(s).filter { !open($0.id).isEmpty }) { k in
             Toggle(isOn: Binding(get: { with.contains(k.id) }, set: { v in withAnimation(.snappy) { if v { with.insert(k.id) } else { with.remove(k.id) } } })) {
-                He("גם \(k.name)" + (ids.contains(k.id) ? ", אותו הורה" : "")).font(.he(16, .bold))
+                He("לצרף גם את \(k.name)").font(.he(16, .bold))
             }.tint(Ink.green).padding(.horizontal, 14).frame(minHeight: 48).panel(radius: 16)
         }
     }
@@ -270,13 +276,9 @@ struct SlipSheet: View {
             } else { Button { ui.sheet = .student(s.id) } label: { He("אין מספר טלפון. הוספה").font(.he(15, .bold)).foregroundStyle(Ink.accent).frame(minHeight: 44) }.buttonStyle(PressStyle()) }
             HStack(spacing: 9) {
                 Button { copy(x, .copied, ""); store.say("הועתק, אפשר להדביק") } label: { small("העתק בלבד", "doc.on.doc") }.buttonStyle(PressStyle(quiet: true))
-                Menu { Button("שיתוף או שמירת התמונה") { share(x) }; Button("קובץ PDF") { pdf(x) }; if !store.bills(s.id).isEmpty { Button("סיכומים קודמים") { ui.sheet = .bills(s.id) } }; add } label: { small("שתף או PDF", "square.and.arrow.up") }
+                Menu { Button("שיתוף או שמירת התמונה") { share(x) }; Button("קובץ PDF") { pdf(x) }; if !store.bills(s.id).isEmpty { Button("סיכומים קודמים") { ui.sheet = .bills(s.id) } } } label: { small("שתף או PDF", "square.and.arrow.up") }
             }
         }.disabled(x.rows.isEmpty).opacity(x.rows.isEmpty ? 0.45 : 1)
-    }
-    @ViewBuilder private var add: some View {
-        let kin = Set(store.doc.siblings(s).map(\.id)), a = store.doc.students.filter { $0.id != s.id && !kin.contains($0.id) && !with.contains($0.id) && !open($0.id).isEmpty }
-        if !a.isEmpty { Menu("צירוף אח או אחות") { ForEach(a) { k in Button(k.name) { withAnimation(.snappy) { _ = with.insert(k.id) } } } } }
     }
     private func small(_ t: String, _ i: String) -> some View {
         HStack(spacing: 7) { Image(systemName: i).font(.system(size: 14, weight: .semibold)); He(t) }.font(.he(15, .bold)).foregroundStyle(Ink.text).frame(maxWidth: .infinity, minHeight: 46).background(Ink.card2, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
@@ -339,7 +341,7 @@ struct BillList: View {
                 }
             }.padding(.horizontal, 20).padding(.bottom, 20)
         }
-        .modifier(Pinned(title: "סיכומים קודמים", sub: s.name, close: { dismiss() }) { EmptyView() })
+        .modifier(Pinned(title: "סיכומים קודמים", sub: s.name, close: { dismiss() }) { He("לחיצה פותחת את הסיכום כפי שנשלח").font(.he(14)).foregroundStyle(Ink.mute).frame(maxWidth: .infinity) })
         .sheet(item: $open) { b in Old(b: b).environmentObject(store) }
     }
     /// The app knows that the chat was opened, not that he pressed send there

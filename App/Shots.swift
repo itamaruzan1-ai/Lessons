@@ -35,13 +35,14 @@ struct ShotsView: View {
         for (t, n) in [("14:40", "ring80"), ("15:20", "ring40"), ("15:52", "ring8")] { store.demo(sample(day), now: Day.date(day, t)); await shot("\(out)/\(n).png", CGSize(width: 393, height: 420), RootView(ui: UI())) }
         do {
             UserDefaults.standard.set(Day.add(day, 1), forKey: "flowFrom")
-            var d = sample(day); d.students[1].pph = "0500000001"; d.students[1].parent = "אמא"; d.students[0].name = "איתי כהן"; d.pays = []
+            var d = sample(day); d.students[1].pph = "0500000001"; d.students[1].parent = "אמא"; d.students[0].name = "איתי כהן"; d.students[0].fam = "s1"; d.students[1].fam = "s1"; d.pays = []
             func put(_ id: String, _ sid: String, _ off: Int, _ h: String, _ n: Int, _ m: String, _ f: (inout Lesson) -> Void = { _ in }) { var l = Lesson(id: id, sid: sid, date: Day.add(day, off), time: h, end: Day.clock(Day.minutes(h) + n), mode: m); f(&l); d.lessons.append(l) }
             put("z1", "s1", -45, "17:00", 60, "home") { $0.fm = true }; put("z2", "s1", -16, "18:00", 90, "zoom"); put("z3", "s1", -12, "17:00", 90, "home"); put("z4", "s1", -2, "18:00", 60, "zoom")
             put("z5", "s0", -17, "16:00", 60, "home"); put("z6", "s0", -3, "16:00", 60, "home") { $0.dc = "20"; $0.dr = "הנחת אחים" }
             func face(_ n: String, _ ids: [String]) { let s = store.doc.slip(ids.compactMap { store.doc.lesson($0) }, now: store.now, store.book); try? SlipMaker.image(s)?.pngData()?.write(to: URL(fileURLWithPath: "\(out)/\(n).png")) }
             store.demo(d, now: Day.date(day, "21:00")); face("slip", ["z1", "z2", "z3", "z4"]); face("slip-family", ["z1", "z2", "z3", "z4", "z5", "z6"])
             await sheet("slip", .slip("s1"), 1250); await sheet("discount", .lesson("z6"), 1500); await shot("\(out)/pay-cards.png", phone, RootView(ui: { let u = UI(); u.tab = .pay; return u }()))
+            await sheet("kin", .student("s1"), 1250)
             store.sent(store.doc.slip([store.doc.lesson("z2")!], now: store.now, store.book), "s1", .whatsapp, to: "אמא של נועה כהן"); await sheet("bills", .bills("s1"))
             var dear = d.students[1]; dear.ph = "150"
             await shot("\(out)/sheet-rate.png", phone, RateSheet(old: d.students[1], new: dear) { _ in }.preferredColorScheme(.dark))
