@@ -68,17 +68,17 @@ struct SlipFace: View {
                 HStack(spacing: 7) { He(Day.range(r.from, r.to)); Circle().frame(width: 4, height: 4).opacity(0.5); He(r.zoom ? "אונליין" : "בבית") }.font(f(15))
                 He(r.fixed ? "\(Day.long(r.minutes)) · מחיר קבוע" : "\(Day.long(r.minutes)) × \(Money.shekel(r.rate)) לשעה").font(f(15.5)).foregroundStyle(soft)
                 ForEach(Array(r.off.enumerated()), id: \.offset) { _, o in
-                    HStack(spacing: 5) { Image("LessonDiscount").resizable().scaledToFit().frame(width: 22, height: 22); He("\(o.why) · \(Money.shekel(o.sum))").font(f(14, .bold)).lineLimit(1).minimumScaleFactor(0.7) }
+                    HStack(spacing: 5) { Image("LessonDiscount").resizable().scaledToFit().frame(width: 22, height: 22); He("\(o.why) · \(Money.shekel(o.sum))").font(f(14, .bold)).lineLimit(2).fixedSize(horizontal: o.why.count < 22, vertical: true) }
                         .foregroundStyle(Color(rgb: 0x075E55)).padding(.leading, 9).padding(.trailing, 10).padding(.vertical, 2)
                         .background(Color(rgb: 0xD5F8F0), in: RoundedRectangle(cornerRadius: 10, style: .continuous)).padding(.top, 3)
                 }
-            }.lineLimit(1)
+            }.lineLimit(1).layoutPriority(1)
             Spacer(minLength: 4)
             VStack(alignment: .trailing, spacing: 0) {
                 if !r.off.isEmpty { He(Money.shekel(r.full)).font(f(15)).strikethrough().foregroundStyle(Color(rgb: 0x686B8E)) }
                 He(Money.shekel(r.sum)).font(f(21, .black))
             }.fixedSize()
-        }.padding(.vertical, 12)
+        }.padding(.vertical, width > 400 ? 8 : 12)
     }
     private var sum: some View {
         VStack(spacing: 10) {
@@ -96,7 +96,7 @@ struct SlipFace: View {
                     He(hours).font(f(14))
                 }.lineLimit(1)
                 Spacer(minLength: 4)
-                He(Money.shekel(s.left)).font(f(36, .black)).lineLimit(1).minimumScaleFactor(0.6)
+                He(Money.shekel(s.left)).font(f(s.left >= 10_000 ? 28 : 36, .black)).lineLimit(1).fixedSize()
             }
             .foregroundStyle(Color(rgb: 0x0B2C45)).padding(.horizontal, 16).padding(.vertical, 12)
             .background(LinearGradient(colors: [Color(rgb: 0x8BF0DF), Color(rgb: 0x22DCC6)], startPoint: .leading, endPoint: .trailing), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
@@ -122,12 +122,12 @@ struct SlipFace: View {
     /// Fills page after page by the height of what is on it, and keeps the total whole
     static func pages(_ s: Slip) -> [Page] {
         let room: CGFloat = 792 - 40, end: CGFloat = 165 + (s.paid > 0 ? 100 : 0)
-        var out = [Page()], y: CGFloat = 140
+        var out = [Page()], y: CGFloat = 152
         func turn() { out.append(Page()); y = 16 }
         for k in s.kids {
             var open = false
             for r in k.rows {
-                let h = 92 + 29 * CGFloat(r.off.count), head: CGFloat = open ? 0 : s.kids.count > 1 ? 66 : 10
+                let h = 90 + 29 * CGFloat(r.off.count), head: CGFloat = open ? 0 : s.kids.count > 1 ? 66 : 10
                 if y + h + head > room { turn(); open = false }
                 if !open { var e = k; e.rows = []; out[out.count - 1].kids.append(e); y += s.kids.count > 1 ? 66 : 10; open = true }
                 let p = out.count - 1
@@ -199,7 +199,7 @@ struct SlipSheet: View {
     private func pick(_ m: String) { withAnimation(.snappy) { month = m } }
     private func name(_ m: String) -> String {
         let n = Day.months[(Int(m.suffix(2)) ?? 1) - 1]
-        return m.prefix(4) == store.today.prefix(4) ? n : n + " " + m.prefix(4)
+        return Day.gap(m + "-01", store.today) < 330 ? n : n + " " + m.prefix(4)
     }
     private func draw(_ x: Slip) { picture = x.rows.isEmpty ? nil : SlipMaker.image(x) }
 
@@ -335,7 +335,7 @@ struct BillList: View {
                             }
                             Spacer(minLength: 4); He(Money.shekel(b.slip.left)).font(.he(21, .black))
                         }.foregroundStyle(Ink.text).padding(14).panel(radius: 20).contentShape(Rectangle())
-                    }.buttonStyle(PressStyle()).contextMenu { Button("מחיקה מההיסטוריה", role: .destructive) { withAnimation(.snappy) { store.removeBill(b.id) } } }
+                    }.buttonStyle(PressStyle())
                 }
             }.padding(.horizontal, 20).padding(.bottom, 20)
         }
@@ -347,11 +347,14 @@ struct BillList: View {
         switch b.way { case .whatsapp: "הצ׳אט נפתח: \(b.to)"; case .copied: "הועתק"; case .shared: "שותף כתמונה"; case .pdf: "שותף כ־PDF" }
     }
     private struct Old: View {
+        @EnvironmentObject var store: Store
         @Environment(\.dismiss) private var dismiss
         let b: Bill
         @State private var p: UIImage?
         var body: some View {
-            ScrollView { if let p { Image(uiImage: p).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous)).frame(maxWidth: 390).padding(.horizontal, 20) } }
+            ScrollView { if let p { Image(uiImage: p).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous)).frame(maxWidth: 390).padding(.horizontal, 20) }
+                Button("מחיקה מההיסטוריה", role: .destructive) { dismiss(); withAnimation(.snappy) { store.removeBill(b.id) } }.font(.he(16, .medium)).foregroundStyle(Ink.red).frame(minHeight: 48)
+            }
                 .modifier(Pinned(title: "כפי שנשלח", sub: "\(Day.short(b.day)).\(String(b.day.prefix(4)))", close: { dismiss() }) { Big("שיתוף", icon: "square.and.arrow.up") { if let p { FilePicker.share([p]) {} } } })
                 .background(Ink.bg).foregroundStyle(Ink.text).environment(\.layoutDirection, .rightToLeft).onAppear { p = SlipMaker.image(b.slip) }
         }
