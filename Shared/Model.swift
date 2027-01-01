@@ -64,10 +64,12 @@ struct Student: Codable, Equatable, Identifiable, Hashable {
     var ar = false
     /// The day from which the prices above hold, and the ones before it ("130|110")
     var rf = "", rp = ""
+    /// Brothers and sisters, only when he said so himself: the same word for all the children of one parent
+    var fam = ""
 
     init(id: String = UUID().uuidString.lowercased(), name: String) { self.id = id; self.name = name }
 
-    enum CodingKeys: String, CodingKey { case id, u, name, grade, phone, parent, pph, ph, pz, price, dm, notes, zl, tone, ar, pg, rf, rp }
+    enum CodingKeys: String, CodingKey { case id, u, name, grade, phone, parent, pph, ph, pz, price, dm, notes, zl, tone, ar, pg, rf, rp, fam }
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
@@ -77,6 +79,7 @@ struct Student: Codable, Equatable, Identifiable, Hashable {
         ph = c.loose(.ph); pz = c.loose(.pz); price = c.loose(.price)
         dm = c.loose(.dm) == "zoom" ? "zoom" : "home"
         notes = c.loose(.notes); zl = c.loose(.zl); tone = c.loose(.tone); ar = c.flag(.ar)
+        fam = c.loose(.fam)
         rf = c.loose(.rf); rp = c.loose(.rp); if !Day.isDay(rf) { rf = ""; rp = "" }
         pg = c.loose(.pg); if pg != "f" && pg != "m" { pg = "" }
     }
@@ -539,10 +542,17 @@ struct Doc: Codable, Equatable {
         }
         return Slip(kids: kids, paid: Doc.cents(chosen.reduce(0) { $0 + received($1, b) }), day: Day.key(now))
     }
-    /// Others with the same parent's phone
-    func siblings(_ s: Student) -> [Student] {
-        let n = Phone.international(s.pph)
-        return n.isEmpty ? [] : students.filter { $0.id != s.id && Phone.international($0.pph) == n }
+    func siblings(_ s: Student) -> [Student] { s.fam.isEmpty ? [] : students.filter { $0.id != s.id && $0.fam == s.fam } }
+    /// What has to be saved with `s`: the one it was joined to gets the same mark, and the parent's details stay the same for all of them
+    func family(_ s: Student, with other: String) -> [Student] {
+        var s = s
+        guard let o = student(other), o.id != s.id else { s.fam = ""; return [s] }
+        s.fam = o.fam.isEmpty ? o.id : o.fam
+        var kin = siblings(s).filter { $0.id != o.id }; kin.append(o)
+        return [s] + kin.map { k in
+            var x = k; x.fam = s.fam; x.parent = s.parent; x.pph = s.pph; x.pg = s.pg
+            return x
+        }.filter { $0 != student($0.id) }
     }
     func status(_ l: Lesson, now: Date = Date(), _ b: Book? = nil) -> LessonStatus {
         l.cx ? .canceled : covered(l, b ?? book(now)) ? .paid : l.finish <= now ? .unpaid : .soon
