@@ -16,6 +16,8 @@ $B/old copy Tests/Facts/data.json $B/1.42.json
 $B/old facts $B/1.42.json > $B/old.txt
 $B/new facts $B/1.42.json > $B/new.txt
 diff $B/old.txt $B/new.txt && echo "ok   $(wc -l < $B/new.txt | tr -d ' ') facts of version 1.42 are the same"
+$B/new stamped $B/1.42.json > $B/stamped.txt
+diff $B/old.txt $B/stamped.txt && echo "ok   keeping the prices inside the lessons changes none of them"
 # One device is new and the other still old: what the old one does not know comes back unharmed
 $B/new fresh $B/1.42.json $B/fresh.json
 $B/old copy $B/fresh.json $B/through.json

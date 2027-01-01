@@ -68,7 +68,7 @@ struct PaymentSheet: View {
                 if chosen.count == 1 && v > 0 { l.cp = Money.plain(v) } else { l.paid = true; l.method = method }
                 changed.append(l)
             } else if chosen.count == 1 && agreed && v > 0 {
-                l.cp = Money.plain(Doc.cents(v + (b.got[l.id] ?? 0))); changed.append(l)
+                l.cp = Money.plain(Doc.cents(v + (b.got[l.id] ?? 0) + l.discount)); changed.append(l)
             }
         }
         for l in changed { if let i = d.lessons.firstIndex(where: { $0.id == l.id }) { d.lessons[i] = l } }

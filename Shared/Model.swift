@@ -62,10 +62,12 @@ struct Student: Codable, Equatable, Identifiable, Hashable {
     var tone = ""
     /// In the archive: out of the lists, history kept
     var ar = false
+    /// The day from which the prices above hold, and the ones before it ("130|110")
+    var rf = "", rp = ""
 
     init(id: String = UUID().uuidString.lowercased(), name: String) { self.id = id; self.name = name }
 
-    enum CodingKeys: String, CodingKey { case id, u, name, grade, phone, parent, pph, ph, pz, price, dm, notes, zl, tone, ar, pg }
+    enum CodingKeys: String, CodingKey { case id, u, name, grade, phone, parent, pph, ph, pz, price, dm, notes, zl, tone, ar, pg, rf, rp }
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
@@ -75,12 +77,19 @@ struct Student: Codable, Equatable, Identifiable, Hashable {
         ph = c.loose(.ph); pz = c.loose(.pz); price = c.loose(.price)
         dm = c.loose(.dm) == "zoom" ? "zoom" : "home"
         notes = c.loose(.notes); zl = c.loose(.zl); tone = c.loose(.tone); ar = c.flag(.ar)
+        rf = c.loose(.rf); rp = c.loose(.rp); if !Day.isDay(rf) { rf = ""; rp = "" }
         pg = c.loose(.pg); if pg != "f" && pg != "m" { pg = "" }
     }
 
     func rate(_ mode: String) -> Double {
         let own = mode == "zoom" ? pz : ph
         return Money.value(own.isEmpty ? price : own) ?? 0
+    }
+    /// The price on that day, also when a new one was already set for later
+    func rate(_ mode: String, on day: String) -> Double {
+        guard !rf.isEmpty, day < rf else { return rate(mode) }
+        let old = rp.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
+        return (old.count == 2 ? Money.value(old[mode == "zoom" ? 1 : 0]) : nil) ?? rate(mode)
     }
     /// Chosen, or written in the name itself (אמא של נועם)
     var parentIs: String {
@@ -120,12 +129,17 @@ struct Lesson: Codable, Equatable, Identifiable, Hashable {
     var wt = false
     /// What was learned, only if he feels like writing it
     var ln = ""
+    /// The hourly prices of this lesson itself, kept since it was made: at home, online, and the first meeting of each.
+    /// A new price for the student never reaches a lesson by itself.
+    var rt = ""
+    /// A discount on this lesson, and what the parent reads about it
+    var dc = "", dr = ""
 
     init(id: String = UUID().uuidString.lowercased(), sid: String, date: String, time: String, end: String = "", mode: String = "home") {
         self.id = id; self.sid = sid; self.date = date; self.time = time; self.end = end; self.mode = mode
     }
 
-    enum CodingKeys: String, CodingKey { case id, u, sid, date, time, end, mode, cp, cx, paid, amount, method, note, fm, ts, te, ba, ln, ex, bm, wt, ml }
+    enum CodingKeys: String, CodingKey { case id, u, sid, date, time, end, mode, cp, cx, paid, amount, method, note, fm, ts, te, ba, ln, ex, bm, wt, ml, rt, dc, dr }
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
@@ -139,12 +153,24 @@ struct Lesson: Codable, Equatable, Identifiable, Hashable {
         amount = c.loose(.amount); method = c.loose(.method); note = c.loose(.note); fm = c.flag(.fm)
         ts = c.loose(.ts); te = c.loose(.te); ba = c.flag(.ba); ln = c.loose(.ln)
         ex = c.loose(.ex); bm = c.loose(.bm); wt = c.flag(.wt); ml = c.loose(.ml)
+        rt = c.loose(.rt); dc = c.loose(.dc); dr = c.loose(.dr)
+        if Lesson.parts(rt) == nil { rt = "" }
+        if (Money.value(dc) ?? 0) <= 0 { dc = "" }
         if !Lesson.isMeet(ml) && ml != "off" { ml = "" }
         if !Lesson.isLength(ex) { ex = "" }
         if !Lesson.isLength(bm) { bm = "" }
         if !Day.isTime(ts) { ts = "" }
         if !Day.isTime(te) { te = "" }
     }
+
+    static func parts(_ s: String) -> [String]? {
+        let a = s.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
+        return a.count == 4 && a.allSatisfy { $0.isEmpty || (Money.value($0) ?? -1) >= 0 } ? a : nil
+    }
+    private func kept(_ i: Int) -> Double? { Lesson.parts(rt).flatMap { Money.value($0[i + (isZoom ? 1 : 0)]) } }
+    var ownRate: Double? { kept(0) }
+    var ownIntro: Double? { kept(2) }
+    var discount: Double { max(0, Money.value(dc) ?? 0) }
 
     /// Online. The word in the file stays as it was, so that every older lesson and backup still opens.
     var isZoom: Bool { mode == "zoom" }
@@ -168,6 +194,8 @@ struct Lesson: Codable, Equatable, Identifiable, Hashable {
         guard let u = URLComponents(string: s) else { return false }
         return u.scheme == "https" && u.host == "meet.google.com" && u.path.count > 3
     }
+    /// By the minute there would be odd agorot
+    static func round(_ v: Double, _ whole: Bool) -> Double { whole ? v.rounded() : (v * 100).rounded() / 100 }
     static func isLength(_ s: String) -> Bool { s.isEmpty || (Int(s).map { (1...1439).contains($0) } ?? false) }
     /// How long it is meant to be now, after what he chose during it
     var target: Int { Int(ex) ?? length }
@@ -188,6 +216,55 @@ struct Lesson: Codable, Equatable, Identifiable, Hashable {
 
 /// Where a lesson stands at one moment. If nothing is ever answered, it began and ended as planned.
 enum Stage { case before, ask, waiting, running, grace, overtime, ended }
+
+/// How one lesson came to its price
+struct Price: Equatable {
+    struct Off: Codable, Equatable { var why: String, sum: Double }
+    /// By the hour, before any discount, what was taken off, and what is left to pay
+    var rate: Double, full: Double, off: [Off], sum: Double
+    /// Set by hand, so it is not the hours times the rate
+    var fixed: Bool
+}
+
+/// The picture that a parent gets. Everything in it is written down here, so that it can be opened later exactly as it was sent.
+struct Slip: Codable, Equatable {
+    struct Row: Codable, Equatable, Identifiable {
+        var id: String, date: String, from: String, to: String, zoom: Bool, minutes: Int
+        var rate: Double, full: Double, off: [Price.Off], sum: Double, fixed: Bool
+    }
+    struct Kid: Codable, Equatable, Identifiable {
+        var id: String, name: String, tone: String, rows: [Row]
+        var sum: Double { Doc.cents(rows.reduce(0) { $0 + $1.sum }) }
+    }
+    var kids: [Kid], paid: Double, day: String
+    var rows: [Row] { kids.flatMap(\.rows) }
+    var total: Double { Doc.cents(kids.reduce(0) { $0 + $1.sum }) }
+    var left: Double { Doc.cents(total - paid) }
+    var minutes: Int { rows.reduce(0) { $0 + $1.minutes } }
+    /// The same family name is said once: נועה ואיתי כהן
+    var title: String {
+        guard kids.count > 1 else { return kids.first?.name ?? "" }
+        let n = kids.map { $0.name.split(separator: " ").map(String.init) }
+        let last = n.allSatisfy { $0.count > 1 && $0.last == n[0].last } ? n[0].last! : ""
+        let a = last.isEmpty ? kids.map(\.name) : n.map { $0.dropLast().joined(separator: " ") }
+        return a.dropLast().joined(separator: ", ") + " ו" + a.last! + (last.isEmpty ? "" : " " + last)
+    }
+    /// The year is said once, or twice when it changes
+    var span: String {
+        let d = rows.map(\.date).sorted()
+        guard let a = d.first, let b = d.last else { return "" }
+        func y(_ s: String) -> String { Day.short(s) + "." + s.prefix(4) }
+        return a == b ? y(a) : Day.range(a.prefix(4) == b.prefix(4) ? Day.short(a) : y(a), y(b))
+    }
+}
+
+/// A summary that went out: when, how, and what was in it
+struct Bill: Codable, Equatable, Identifiable {
+    enum Way: String, Codable { case whatsapp, copied, shared, pdf }
+    var id = UUID().uuidString.lowercased()
+    var u: Int64 = 0
+    var sid: String, day: String, time: String, way: Way, to: String, slip: Slip
+}
 
 /// Money that was received (new in the app). How it is divided between the lessons is computed, never stored,
 /// so two devices always agree about it.
@@ -292,6 +369,7 @@ struct Doc: Codable, Equatable {
     var lessons: [Lesson] = []
     var pays: [Pay] = []
     var exams: [Exam] = []
+    var bills: [Bill] = []
     /// id → time of deletion
     var del: [String: Int64] = [:]
     /// setting → time of change
@@ -315,6 +393,7 @@ struct Doc: Codable, Equatable {
         lessons = try c.decode([Lesson].self, forKey: Key("lessons"))
         pays = c.contains(Key("pays")) ? try c.decode([Pay].self, forKey: Key("pays")) : []
         exams = c.contains(Key("exams")) ? try c.decode([Exam].self, forKey: Key("exams")) : []
+        bills = ((try? c.decodeIfPresent([Bill].self, forKey: Key("bills"))) ?? nil) ?? []
         func stamps(_ k: String) -> [String: Int64] {
             let raw = ((try? c.decodeIfPresent([String: Double].self, forKey: Key(k))) ?? nil) ?? [:]
             return raw.filter { $0.value > 0 && $0.value < 9_007_199_254_740_992 }.mapValues { Int64($0) }
@@ -336,6 +415,7 @@ struct Doc: Codable, Equatable {
         try c.encode(lessons, forKey: Key("lessons"))
         if !pays.isEmpty { try c.encode(pays, forKey: Key("pays")) }
         if !exams.isEmpty { try c.encode(exams, forKey: Key("exams")) }
+        if !bills.isEmpty { try c.encode(bills, forKey: Key("bills")) }
         try c.encode(del, forKey: Key("del"))
         try c.encode(cv, forKey: Key("cv"))
         for (k, v) in set {
@@ -364,13 +444,15 @@ struct Doc: Codable, Equatable {
 
     /// Zero when no introductory price is set
     func firstPrice(_ mode: String) -> Double { Money.value(setting(mode == "zoom" ? "fz" : "fh")) ?? 0 }
+    /// What this lesson was made with. Only one that has nothing kept looks at the student.
+    func rate(_ l: Lesson) -> Double { l.ownRate ?? student(l.sid)?.rate(l.mode, on: l.date) ?? 0 }
+    func intro(_ l: Lesson) -> Double { l.ownIntro ?? firstPrice(l.mode) }
     /// Only the first hour of a first meeting gets the introductory price
     func listPrice(_ l: Lesson) -> Double {
-        let rate = student(l.sid)?.rate(l.mode) ?? 0, intro = firstPrice(l.mode)
+        let rate = rate(l), intro = intro(l)
         let h = Double(l.billed) / 60
         let sum = l.fm && intro > 0 ? intro + max(0, h - 1) * rate : h * rate
-        // By the minute there would be odd agorot
-        return l.ba ? sum.rounded() : (sum * 100).rounded() / 100
+        return Lesson.round(sum, l.ba)
     }
     /// The first quarter hour, from `time` on, in which the whole lesson fits between the others
     func freeTime(_ day: String, from time: Int, length: Int, except id: String = "") -> Int? {
@@ -389,7 +471,79 @@ struct Doc: Codable, Equatable {
         }
     }
     func isFirst(_ l: Lesson) -> Bool { !l.sid.isEmpty && !lessons.contains { $0.id != l.id && $0.sid == l.sid && !$0.cx && $0.startKey < l.startKey } }
-    func cost(_ l: Lesson) -> Double { l.cx ? 0 : Money.value(l.cp) ?? listPrice(l) }
+    func cost(_ l: Lesson) -> Double {
+        if l.cx { return 0 }
+        let p = Money.value(l.cp) ?? listPrice(l)
+        return l.discount > 0 ? Doc.cents(max(0, p - l.discount)) : p
+    }
+    func price(_ l: Lesson) -> Price {
+        let r = rate(l), plain = Lesson.round(Double(l.billed) / 60 * r, l.ba)
+        var p = Price(rate: r, full: plain, off: [], sum: cost(l), fixed: false)
+        if let own = Money.value(l.cp) { p.full = own; p.fixed = abs(own - plain) > 0.005 }
+        else {
+            let list = listPrice(l)
+            if list < plain - 0.005 { p.off.append(.init(why: "הנחת שיעור ראשון", sum: Doc.cents(plain - list))) } else if list > plain + 0.005 { p.full = list; p.fixed = true }
+        }
+        let more = Doc.cents(p.full - p.off.reduce(0) { $0 + $1.sum } - p.sum)
+        if more > 0.005 && !l.cx { p.off.append(.init(why: l.dr.isEmpty ? "הנחה" : l.dr, sum: more)) }
+        return p
+    }
+    /// Writes into every lesson the prices it has now. Same data gives the same on both devices, and the edit time stays.
+    func stamped() -> Doc {
+        var d = self
+        let who = Dictionary(students.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        for i in lessons.indices {
+            let l = lessons[i]
+            guard let s = who[l.sid] else { continue }
+            var a = Lesson.parts(l.rt) ?? ["", "", "", ""]
+            for (k, m) in ["home", "zoom"].enumerated() {
+                // No price yet is not a price of zero
+                if a[k].isEmpty, s.rate(m, on: l.date) > 0 { a[k] = Money.plain(s.rate(m, on: l.date)) }
+                if a[k + 2].isEmpty, l.fm { a[k + 2] = Money.plain(max(0, firstPrice(m))) }
+            }
+            let t = a.joined(separator: "|")
+            if t != "|||" && t != l.rt { d.lessons[i].rt = t }
+        }
+        return d
+    }
+    /// The lessons that take the new prices of `s`: only those that have not begun, from that day on, and not yet paid.
+    func repriced(_ s: Student, from day: String, now: Date) -> [Lesson] {
+        let b = book(now)
+        return lessons.filter { $0.sid == s.id && !$0.cx && $0.date >= day && $0.start > now && $0.ts.isEmpty && !covered($0, b) }.map { l in
+            var x = l, a = Lesson.parts(l.rt) ?? ["", "", "", ""]
+            a[0] = s.rate("home") > 0 ? Money.plain(s.rate("home")) : ""; a[1] = s.rate("zoom") > 0 ? Money.plain(s.rate("zoom")) : ""
+            x.rt = a.joined(separator: "|")
+            return x
+        }
+    }
+
+    // MARK: A summary for the parent
+
+    /// What can be asked for now: it took place, it has a price, something is missing, and its hours are not waiting for his approval
+    func billable(_ sid: String, now: Date, from: String, _ b: Book) -> [Lesson] {
+        let wait = Set(pending(now, from: from).map(\.id))
+        return lessons.filter { $0.sid == sid && status($0, now: now, b) == .unpaid && due($0, b) > 0 && !wait.contains($0.id) && stage($0, now) == .ended }
+            .sorted { ($0.startKey, $0.id) < ($1.startKey, $1.id) }
+    }
+    func slip(_ chosen: [Lesson], now: Date, _ b: Book) -> Slip {
+        var order = [String]()
+        for l in chosen where !order.contains(l.sid) { order.append(l.sid) }
+        let kids = order.map { id -> Slip.Kid in
+            let rows = chosen.filter { $0.sid == id }.map { l -> Slip.Row in
+                let p = price(l)
+                // The hours that are charged, so that they always agree with the sum
+                return Slip.Row(id: l.id, date: l.date, from: l.time, to: Day.clock(min(1439, Day.minutes(l.time) + l.billed)), zoom: l.isZoom, minutes: l.billed,
+                                rate: p.rate, full: p.full, off: p.off, sum: p.sum, fixed: p.fixed || p.rate == 0)
+            }
+            return Slip.Kid(id: id, name: student(id)?.name ?? "", tone: student(id)?.tone ?? "", rows: rows)
+        }
+        return Slip(kids: kids, paid: Doc.cents(chosen.reduce(0) { $0 + received($1, b) }), day: Day.key(now))
+    }
+    /// Others with the same parent's phone
+    func siblings(_ s: Student) -> [Student] {
+        let n = Phone.international(s.pph)
+        return n.isEmpty ? [] : students.filter { $0.id != s.id && Phone.international($0.pph) == n }
+    }
     func status(_ l: Lesson, now: Date = Date(), _ b: Book? = nil) -> LessonStatus {
         l.cx ? .canceled : covered(l, b ?? book(now)) ? .paid : l.finish <= now ? .unpaid : .soon
     }
@@ -400,6 +554,7 @@ struct Doc: Codable, Equatable {
     func covered(_ l: Lesson, _ b: Book) -> Bool {
         if l.paid { return true }
         let c = cost(l)
+        if c == 0 && l.discount > 0 && !l.cx { return true }      // given for free
         return c > 0 && (b.got[l.id] ?? 0) > c - 0.005
     }
     /// What is still missing for this lesson
@@ -619,7 +774,7 @@ struct Doc: Codable, Equatable {
         func ids(_ a: [String]) throws {
             guard Set(a).count == a.count, a.allSatisfy(Doc.isID) else { throw BadFile(why: "יש בקובץ רשומות כפולות או פגומות") }
         }
-        try ids(students.map(\.id)); try ids(lessons.map(\.id)); try ids(pays.map(\.id)); try ids(exams.map(\.id))
+        try ids(students.map(\.id)); try ids(lessons.map(\.id)); try ids(pays.map(\.id)); try ids(exams.map(\.id)); try ids(bills.map(\.id))
         guard exams.allSatisfy({ Doc.isID($0.sid) && Day.isDay($0.date) }) else { throw BadFile(why: "יש בקובץ מבחן לא תקין") }
         guard pays.allSatisfy({ Doc.isID($0.sid) && Day.isDay($0.date) && $0.amount.isFinite }) else { throw BadFile(why: "יש בקובץ תשלום לא תקין") }
         for l in lessons {
@@ -648,6 +803,7 @@ struct Doc: Codable, Equatable {
         d.lessons.sort { ($0.date, $0.time, $0.id) < ($1.date, $1.time, $1.id) }
         d.pays.sort { ($0.date, $0.id) < ($1.date, $1.id) }
         d.exams.sort { ($0.date, $0.id) < ($1.date, $1.id) }
+        d.bills.sort { ($0.day, $0.time, $0.id) < ($1.day, $1.time, $1.id) }
         return d
     }
 
@@ -657,6 +813,7 @@ struct Doc: Codable, Equatable {
         for l in lessons { m = max(m, l.u) }
         for p in pays { m = max(m, p.u) }
         for e in exams { m = max(m, e.u) }
+        for b in bills { m = max(m, b.u) }
         for t in del.values { m = max(m, t) }
         for t in cv.values { m = max(m, t) }
         return m
@@ -698,7 +855,7 @@ struct Doc: Codable, Equatable {
                 r.cv[k] = t > 0 ? t : nil
             }
         }
-        var students: [String: Student] = [:], lessons: [String: Lesson] = [:], pays: [String: Pay] = [:], exams: [String: Exam] = [:]
+        var students: [String: Student] = [:], lessons: [String: Lesson] = [:], pays: [String: Pay] = [:], exams: [String: Exam] = [:], bills: [String: Bill] = [:]
         for d in [one, two] {
             for s in d.students {
                 if let old = students[s.id], !newer(s, s.u, than: old, old.u) { continue }
@@ -709,6 +866,8 @@ struct Doc: Codable, Equatable {
                 var win = newer(l, l.u, than: old, old.u) ? l : old
                 // A link made on one device is not lost to a change made at the same time on the other
                 if win.ml.isEmpty { win.ml = l.ml.isEmpty ? old.ml : l.ml }
+                // Neither are the prices it was made with, when it passed through an older version
+                if win.rt.isEmpty { win.rt = l.rt.isEmpty ? old.rt : l.rt }
                 lessons[l.id] = win
             }
             for p in d.pays {
@@ -718,6 +877,10 @@ struct Doc: Codable, Equatable {
             for e in d.exams {
                 if let old = exams[e.id], !newer(e, e.u, than: old, old.u) { continue }
                 exams[e.id] = e
+            }
+            for b in d.bills {
+                if let old = bills[b.id], !newer(b, b.u, than: old, old.u) { continue }
+                bills[b.id] = b
             }
         }
         r.students = students.values.filter { s in r.del[s.id].map { $0 < s.u } ?? true }
@@ -738,6 +901,11 @@ struct Doc: Codable, Equatable {
             if let t = r.del[e.id], t >= e.u { continue }
             r.exams.append(e)
         }
+        for b in bills.values {
+            if !active.contains(b.sid), let gone = r.del[b.sid] { r.del[b.id] = max(r.del[b.id] ?? 0, gone, b.u) }
+            if let t = r.del[b.id], t >= b.u { continue }
+            r.bills.append(b)
+        }
         return r.sorted()
     }
 
@@ -746,16 +914,18 @@ struct Doc: Codable, Equatable {
         var r = Doc()
         r.del = current.del
         r.set = current.set; r.cv = current.cv
-        let keepS = Set(file.students.map(\.id)), keepL = Set(file.lessons.map(\.id)), keepP = Set(file.pays.map(\.id)).union(file.exams.map(\.id))
+        let keepS = Set(file.students.map(\.id)), keepL = Set(file.lessons.map(\.id)), keepP = Set(file.pays.map(\.id)).union(file.exams.map(\.id)).union(file.bills.map(\.id))
         for s in current.students where !keepS.contains(s.id) { r.del[s.id] = t }
         for l in current.lessons where !keepL.contains(l.id) { r.del[l.id] = t }
         for p in current.pays where !keepP.contains(p.id) { r.del[p.id] = t }
         for e in current.exams where !keepP.contains(e.id) { r.del[e.id] = t }
+        for b in current.bills where !keepP.contains(b.id) { r.del[b.id] = t }
         for (id, when) in file.del where !keepS.contains(id) && !keepL.contains(id) && !keepP.contains(id) { r.del[id] = max(r.del[id] ?? 0, when) }
         r.students = file.students.map { var s = $0; s.u = t; return s }
         r.lessons = file.lessons.map { var l = $0; l.u = t; return l }
         r.pays = file.pays.map { var p = $0; p.u = t; return p }
         r.exams = file.exams.map { var e = $0; e.u = t; return e }
+        r.bills = file.bills.map { var b = $0; b.u = t; return b }
         // The restored rows are newer than any earlier deletion of them.
         for id in keepS.union(keepL).union(keepP) { r.del[id] = nil }
         for (k, v) in file.set { r.set[k] = v; r.cv[k] = t }

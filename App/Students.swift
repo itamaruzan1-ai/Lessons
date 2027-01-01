@@ -113,6 +113,11 @@ struct StudentPage: View {
                     Button { ui.sheet = .settle(s.id) } label: { He("רישום תשלום").font(.he(15, .bold)).padding(.horizontal, 15).frame(minHeight: 44).modifier(TealPill(radius: 22)) }.buttonStyle(PressStyle())
                 } }
                 ExamList(s: s)
+                if !store.bills(s.id).isEmpty {
+                    Button { ui.sheet = .bills(s.id) } label: {
+                        HStack(spacing: 12) { Image("WalletS").resizable().scaledToFit().frame(width: 36, height: 36); He("סיכומים ששלחתי").font(.he(17, .bold)).foregroundStyle(Ink.text); Spacer(); He("\(store.bills(s.id).count)").font(.he(16, .bold)).foregroundStyle(Ink.mute); Image(systemName: "chevron.forward").font(.system(size: 13, weight: .bold)).foregroundStyle(Ink.mute) }.padding(14).panel(radius: 20).contentShape(Rectangle())
+                    }.buttonStyle(PressStyle())
+                }
                 contacts
                 if !s.notes.isEmpty { Card { VStack(alignment: .leading, spacing: 5) { Label2("רקע, מה לומדים, קשיים"); He(s.notes).font(.he(16)).textSelection(.enabled) } } }
                 Card { HStack { He("תעריף לשעה").font(.he(15)).foregroundStyle(Ink.mute); Spacer(); He(rates).font(.he(16, .bold)) } }
@@ -166,6 +171,7 @@ struct StudentEditor: View {
     @State private var ask = false
     @State private var colors = false
     @State private var box = false
+    @State private var when = false
     private let first: Student, isNew: Bool, saved: (Student) -> Void
     init(_ s: Student, isNew: Bool = false, saved: @escaping (Student) -> Void = { _ in }) {
         self.isNew = isNew; self.saved = saved
@@ -219,6 +225,12 @@ struct StudentEditor: View {
         }
         .modifier(Pinned(title: isNew ? "תלמיד חדש" : "עריכת תלמיד", sub: s.name, close: { dismiss() }) { Big(isNew ? "הוסף תלמיד" : "שמור שינויים", icon: "checkmark", quiet: true) { save() } })
         .scrollDismissesKeyboard(.interactively).interactiveDismissDisabled(s != first)
+        .sheet(isPresented: $when) {
+            RateSheet(old: first, new: s) { day in
+                when = false
+                withAnimation(.snappy) { store.reprice(s, from: day) }; saved(s); dismiss(); store.say("המחיר עודכן"); Buzz.shared.play(.placed)
+            }.environmentObject(store)
+        }
         .confirmationDialog(first.ar ? "להחזיר את \(first.name) לרשימה?" : ahead > 0 ? "להעביר את \(first.name) לארכיון? \(ahead == 1 ? "שיעור אחד שכבר נקבע יישאר" : "\(ahead) שיעורים שכבר נקבעו יישארו") בלוח" : "להעביר את \(first.name) לארכיון? השיעורים והתשלומים נשמרים", isPresented: $box, titleVisibility: .visible) {
             Button(first.ar ? "החזר" : "העבר לארכיון") { archive() }
         }
@@ -259,6 +271,8 @@ struct StudentEditor: View {
         s.zl = s.zl.trimmingCharacters(in: .whitespacesAndNewlines)
         if !s.zl.isEmpty && !s.zl.contains("://") { s.zl = "https://" + s.zl }
         s.price = ""
+        // A price that was there and is another one now: from when?
+        if !isNew, ["home", "zoom"].contains(where: { first.rate($0) > 0 && first.rate($0) != s.rate($0) }), store.doc.lessons.contains(where: { $0.sid == s.id }) { when = true; return }
         withAnimation(.snappy) { store.put(s) }; saved(s); dismiss(); store.say(isNew ? "\(s.name) נוסף" : "נשמר"); Buzz.shared.play(.placed)
     }
 }

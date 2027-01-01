@@ -22,6 +22,8 @@ final class Store: ObservableObject {
     @Published var loadProblem: String?
 
     private var clock: Int64 = 0
+    /// False only when there was no room for a copy before the change of the data
+    private var ready = true
     private var after: Task<Void, Never>?
     private let file: URL
     static let demo = ProcessInfo.processInfo.environment["LESSONS_SHOTS"] != nil
@@ -36,7 +38,7 @@ final class Store: ObservableObject {
     }
 
     private func load() {
-        guard FileManager.default.fileExists(atPath: file.path) else { return }
+        guard FileManager.default.fileExists(atPath: file.path) else { UserDefaults.standard.set(2, forKey: "shape"); return }
         do { doc = try Doc.read(Data(contentsOf: file)) }
         catch {
             // Keep the damaged file aside. Never write over it.
@@ -49,7 +51,12 @@ final class Store: ObservableObject {
                 loadProblem = "קובץ הנתונים נפגם ולא נמצא גיבוי בתוך האפליקציה. אפשר לשחזר מקובץ בהגדרות."
             }
         }
-        doc = doc.colored()
+        // Before the new kind of data is written for the first time, the file itself is put aside as it is
+        if UserDefaults.standard.integer(forKey: "shape") < 2 {
+            if Backup.before(file) { UserDefaults.standard.set(2, forKey: "shape") }
+            else { ready = false; loadProblem = "לא הצלחתי לשמור עותק של הנתונים לפני העדכון. פנה מקום במכשיר ופתח שוב את האפליקציה." }
+        }
+        doc = ready ? doc.colored().stamped() : doc.colored()
         clock = doc.latest
     }
 
@@ -58,7 +65,7 @@ final class Store: ObservableObject {
     // MARK: Changes
 
     private func commit(_ d: Doc, share: Bool = true) {
-        doc = d.colored()
+        doc = ready ? d.colored().stamped() : d.colored()
         write()
         after?.cancel()
         after = Task { [weak self] in
@@ -152,6 +159,8 @@ final class Store: ObservableObject {
         d.pays.removeAll { $0.sid == id }
         for e in d.exams where e.sid == id { d.del[e.id] = t }
         d.exams.removeAll { $0.sid == id }
+        for b in d.bills where b.sid == id { d.del[b.id] = t }
+        d.bills.removeAll { $0.sid == id }
         d.lessons.removeAll { $0.sid == id }
         d.students.removeAll { $0.id == id }; d.del[id] = t
         commit(d)
@@ -216,6 +225,40 @@ final class Store: ObservableObject {
         else { l.paid = true; l.method = method; put([l]) }      // no price was set
     }
 
+    // MARK: Prices and summaries
+
+    /// The student with the new prices, and in the same step the lessons that take them. What was already is never touched.
+    func reprice(_ s: Student, from day: String?) {
+        now = Date()
+        var x = s
+        if let old = doc.student(s.id) {
+            x.rf = day ?? today
+            x.rp = ["home", "zoom"].map { m in let r = old.rate(m, on: today); return r > 0 ? Money.plain(r) : "" }.joined(separator: "|")
+        }
+        let a = day.map { doc.repriced(x, from: $0, now: now) } ?? []
+        var d = doc
+        x.u = tick()
+        if let i = d.students.firstIndex(where: { $0.id == x.id }) { d.students[i] = x }
+        for var l in a { l.u = tick(); if let i = d.lessons.firstIndex(where: { $0.id == l.id }) { d.lessons[i] = l } }
+        commit(d)
+    }
+    /// The same summary sent again in the same day is one line
+    func sent(_ slip: Slip, _ sid: String, _ way: Bill.Way, to: String) {
+        now = Date()
+        var d = doc, b = Bill(sid: sid, day: today, time: Day.time(now), way: way, to: to, slip: slip)
+        b.u = tick()
+        if let i = d.bills.firstIndex(where: { $0.sid == sid && $0.slip == slip }) { b.id = d.bills[i].id; if way == .copied { b.way = d.bills[i].way; b.to = d.bills[i].to }; d.bills[i] = b } else { d.bills.append(b) }
+        commit(d)
+    }
+    func removeBill(_ id: String) {
+        var d = doc
+        d.bills.removeAll { $0.id == id }; d.del[id] = tick()
+        commit(d)
+    }
+    /// Newest first, also those that went out with a brother or a sister
+    func bills(_ sid: String) -> [Bill] { doc.bills.filter { b in b.sid == sid || b.slip.kids.contains { $0.id == sid } }.sorted { ($0.day, $0.time, $0.u) > ($1.day, $1.time, $1.u) } }
+    func settled(_ b: Bill) -> Bool { b.slip.rows.allSatisfy { r in doc.lesson(r.id).map { $0.cx || covered($0) } ?? true } }
+
     // MARK: Online
 
     /// "off" goes back to a plain lesson online
@@ -276,7 +319,7 @@ final class Store: ObservableObject {
         return merged != other.sorted()
     }
 
-    func demo(_ d: Doc, now: Date) { doc = d.colored(); self.now = now }
+    func demo(_ d: Doc, now: Date) { doc = d.colored().stamped(); self.now = now }
 
     func say(_ t: String, _ act: Act? = nil) {
         said += 1

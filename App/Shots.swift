@@ -33,6 +33,25 @@ struct ShotsView: View {
             if let i = d.lessons.firstIndex(where: { $0.id == "a1" }) { d.lessons[i].ml = "https://meet.google.com/abc-defg-hij" }
             store.demo(d, now: Day.date(day, "17:10")); await shot("\(out)/online-link.png", CGSize(width: 393, height: 560), RootView(ui: UI())); await sheet("online", .lesson("a1"), 1100) }
         for (t, n) in [("14:40", "ring80"), ("15:20", "ring40"), ("15:52", "ring8")] { store.demo(sample(day), now: Day.date(day, t)); await shot("\(out)/\(n).png", CGSize(width: 393, height: 420), RootView(ui: UI())) }
+        do {
+            UserDefaults.standard.set(Day.add(day, 1), forKey: "flowFrom")
+            var d = sample(day); d.students[1].pph = "0500000001"; d.students[1].parent = "אמא"; d.students[0].name = "איתי כהן"; d.pays = []
+            func put(_ id: String, _ sid: String, _ off: Int, _ h: String, _ n: Int, _ m: String, _ f: (inout Lesson) -> Void = { _ in }) { var l = Lesson(id: id, sid: sid, date: Day.add(day, off), time: h, end: Day.clock(Day.minutes(h) + n), mode: m); f(&l); d.lessons.append(l) }
+            put("z1", "s1", -45, "17:00", 60, "home") { $0.fm = true }; put("z2", "s1", -16, "18:00", 90, "zoom"); put("z3", "s1", -12, "17:00", 90, "home"); put("z4", "s1", -2, "18:00", 60, "zoom")
+            put("z5", "s0", -17, "16:00", 60, "home"); put("z6", "s0", -3, "16:00", 60, "home") { $0.dc = "20"; $0.dr = "הנחת אחים" }
+            func face(_ n: String, _ ids: [String]) { let s = store.doc.slip(ids.compactMap { store.doc.lesson($0) }, now: store.now, store.book); try? SlipMaker.image(s)?.pngData()?.write(to: URL(fileURLWithPath: "\(out)/\(n).png")) }
+            store.demo(d, now: Day.date(day, "21:00")); face("slip", ["z1", "z2", "z3", "z4"]); face("slip-family", ["z1", "z2", "z3", "z4", "z5", "z6"])
+            await sheet("slip", .slip("s1"), 1250); await sheet("discount", .lesson("z6"), 1500); await shot("\(out)/pay-cards.png", phone, RootView(ui: { let u = UI(); u.tab = .pay; return u }()))
+            store.sent(store.doc.slip([store.doc.lesson("z2")!], now: store.now, store.book), "s1", .whatsapp, to: "אמא של נועה כהן"); await sheet("bills", .bills("s1"))
+            var dear = d.students[1]; dear.ph = "150"
+            await shot("\(out)/sheet-rate.png", phone, RateSheet(old: d.students[1], new: dear) { _ in }.preferredColorScheme(.dark))
+            d.pays = [Pay(id: "zp", sid: "s1", date: Day.add(day, -1), amount: 200)]; store.demo(d, now: Day.date(day, "21:00")); face("slip-part", ["z1", "z2", "z3", "z4"])
+            for i in 0..<14 { put("y\(i)", "s1", -50 - i, "17:00", 60, i % 2 == 0 ? "home" : "zoom") }
+            store.demo(d, now: Day.date(day, "21:00"))
+            let long = store.doc.slip(store.doc.billable("s1", now: store.now, from: Store.since, store.book), now: store.now, store.book), pages = SlipMaker.pages(long)
+            for i in pages.indices { let r = ImageRenderer(content: SlipMaker.sheet(long, pages, i)); r.scale = 2; try? r.uiImage?.pngData()?.write(to: URL(fileURLWithPath: "\(out)/pdf-\(i).png")) }
+            if let u = SlipMaker.pdf(long) { try? FileManager.default.copyItem(at: u, to: URL(fileURLWithPath: "\(out)/long.pdf")) }
+        }
         UserDefaults.standard.set(day, forKey: "flowFrom"); store.demo(sample(day), now: Day.date(day, "17:40")); await shot("\(out)/pending.png", phone, RootView(ui: UI())); store.demo(sample(day), now: Day.date(day, "17:04")); await shot("\(out)/grace.png", phone, RootView(ui: UI()))
         do { var d = sample(day); if let i = d.lessons.firstIndex(where: { $0.id == "a0" }) { d.lessons[i].ln = ""; d.lessons[i].te = "17:20" }; store.demo(d, now: Day.date(day, "17:22")); await shot("\(out)/after.png", CGSize(width: 393, height: 1250), RootView(ui: UI())) }
         await shot("\(out)/week.png", CGSize(width: 393, height: 900), VStack { WeekCard(open: 0); WeekCard(open: 2, shown: true) }.environmentObject(UI()).padding(16).frame(maxHeight: .infinity, alignment: .top).background(Ink.bg).foregroundStyle(Ink.text).environment(\.layoutDirection, .rightToLeft).environment(\.locale, Locale(identifier: "he_IL")))

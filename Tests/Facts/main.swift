@@ -6,7 +6,10 @@ func load(_ p: String) throws -> Doc { try Doc.read(Data(contentsOf: URL(fileURL
 let d = try load(a[2])
 switch a[1] {
 case "copy": try d.json().write(to: URL(fileURLWithPath: a[3]))
-case "facts":
+case "facts", "stamped":
+    #if NOW
+    let d = a[1] == "stamped" ? d.stamped() : d
+    #endif
     let now = Day.date("2026-12-31", "22:00"), b = d.book(now)
     for s in d.sorted().students { print(s.id, s.u, s.name, s.phone, s.parent, s.pph, s.ph, s.pz, s.price, s.dm, s.notes, s.tone, s.ar, b.credit[s.id] ?? 0, separator: "|") }
     for l in d.sorted().lessons {
@@ -20,6 +23,9 @@ case "facts":
 case "fresh":
     var x = d
     for i in x.lessons.indices.prefix(12) { x.lessons[i].bm = "90"; x.lessons[i].ex = "90"; x.lessons[i].mode = "zoom"; x.lessons[i].ml = i % 2 == 0 ? "https://meet.google.com/abc-defg-hij" : "off"; x.lessons[i].u += 1 }
+    x = x.stamped()
+    for i in x.lessons.indices.prefix(6) { x.lessons[i].dc = "10"; x.lessons[i].dr = "הנחת אחים" }
+    x.bills = [Bill(id: "bill", u: 7, sid: x.students[0].id, day: "2026-12-31", time: "20:00", way: .copied, to: "", slip: x.slip(Array(x.lessons.prefix(3)), now: Day.date("2026-12-31", "22:00"), x.book(Day.date("2026-12-31", "22:00"))))]
     x.students[0].pg = "f"; x.students[0].u += 1
     x.exams = [Exam(id: "ex", sid: x.students[0].id, date: "2027-01-05", time: "09:00")]
     try x.json().write(to: URL(fileURLWithPath: a[3]))

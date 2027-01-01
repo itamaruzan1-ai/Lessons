@@ -18,12 +18,14 @@ struct LessonEditor: View {
     @State private var askSeries = false
     /// The offered hour follows the student and the day until he picks an hour himself
     @State private var auto: Bool
+    /// The discount fields are open
+    @State private var off: Bool
     private let first: Lesson, isNew: Bool
 
     init(_ x: Lesson, isNew: Bool, auto: Bool = false) {
         var y = x; y.end = x.endTime
         first = y; self.isNew = isNew; _auto = State(initialValue: auto)
-        _l = State(initialValue: y); _manual = State(initialValue: !y.cp.isEmpty)
+        _l = State(initialValue: y); _manual = State(initialValue: !y.cp.isEmpty); _off = State(initialValue: !y.dc.isEmpty)
         _pickStudent = State(initialValue: isNew && y.sid.isEmpty)
     }
     private var changed: Bool { l != first }
@@ -174,6 +176,7 @@ struct LessonEditor: View {
     private var previous: Lesson? { store.ordered.last { $0.sid == l.sid && !$0.cx && $0.id != first.id } }
     /// Brings the student's place, price and usual length. The hour stays as chosen.
     private func choose(_ x: Student) {
+        if l.sid != x.id { l.rt = "" }
         l.sid = x.id; pickStudent = false; q = ""; searching = false
         if isNew {
             l.mode = x.dm
@@ -252,27 +255,39 @@ struct LessonEditor: View {
     // MARK: Price
 
     private var price: some View {
-        let list = store.doc.listPrice(l), rate = store.doc.student(l.sid)?.rate(l.mode) ?? 0, own = Money.value(l.cp) != nil
+        let p = store.doc.price(l), own = Money.value(l.cp) != nil, was = Doc.cents(p.full)
         return Card { VStack(alignment: .leading, spacing: 11) {
             HStack {
                 VStack(alignment: .leading, spacing: 0) {
                     He(own ? "מחיר ידני" : l.fm ? "מחיר מפגש ראשון" : "מחיר השיעור").font(.he(14)).foregroundStyle(own ? Ink.orange : Ink.mute)
-                    He(list == 0 && !own ? "לא הוגדר מחיר" : Money.shekel(Money.value(l.cp) ?? list)).font(.he(26, .black)).contentTransition(.numericText())
-                    if !own && !l.fm && rate > 0 { He("\(Day.long(l.billed)) × \(Money.shekel(rate)) לשעה").font(.he(14)).foregroundStyle(Ink.mute) }
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        He(was == 0 && !own ? "לא הוגדר מחיר" : Money.shekel(l.cx ? was : p.sum)).font(.he(26, .black)).contentTransition(.numericText())
+                        if !p.off.isEmpty { He(Money.shekel(was)).font(.he(17, .medium)).strikethrough().foregroundStyle(Ink.mute).accessibilityLabel("במקום \(Money.shekel(was))") }
+                    }
+                    if !p.fixed && p.rate > 0 { He("\(Day.long(l.billed)) × \(Money.shekel(p.rate)) לשעה").font(.he(14)).foregroundStyle(Ink.mute) }
                 }
                 Spacer()
                 Button(manual ? "לפי התעריף" : "שינוי מחיר") { withAnimation(.snappy) { manual.toggle(); if !manual { l.cp = "" } } }.font(.he(15, .bold)).foregroundStyle(Ink.accent).frame(minHeight: 44).buttonStyle(PressStyle())
             }
             if manual { Field(title: "מחיר לשיעור הזה בלבד", text: $l.cp, keys: .decimalPad) }
-            if (l.fm || store.doc.isFirst(l)) && store.doc.firstPrice(l.mode) > 0 {
+            if (l.fm || store.doc.isFirst(l)) && store.doc.intro(l) > 0 {
                 Toggle(isOn: $l.fm) {
                     VStack(alignment: .leading, spacing: 0) { He("מחיר מפגש ראשון").font(.he(16, .bold)); He(introText).font(.he(14)).foregroundStyle(Ink.mute) }
                 }.tint(Ink.green).disabled(own)
             }
+            Rectangle().fill(Ink.line).frame(height: 1)
+            Toggle(isOn: Binding(get: { off }, set: { v in withAnimation(.snappy) { off = v; if !v { l.dc = ""; l.dr = "" } } })) {
+                HStack(spacing: 9) { Image("LessonDiscount").resizable().scaledToFit().frame(width: 34, height: 34); He("הנחה").font(.he(16, .bold)) }
+            }.tint(Ink.green)
+            if off {
+                Field(title: "כמה להוריד", text: $l.dc, keys: .decimalPad)
+                Flow(spacing: 7) { ForEach(["הנחת אחים", "הנחת היכרות", "הנחה מיוחדת"], id: \.self) { t in Chip(text: t, on: l.dr == t) { withAnimation(.snappy) { l.dr = l.dr == t ? "" : t } } } }
+                Field(title: "מה ייכתב להורה", text: $l.dr)
+            }
         } }
     }
     private var introText: String {
-        let rate = store.doc.student(l.sid)?.rate(l.mode) ?? 0, p = store.doc.firstPrice(l.mode)
+        let rate = store.doc.rate(l), p = store.doc.intro(l)
         return Money.shekel(p) + (rate > 0 && rate != p ? " במקום \(Money.shekel(rate))" : "") + (l.length > 60 ? " לשעה הראשונה" : "")
     }
 
@@ -281,7 +296,7 @@ struct LessonEditor: View {
     private var series: [Lesson] {
         (0..<(repeats ? times : 1)).map { n in
             var y = l
-            if n > 0 { y.id = "\(l.id)-\(n)"; y.date = Day.add(l.date, every * n); y.fm = false }
+            if n > 0 { y.id = "\(l.id)-\(n)"; y.date = Day.add(l.date, every * n); y.fm = false; y.dc = ""; y.dr = "" }
             return y
         }
     }
@@ -365,6 +380,12 @@ struct LessonEditor: View {
     private func check() -> Bool {
         guard store.doc.student(l.sid) != nil else { store.fail("בחר תלמיד"); withAnimation { pickStudent = true }; return false }
         guard l.cp.isEmpty || Money.value(l.cp) != nil else { store.fail("המחיר לא תקין"); return false }
+        if off {
+            l.dr = l.dr.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard let d = Money.value(l.dc), d > 0 else { store.fail("כמה להוריד?"); return false }
+            var x = l; x.dc = ""; x.cx = false
+            guard d <= store.doc.cost(x) + 0.005 else { store.fail("ההנחה גדולה מהמחיר"); return false }
+        }
         guard Day.minutes(l.end) > Day.minutes(l.time) else { store.fail("שעת הסיום צריכה להיות אחרי ההתחלה"); return false }
         return true
     }

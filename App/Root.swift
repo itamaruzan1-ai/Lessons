@@ -6,7 +6,7 @@ enum Tab: Int, CaseIterable {
     var icon: String { ["house.fill", "calendar", "shekelsign.circle.fill", "person.2.fill"][rawValue] }
 }
 enum Sheet: Identifiable, Hashable {
-    case lesson(String), new(String), newPaid, repeatLesson(String), pay(String), settle(String), payment(String), fixPay(String), wrap(String), student(String), newStudent(String), stats(String), exam(String), editExam(String), settings, backup
+    case lesson(String), new(String), newPaid, repeatLesson(String), pay(String), settle(String), payment(String), fixPay(String), wrap(String), slip(String), bills(String), student(String), newStudent(String), stats(String), exam(String), editExam(String), settings, backup
     var id: Self { self }
 }
 @MainActor final class UI: ObservableObject {
@@ -314,6 +314,8 @@ struct SheetHost: View {
             case .payment(let id): if let p = store.doc.pays.first(where: { $0.id == id }) { PaymentSheet(edit: p) } else { Gone() }
             case .fixPay(let id): if let l = store.doc.lesson(id) { PaymentSheet(old: l, pay: store.opened(l).1) } else { Gone() }
             case .wrap(let id): if let l = store.doc.lesson(id) { WrapSheet(l) } else { Gone() }
+            case .slip(let id): if let s = store.doc.student(id) { SlipSheet(s: s) } else { Gone() }
+            case .bills(let id): if let s = store.doc.student(id) { BillList(s: s) } else { Gone() }
             case .settle(let id): if let s = store.doc.student(id) { PaymentSheet(sid: s.id, picked: Set(store.unpaid.filter { $0.sid == s.id }.map(\.id))) } else { Gone() }
             case .student(let id): if let s = store.doc.student(id) { StudentEditor(s) } else { Gone() }
             case .newStudent(let n): StudentEditor(Student(name: n), isNew: true)
